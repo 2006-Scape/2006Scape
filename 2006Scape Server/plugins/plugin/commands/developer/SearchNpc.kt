@@ -1,4 +1,4 @@
-package plugin.commands
+package plugin.commands.developer
 
 import com.rs2.event.EventContext
 import com.rs2.event.EventSubscriber

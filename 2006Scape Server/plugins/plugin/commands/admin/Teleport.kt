@@ -1,4 +1,4 @@
-package plugin.commands
+package plugin.commands.admin
 
 import com.rs2.Constants
 import com.rs2.event.EventContext
