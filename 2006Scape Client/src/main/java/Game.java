@@ -5087,49 +5087,11 @@ public class Game extends RSApplet {
 				if (j >= 32 && j <= 122 && inputString.length() < 80) {
 					inputString += (char) j;
 					inputTaken = true;
-					if (inputString.startsWith("::search")) {
-						String[] args = inputString.split(" ");
-						inputDialogState = 3;
-						int searchType = 1;
-						String searchString = "";
-						if (args.length < 2) {
-							return;
-						}
-						try {
-							searchType = Integer.parseInt(args[1]);
-							if (args.length >= 3) {
-								searchString = inputString.substring(inputString.indexOf(args[1]) + args[1].length() + 1);
-							}
-						} catch (Exception e) {
-							searchType = 1;
-							searchString = inputString.substring(args[0].length() + 1);
-						}
-						definitionSearch(searchString, searchType);
-					}
 				}
 				// deleting characters
 				if (j == 8 && inputString.length() > 0) {
 					inputString = inputString.substring(0, inputString.length() - 1);
 					inputTaken = true;
-					if (inputString.startsWith("::search")) {
-						String[] args = inputString.split(" ");
-						inputDialogState = 3;
-						int searchType = 1;
-						String searchString = "";
-						if (args.length < 2) {
-							return;
-						}
-						try {
-							searchType = Integer.parseInt(args[1]);
-							if (args.length >= 3) {
-								searchString = inputString.substring(inputString.indexOf(args[1]) + args[1].length() + 1);
-							}
-						} catch (Exception e) {
-							searchType = 1;
-							searchString = inputString.substring(args[0].length() + 1);
-						}
-						definitionSearch(searchString, searchType);
-					}
 				}
 				// submitted string
 				if ((j == 13 || j == 10) && inputString.length() > 0) {
@@ -13019,118 +12981,6 @@ public class Game extends RSApplet {
 		// need to remove 4 for some reason
 		return levels - 4;
 	}
-
-	
-	public void definitionSearch(String name, int type) {
-		int amount = 0;
-		int definitionResultsTotal = 0;
-		int definitionResultIDs[] = new int[352];
-		String definitionResults[] = new String[352];
-		String sType = "";
-		if (type == 1) {
-			amount = ItemDef.totalItems;
-			sType = "Item";
-		} else if (type == 2) {
-			amount = EntityDef.totalNPCs;
-			sType = "NPC";
-		} else if (type == 3) {
-			amount = ObjectDef.totalObjects;
-			sType = "Object";
-		} else {
-			type = 1;
-			amount = ItemDef.totalItems;
-			sType = "Item";
-		}	
-		if (type != 1) {
-			for (int line = 0; line < 100; line++) {
-				pushMessage("", 0, "");
-			}
-		}
-        if (name == null || name.length() == 0) {
-            definitionResultsTotal = 0;
-            return;
-        }
-
-        String search = name;
-        String parts[] = new String[100];
-        int found = 0;
-        do {
-            int regex = search.indexOf(" ");
-            if (regex == -1) {
-                break;
-            }
-            String part = search.substring(0, regex).trim();
-            if (part.length() > 0) {
-                parts[found++] = part.toLowerCase();
-            }
-            search = search.substring(regex + 1);
-        } while (true);
-		search = search.trim();
-		if (search.length() > 0) {
-			parts[found++] = search.toLowerCase();
-        }
-        definitionResultsTotal = 0;
-        label0: for (int definition = 0; definition < amount; definition++) {
-			String result = "";
-			if (type == 1) {
-				ItemDef item = ItemDef.forID(definition);
-				if (item.certTemplateID != -1 || item.name == null) {
-					continue;
-				}
-				result = item.name + "@bla@ - " + new String(item.description, StandardCharsets.UTF_8);
-			} else if (type == 2) {
-				EntityDef npc = EntityDef.forID(definition);
-				if (npc.name == null) {
-					continue;
-				}
-				result = npc.name;
-			} else if (type == 3) {
-				ObjectDef object = ObjectDef.forID(definition);
-				if (object.name == null) {
-					continue;
-				}
-				result = object.name;
-			}
-            for (int index = 0; index < found; index++) {
-                if (!result.toLowerCase().contains(parts[index])) {
-                    continue label0;
-                }
-            }
-			
-			if (type != 1) {
-				pushMessage("@whi@[" + definition + "] @blu@" + result + "", 0, "");
-			}
-            definitionResults[definitionResultsTotal] = result;
-            definitionResultIDs[definitionResultsTotal] = definition;
-            definitionResultsTotal++;
-            if (definitionResultsTotal >= definitionResults.length) {
-                break;
-            }
-        }
-
-		if (type == 1) {
-			// Open bank interface
-			needDrawTabArea = true;
-			int interfaceID = 5382;
-			RSInterface class9_1 = RSInterface.interfaceCache[interfaceID];
-			openInterface(5292); // Bank interface
-			RSInterface.interfaceCache[5383].disabledText = "Search results for @yel@" + name; // The Bank of Text
-
-			int itemCount = 0;
-			for (int ID : definitionResultIDs) {
-				if (ID > 0 && itemCount < class9_1.inv.length) {
-					class9_1.inv[itemCount] = ID + 1; // Sets item ID;
-					class9_1.invStackSizes[itemCount++] = 1; // Sets item amoounts
-				}
-			}
-			while (itemCount < class9_1.inv.length) {
-				class9_1.inv[itemCount] = 0;
-				class9_1.invStackSizes[itemCount++] = 0;
-			}
-		} else {
-			pushMessage("@blu@" + sType + " @bla@search results for @blu@" + name + "@bla@ displayed above (@blu@" + definitionResultsTotal + "@bla@ results).", 0, "");
-		}
-    }
 
 	public void openInterface(int interfaceID) {
 		method60(interfaceID);
