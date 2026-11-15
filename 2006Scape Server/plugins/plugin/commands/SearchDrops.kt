@@ -12,7 +12,7 @@ import com.rs2.util.NpcDrop
 import org.apollo.cache.def.ItemDefinition
 
 @SubscribesTo(CommandEvent::class)
-class Drops : EventSubscriber<CommandEvent> {
+class SearchDrops : EventSubscriber<CommandEvent> {
 
     companion object {
         private const val INTERFACE_ID = 8134
@@ -20,7 +20,7 @@ class Drops : EventSubscriber<CommandEvent> {
         private const val SUBTITLE_LINE_ID = 8145
         private const val MAX_SCROLL_LINES = 199
         private const val MAX_DISPLAY_RESULTS = 196
-        private val CLEAR_RANGES = arrayOf(8144..8195, 12174..12223, 14945..15044)
+        private val CLEAR_RANGES = arrayOf(8146..8195, 12174..12223, 14945..15044)
 
         private fun formatChance(chance: Int): String = when {
             chance <= 1 -> "@gre@Always@bla@"
@@ -114,15 +114,16 @@ class Drops : EventSubscriber<CommandEvent> {
         val items = ArrayList<ItemDrop>()
     }
 
+    override fun test(event: CommandEvent): Boolean = when (event.name.lowercase()) {
+        "searchdrops", "drops", "dropsearch" -> true
+        else -> false
+    }
+
     override fun subscribe(context: EventContext, player: Player?, event: CommandEvent) {
         if (player == null) return
 
-        when (event.name.lowercase()) {
-            "drops", "searchdrops" -> {
-                context.breakSubscriberChain()
-                handleDropsCommand(player, event.arguments)
-            }
-        }
+        context.breakSubscriberChain()
+        handleDropsCommand(player, event.arguments)
     }
 
     private fun handleDropsCommand(player: Player, arguments: Array<String>) {
@@ -137,7 +138,7 @@ class Drops : EventSubscriber<CommandEvent> {
         when (subcommand) {
             "item", "i" -> {
                 if (query.isEmpty()) {
-                    player.packetSender.sendMessage("Usage: ::drops item <id or name>")
+                    player.packetSender.sendMessage("Usage: ::searchdrops item <id or name>")
                     return
                 }
                 val drops = NPCDropsHandler.getNpcDrops()
@@ -149,7 +150,7 @@ class Drops : EventSubscriber<CommandEvent> {
             }
             "npc", "n" -> {
                 if (query.isEmpty()) {
-                    player.packetSender.sendMessage("Usage: ::drops npc <id or name>")
+                    player.packetSender.sendMessage("Usage: ::searchdrops npc <id or name>")
                     return
                 }
                 val drops = NPCDropsHandler.getNpcDrops()
@@ -164,7 +165,7 @@ class Drops : EventSubscriber<CommandEvent> {
     }
 
     private fun sendUsage(player: Player) {
-        player.packetSender.sendMessage("Usage: ::drops item <id/name> or ::drops npc <id/name>")
+        player.packetSender.sendMessage("Usage: ::searchdrops item <id/name> or ::searchdrops npc <id/name>")
     }
 
     private fun handleItemDropsCommand(player: Player, drops: Array<NpcDrop>, query: String) {
