@@ -37,15 +37,24 @@ public class DoubleDoors {
         doorFile = new File(file);
     }
 
-    private DoubleDoors getDoor(int id, int x, int y, int z) {
+    public DoubleDoors getDoor(int id, int x, int y, int z) {
         for (DoubleDoors d : doors) {
-            if (d.doorId == id) {
-                if (d.x == x && d.y == y && d.z == z) {
+            if ((d.doorId == id || d.originalId == id) && d.z == z) {
+                if ((d.x == x && d.y == y) || (d.originalX == x && d.originalY == y)) {
                     return d;
                 }
             }
         }
         return null;
+    }
+
+    public boolean canReachDoor(Player player, int id, int x, int y, int z) {
+        DoubleDoors d = getDoor(id, x, y, z);
+        if (d == null) {
+            return false;
+        }
+        return player.distanceToPoint(d.x, d.y) <= 1
+                || player.distanceToPoint(d.originalX, d.originalY) <= 1;
     }
 
     public boolean handleDoor(Player player, int id, int x, int y, int z) {

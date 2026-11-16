@@ -39,6 +39,9 @@ public class Objects {
 	}
 
 	public int[] getObjectSize() {
+		if (objectId < 0 || objectId >= ObjectDefinition.count()) {
+			return new int[] {1, 1};
+		}
 		ObjectDefinition def = ObjectDefinition.lookup(objectId);
 		if (def == null) {
 			return new int[] {1, 1};
@@ -57,6 +60,14 @@ public class Objects {
 		}
 
 		return new int[] {xLength, yLength};
+	}
+
+	public int getWalkToMask() {
+		if (objectId < 0 || objectId >= ObjectDefinition.count()) {
+			return 0;
+		}
+		ObjectDefinition def = ObjectDefinition.lookup(objectId);
+		return def != null ? def.getWalkToMask() : 0;
 	}
 
 	@Override

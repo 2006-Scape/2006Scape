@@ -47,6 +47,7 @@ import com.rs2.game.items.impl.PotionMixing;
 import com.rs2.game.items.impl.Teles;
 import com.rs2.game.npcs.Npc;
 import com.rs2.game.npcs.NpcActions;
+import com.rs2.game.npcs.NpcData;
 import com.rs2.game.npcs.NpcHandler;
 import com.rs2.game.npcs.impl.Pets;
 import com.rs2.game.objects.ObjectsActions;
@@ -2150,6 +2151,20 @@ public abstract class Player {
 			return -1;
 		}
 		dir >>= 1;
+
+		int targetNpc = npcIndex > 0 ? npcIndex : (followNpcId > 0 ? followNpcId : (clickNpcType > 0 ? npcClickIndex : 0));
+		if (targetNpc > 0 && targetNpc < NpcHandler.npcs.length && NpcHandler.npcs[targetNpc] != null) {
+			boolean isMelee = !usingBow && !usingRangeWeapon && !usingMagic && !RangeData.usingHally(this);
+			if (isMelee) {
+				int nextX = absX + Misc.directionDeltaX[dir];
+				int nextY = absY + Misc.directionDeltaY[dir];
+				if (!NpcData.inNpc(targetNpc, absX, absY) && NpcData.inNpc(targetNpc, nextX, nextY)) {
+					resetWalkingQueue();
+					return -1;
+				}
+			}
+		}
+
 		currentX += Misc.directionDeltaX[dir];
 		currentY += Misc.directionDeltaY[dir];
 		/*if (!Region.canMove(absX, absY, (absX + Misc.directionDeltaX[dir]), (absY + Misc.directionDeltaY[dir]), heightLevel, 1, 1))

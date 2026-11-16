@@ -12,11 +12,11 @@ public class PathFinder {
 		return pathFinder;
 	}
 
-	public void findRoute(Player player, int destX, int destY, boolean moveNear,
+	public boolean findRoute(Player player, int destX, int destY, boolean moveNear,
 			int xLength, int yLength) {
 		if (destX == player.getLocalX() && destY == player.getLocalY() && !moveNear) {
 			player.getPacketSender().sendMessage("ERROR!");
-			return;
+			return false;
 		}
 		destX = destX - 8 * player.getMapRegionX();
 		destY = destY - 8 * player.getMapRegionY();
@@ -163,11 +163,15 @@ public class PathFinder {
 					}
 				}
 				if (i_223_ == 1000) {
-					return;
+					return false;
 				}
 			} else {
-				return;
+				return false;
 			}
+		}
+		if (curX == player.getLocalX() && curY == player.getLocalY()) {
+			player.resetWalkingQueue();
+			return false;
 		}
 		tail = 0;
 		tileQueueX.set(tail, curX);
@@ -204,6 +208,7 @@ public class PathFinder {
 			player.addToWalkingQueue(localize(pathX, player.getMapRegionX()),
 					localize(pathY, player.getMapRegionY()));
 		}
+		return true;
 	}
 
 	public int getRegionCoordinate(int x) {

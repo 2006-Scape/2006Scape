@@ -17,6 +17,10 @@ import com.rs2.game.npcs.NpcHandler;
 import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
+import com.rs2.world.clip.PathFinder;
+import com.rs2.world.clip.Region;
+
+import java.util.function.Consumer;
 
 /**
  * Click NPC
@@ -155,6 +159,18 @@ public class ClickNPC implements PacketType {
 				player.getPlayerAssistant().resetFollow();
 			}
 			if (RangeData.usingHally(player) && NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), 2)) {
+				int npcX = NpcHandler.npcs[player.npcIndex].getX();
+				int npcY = NpcHandler.npcs[player.npcIndex].getY();
+				int npcSize = NpcHandler.npcs[player.npcIndex].getSize();
+				int targetX = Math.max(npcX, Math.min(player.getX(), npcX + npcSize - 1));
+				int targetY = Math.max(npcY, Math.min(player.getY(), npcY + npcSize - 1));
+				if (!PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, targetX, targetY)) {
+					player.getPacketSender().sendMessage("I can't reach that.");
+					player.stopMovement();
+					player.getCombatAssistant().resetPlayerAttack();
+					player.getPlayerAssistant().resetFollow();
+					break;
+				}
 				player.stopMovement();
 			} else if (!player.usingRangeWeapon && !player.usingBow && !player.usingMagic
 					&& NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), 1)) {
@@ -162,6 +178,13 @@ public class ClickNPC implements PacketType {
 				int npcY = NpcHandler.npcs[player.npcIndex].getY();
 				int npcSize = NpcHandler.npcs[player.npcIndex].getSize();
 				if (npcSize > 1 || player.getX() == npcX || player.getY() == npcY) {
+					if (!Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
+						player.getPacketSender().sendMessage("I can't reach that.");
+						player.stopMovement();
+						player.getCombatAssistant().resetPlayerAttack();
+						player.getPlayerAssistant().resetFollow();
+						break;
+					}
 					player.stopMovement();
 				}
 			}
@@ -240,134 +263,81 @@ public class ClickNPC implements PacketType {
 
 		case FIRST_CLICK:
 			player.npcClickIndex = packet.readSignedWordBigEndian();
-			if (player.npcClickIndex < 0 || player.npcClickIndex >= NpcHandler.npcs.length || NpcHandler.npcs[player.npcClickIndex] == null) {
-				break;
-			}
-			Npc firstClickNpc = NpcHandler.npcs[player.npcClickIndex];
-			player.npcType = firstClickNpc.npcType;
-
-			if (NpcData.goodDistanceNpc(player.npcClickIndex, player.getX(),
-					player.getY(), 2)) {
-				player.turnPlayerTo(NpcHandler.npcs[player.npcClickIndex].getX(),
-						NpcHandler.npcs[player.npcClickIndex].getY());
-				NpcHandler.npcs[player.npcClickIndex].facePlayer(player);
+			handleNpcInteraction(player, 1, npc -> {
 				player.getNpcs().firstClickNpc(player.npcType);
 				player.post(new NpcFirstClickEvent(player.npcType, player.npcClickIndex));
-			} else {
-				player.clickNpcType = 1;
-				   CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
-			            @Override
-			            public void execute(CycleEventContainer container) {
-						if (player.clickNpcType == 1
-								&& NpcHandler.npcs[player.npcClickIndex] != null) {
-							if (NpcData.goodDistanceNpc(player.npcClickIndex, player.getX(),
-									player.getY(), 1)) {
-								player.turnPlayerTo(
-										NpcHandler.npcs[player.npcClickIndex].getX(),
-										NpcHandler.npcs[player.npcClickIndex].getY());
-								NpcHandler.npcs[player.npcClickIndex]
-										.facePlayer(player);
-								player.getNpcs().firstClickNpc(player.npcType);
-								player.post(new NpcFirstClickEvent(player.npcType, player.npcClickIndex));
-								container.stop();
-							}
-						}
-						if (player.clickNpcType == 0 || player.clickNpcType > 1) {
-							container.stop();
-						}
-					}
-
-					@Override
-					public void stop() {
-						player.clickNpcType = 0;
-					}
-				}, 1);
-			}
+			});
 			break;
+
 		case SECOND_CLICK:
 			player.npcClickIndex = packet.readUnsignedWordBigEndianA();
-			player.npcType = NpcHandler.npcs[player.npcClickIndex].npcType;
-			if (NpcData.goodDistanceNpc(player.npcClickIndex, player.getX(),
-					player.getY(), 2)) {
-				player.turnPlayerTo(NpcHandler.npcs[player.npcClickIndex].getX(),
-						NpcHandler.npcs[player.npcClickIndex].getY());
-				NpcHandler.npcs[player.npcClickIndex].facePlayer(player);
+			handleNpcInteraction(player, 2, npc -> {
 				player.getNpcs().secondClickNpc(player.npcType);
 				player.post(new NpcSecondClickEvent(player.npcType));
-			} else {
-				player.clickNpcType = 2;
-				   CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
-			            @Override
-			            public void execute(CycleEventContainer container) {
-						if (player.clickNpcType == 2
-								&& NpcHandler.npcs[player.npcClickIndex] != null) {
-							if (NpcData.goodDistanceNpc(player.npcClickIndex, player.getX(),
-									player.getY(), 1)) {
-								player.turnPlayerTo(
-										NpcHandler.npcs[player.npcClickIndex].getX(),
-										NpcHandler.npcs[player.npcClickIndex].getY());
-								NpcHandler.npcs[player.npcClickIndex]
-										.facePlayer(player);
-								player.getNpcs().secondClickNpc(player.npcType);
-								player.post(new NpcSecondClickEvent(player.npcType));
-								container.stop();
-							}
-						}
-						if (player.clickNpcType < 2 || player.clickNpcType > 2) {
-							container.stop();
-						}
-					}
-
-					@Override
-					public void stop() {
-						player.clickNpcType = 0;
-					}
-				}, 1);
-			}
+			});
 			break;
 
 		case THIRD_CLICK:
 			player.npcClickIndex = packet.readSignedWord();
-			player.npcType = NpcHandler.npcs[player.npcClickIndex].npcType;
-			if (NpcData.goodDistanceNpc(player.npcClickIndex, player.getX(),
-					player.getY(), 2)) {
-				player.turnPlayerTo(NpcHandler.npcs[player.npcClickIndex].getX(),
-						NpcHandler.npcs[player.npcClickIndex].getY());
-				NpcHandler.npcs[player.npcClickIndex].facePlayer(player);
+			handleNpcInteraction(player, 3, npc -> {
 				player.getNpcs().thirdClickNpc(player.npcType);
 				player.post(new NpcThirdClickEvent(player.npcType));
-			} else {
-				player.clickNpcType = 3;
-				   CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
-			            @Override
-			            public void execute(CycleEventContainer container) {
-						if (player.clickNpcType == 3
-								&& NpcHandler.npcs[player.npcClickIndex] != null) {
-							if (NpcData.goodDistanceNpc(player.npcClickIndex, player.getX(),
-									player.getY(), 1)) {
-								player.turnPlayerTo(
-										NpcHandler.npcs[player.npcClickIndex].getX(),
-										NpcHandler.npcs[player.npcClickIndex].getY());
-								NpcHandler.npcs[player.npcClickIndex]
-										.facePlayer(player);
-								player.getNpcs().thirdClickNpc(player.npcType);
-								player.post(new NpcThirdClickEvent(player.npcType));
-								container.stop();
-							}
-						}
-						if (player.clickNpcType < 3) {
-							container.stop();
-						}
-					}
-
-					@Override
-					public void stop() {
-						player.clickNpcType = 0;
-					}
-				}, 1);
-			}
+			});
 			break;
 		}
 
+	}
+
+	private void handleNpcInteraction(Player player, int clickType, Consumer<Npc> onReached) {
+		if (player.npcClickIndex < 0 || player.npcClickIndex >= NpcHandler.npcs.length || NpcHandler.npcs[player.npcClickIndex] == null) {
+			return;
+		}
+		Npc npc = NpcHandler.npcs[player.npcClickIndex];
+		player.npcType = npc.npcType;
+
+		if (Region.canReachNpc(player.getX(), player.getY(), player.heightLevel,
+				npc.getX(), npc.getY(), npc.getSize())) {
+			player.stopMovement();
+			player.turnPlayerTo(npc.getX(), npc.getY());
+			npc.facePlayer(player);
+			onReached.accept(npc);
+		} else {
+			if (!player.isMoving && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
+				PathFinder.getPathFinder().findRoute(player, npc.getX(), npc.getY(), true, npc.getSize(), npc.getSize());
+			}
+			player.clickNpcType = clickType;
+			CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
+				@Override
+				public void execute(CycleEventContainer container) {
+					if (player.clickNpcType == clickType && player.npcClickIndex >= 0
+							&& player.npcClickIndex < NpcHandler.npcs.length
+							&& NpcHandler.npcs[player.npcClickIndex] != null) {
+						Npc targetNpc = NpcHandler.npcs[player.npcClickIndex];
+						if (Region.canReachNpc(player.getX(), player.getY(), player.heightLevel,
+								targetNpc.getX(), targetNpc.getY(), targetNpc.getSize())) {
+							player.stopMovement();
+							player.turnPlayerTo(targetNpc.getX(), targetNpc.getY());
+							targetNpc.facePlayer(player);
+							onReached.accept(targetNpc);
+							container.stop();
+							return;
+						}
+					}
+					if (player.clickNpcType != clickType) {
+						container.stop();
+						return;
+					}
+					if (!player.isMoving && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
+						player.getPacketSender().sendMessage("I can't reach that.");
+						container.stop();
+					}
+				}
+
+				@Override
+				public void stop() {
+					player.clickNpcType = 0;
+				}
+			}, 1);
+		}
 	}
 }

@@ -48,15 +48,24 @@ public class Doors {
         this.open = open;
     }
 
-    private Doors getDoor(int id, int x, int y, int z) {
+    public Doors getDoor(int id, int x, int y, int z) {
         for (Doors d : doors) {
-            if (d.doorId == id) {
-                if (d.doorX == x && d.doorY == y && d.doorZ == z) {
+            if ((d.doorId == id || d.originalId == id) && d.doorZ == z) {
+                if ((d.doorX == x && d.doorY == y) || (d.originalX == x && d.originalY == y)) {
                     return d;
                 }
             }
         }
         return null;
+    }
+
+    public boolean canReachDoor(Player player, int id, int x, int y, int z) {
+        Doors d = getDoor(id, x, y, z);
+        if (d == null) {
+            return false;
+        }
+        return player.distanceToPoint(d.doorX, d.doorY) <= 1
+                || player.distanceToPoint(d.originalX, d.originalY) <= 1;
     }
 
     public boolean handleDoor(Player player, int id, int x, int y, int z) {
@@ -68,7 +77,7 @@ public class Doors {
         }
 
         //todo: improvment: if player manage to get to door then open the door.
-        if (player.distanceToPoint(x, y) > 1) {
+        if (player.distanceToPoint(d.doorX, d.doorY) > 1 && player.distanceToPoint(d.originalX, d.originalY) > 1) {
             //System.out.println("Door (single): " + id + " not in distance debug at x: " + x + " y: " + y + ".");
             return false;
         }

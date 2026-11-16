@@ -1653,6 +1653,44 @@ public class PlayerAssistant {
 	}
 
 
+	public int[] getFollowNpcLocation(Npc npc) {
+		int npcX = npc.getX();
+		int npcY = npc.getY();
+		int size = npc.getSize();
+		int bestX = npcX;
+		int bestY = npcY;
+		double bestDist = 99999;
+
+		int minX = npcX - 1;
+		int maxX = npcX + size;
+		int minY = npcY - 1;
+		int maxY = npcY + size;
+
+		for (int x = minX; x <= maxX; x++) {
+			for (int y = minY; y <= maxY; y++) {
+				if (x >= npcX && x < npcX + size && y >= npcY && y < npcY + size) {
+					continue;
+				}
+				if (size == 1 && x != npcX && y != npcY) {
+					continue;
+				}
+				if (!Region.canReachNpcMelee(x, y, player.heightLevel, npcX, npcY, size)) {
+					continue;
+				}
+				double dist = Misc.distance(player.absX, player.absY, x, y);
+				if (dist < bestDist) {
+					bestDist = dist;
+					bestX = x;
+					bestY = y;
+				}
+			}
+		}
+		if (bestDist == 99999) {
+			return null;
+		}
+		return new int[] { bestX, bestY };
+	}
+
 	public void followNpc() {
 		Npc npc = NpcHandler.npcs[player.followNpcId];
 		if (npc == null || npc.isDead) {
@@ -1671,10 +1709,43 @@ public class PlayerAssistant {
 		int followDist = RangeData.usingHally(player) ? 2 : 1;
 		if (NpcData.goodDistanceNpc(player.followNpcId, player.getX(), player.getY(), followDist)) {
 			if (followDist > 1 || npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY()) {
+				if (followDist == 1 && !player.usingRangeWeapon && !player.usingBow && !player.usingMagic
+						&& !Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())) {
+					player.getPacketSender().sendMessage("I can't reach that.");
+					player.stopMovement();
+					resetFollow();
+					player.getCombatAssistant().resetPlayerAttack();
+					return;
+				}
+				player.stopMovement();
 				return;
 			}
 		}
-		PathFinder.getPathFinder().findRoute(player, x, y, true, npc.getSize(), npc.getSize());
+		boolean isMelee = !player.usingRangeWeapon && !player.usingBow && !player.usingMagic && !RangeData.usingHally(player);
+		boolean routeFound;
+		if (isMelee) {
+			int[] loc = getFollowNpcLocation(npc);
+			if (loc == null) {
+				player.getPacketSender().sendMessage("I can't reach that.");
+				player.stopMovement();
+				resetFollow();
+				player.getCombatAssistant().resetPlayerAttack();
+				return;
+			}
+			if (loc[0] == player.getX() && loc[1] == player.getY()) {
+				player.stopMovement();
+				return;
+			}
+			routeFound = PathFinder.getPathFinder().findRoute(player, loc[0], loc[1], true, 1, 1);
+		} else {
+			routeFound = PathFinder.getPathFinder().findRoute(player, x, y, true, npc.getSize(), npc.getSize());
+		}
+		if (!routeFound && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
+			player.getPacketSender().sendMessage("I can't reach that.");
+			player.stopMovement();
+			resetFollow();
+			player.getCombatAssistant().resetPlayerAttack();
+		}
 	}
 
 	public int getRunningMove(int i, int j) {

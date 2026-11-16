@@ -232,10 +232,6 @@ public class Woodcutting {
 		if (p.isWoodcutting || p.isFletching || p.isFiremaking || p.playerIsFletching) {
 			return;
 		}
-		if (p.absX == 2717 && p.absY == 3461) {
-			p.getPacketSender().sendMessage("You can't cut the tree from here!");
-			return;
-		}
 		if (!SkillHandler.WOODCUTTING) {
 			p.getPacketSender().sendMessage("This skill is currently disabled.");
 			return;
