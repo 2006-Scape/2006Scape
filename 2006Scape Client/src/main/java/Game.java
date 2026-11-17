@@ -1318,7 +1318,7 @@ public class Game extends RSApplet {
 	}
 
 	public void processChatModeClick() {
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512 && touchTargetArea == TARGET_VIEWPORT) {
+		if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512) && touchTargetArea == TARGET_VIEWPORT) {
 			return;
 		}
 		if (super.clickMode3 == 1) {
@@ -5674,7 +5674,7 @@ public class Game extends RSApplet {
 	}
 	
 	public void processMinimapActions() {
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512 && touchTargetArea != TARGET_MINIMAP) {
+		if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512) && touchTargetArea != TARGET_MINIMAP) {
 			return;
 		}
         int x = super.mouseX;
@@ -5700,12 +5700,12 @@ public class Game extends RSApplet {
 			if (touchTargetArea == TARGET_VIEWPORT) {
 				return;
 			}
-			if (ClientSettings.VIEWPORT_WIDTH > 512 && touchTargetArea != TARGET_TAB) {
+			if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512) && touchTargetArea != TARGET_TAB) {
 				return;
 			}
 		}
 		if (super.clickMode3 == 1) {
-			if (!ClientSettings.ANDROID || ClientSettings.VIEWPORT_WIDTH <= 512) {
+			if (!ClientSettings.ANDROID || (!ClientSettings.RESIZABLE && ClientSettings.VIEWPORT_WIDTH <= 512)) {
 				if (super.saveClickX >= 539 && super.saveClickX <= 573 && super.saveClickY >= 169 && super.saveClickY < 205 && tabInterfaceIDs[0] != -1) {
 					needDrawTabArea = true;
 					tabID = 0;
@@ -5791,7 +5791,7 @@ public class Game extends RSApplet {
 			if (invOverlayInterfaceID == -1) {
 				if (tabInterfaceIDs[tabID] != -1 || (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB)) {
 					// Handle our custom tab
-					if (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB && (ClientSettings.VIEWPORT_WIDTH <= 512 || touchTargetArea == TARGET_TAB) && super.saveClickX >= 575 && super.saveClickX <= 720 && super.saveClickY >= 210 && super.saveClickY <= 465) {
+					if (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB && ((!ClientSettings.RESIZABLE && ClientSettings.VIEWPORT_WIDTH <= 512) || touchTargetArea == TARGET_TAB) && super.saveClickX >= 575 && super.saveClickX <= 720 && super.saveClickY >= 210 && super.saveClickY <= 465) {
 						int startY = 217 + 3;
 						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
 							customSettingVisiblePlayerNames = !customSettingVisiblePlayerNames;
@@ -5937,6 +5937,33 @@ public class Game extends RSApplet {
 		// SignLink.midii.fadeOut();
 	}
 
+	private int currentViewportWidth = -1;
+	private int currentViewportHeight = -1;
+
+	public synchronized void updateViewportSize(int width, int height) {
+		if (aRSImageProducer_1165 != null && currentViewportWidth == width && currentViewportHeight == height) {
+			return;
+		}
+		currentViewportWidth = width;
+		currentViewportHeight = height;
+		ClientSettings.VIEWPORT_WIDTH = width;
+		ClientSettings.VIEWPORT_HEIGHT = height;
+		if (aRSImageProducer_1165 != null) {
+			aRSImageProducer_1165 = new RSImageProducer(width, height, getGameComponent());
+			aRSImageProducer_1165.initDrawingArea();
+		}
+		Texture.method365(width, height);
+		chatBoxAreaOffsets = Texture.lineOffsets;
+		int ai[] = new int[9];
+		for (int i8 = 0; i8 < 9; i8++) {
+			int k8 = 128 + i8 * 32 + 15;
+			int l8 = 600 + k8 * 3;
+			int i9 = Texture.anIntArray1470[k8];
+			ai[i8] = l8 * i9 >> 16;
+		}
+		WorldController.method310(500, 800, width, height, ai);
+	}
+
 	public void method81(Sprite sprite, int y, int x) {
 		int l = x * x + y * y;
 		if (l > 4225 && l < 90000) {
@@ -5975,7 +6002,7 @@ public class Game extends RSApplet {
 		anInt886 = 0;
 		boolean inTabArea;
 		boolean inChatArea;
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512) {
+		if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512)) {
 			inTabArea = (touchTargetArea == TARGET_TAB);
 			inChatArea = (touchTargetArea == TARGET_CHAT);
 		} else {
@@ -7481,7 +7508,7 @@ public class Game extends RSApplet {
 		if (anInt1021 != 0) {
 			return;
 		}
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512 && touchTargetArea != TARGET_MINIMAP) {
+		if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512) && touchTargetArea != TARGET_MINIMAP) {
 			return;
 		}
 		if (super.clickMode3 == 1) {
@@ -7915,7 +7942,7 @@ public class Game extends RSApplet {
 	}
 
 	public void drawFixedFrameBorders() {
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH <= 512) {
+		if (ClientSettings.ANDROID && !ClientSettings.RESIZABLE && ClientSettings.VIEWPORT_WIDTH <= 512) {
 			if (backLeftIP1 != null) backLeftIP1.drawGraphics(4, super.graphics, 0);
 			if (backLeftIP2 != null) backLeftIP2.drawGraphics(357, super.graphics, 0);
 			if (backRightIP1 != null) backRightIP1.drawGraphics(4, super.graphics, 722);
@@ -7969,7 +7996,7 @@ public class Game extends RSApplet {
 				super.fullGameScreen.drawGraphics(0, super.graphics, 0);
 				return;
 			}
-			if (welcomeScreenRaised || aRSImageProducer_1165 == null || (ClientSettings.VIEWPORT_WIDTH <= 512 && needDrawFrameBorders)) {
+			if (welcomeScreenRaised || aRSImageProducer_1165 == null || (!ClientSettings.ANDROID && needDrawFrameBorders) || (ClientSettings.ANDROID && !ClientSettings.RESIZABLE && ClientSettings.VIEWPORT_WIDTH <= 512 && needDrawFrameBorders)) {
 				resetImageProducers2();
 				welcomeScreenRaised = false;
 				needDrawFrameBorders = false;
@@ -9161,7 +9188,7 @@ public class Game extends RSApplet {
 
 		i += 8;
 		int l = 15 * menuActionRow + 21;
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512) {
+		if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512)) {
 			if (touchTargetArea == TARGET_TAB) {
 				int j1 = super.saveClickX - 553 - i / 2;
 				if (j1 < 0) j1 = 0;
@@ -9668,7 +9695,11 @@ public class Game extends RSApplet {
 		if (menuActionRow > 2) {
 			s = s + "@whi@ / " + (menuActionRow - 2) + " more options";
 		}
-		chatTextDrawingArea.method390(ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512 ? 72 : 4, 0xffffff, s, loopCycle / 1000, 15);
+		boolean isModern = ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512);
+		boolean isPortrait = isModern && (ClientSettings.VIEWPORT_WIDTH < ClientSettings.VIEWPORT_HEIGHT);
+		int tooltipX = isModern ? (isPortrait ? 16 : 72) : 4;
+		int tooltipY = isModern ? 28 : 15;
+		chatTextDrawingArea.method390(tooltipX, 0xffffff, s, loopCycle / 1000, tooltipY);
 	}
 
 	public void drawMinimap() {
@@ -12097,6 +12128,7 @@ public class Game extends RSApplet {
 			}
 			if (aRSImageProducer_1165 != null) {
 				aRSImageProducer_1165.initDrawingArea();
+				Texture.lineOffsets = chatBoxAreaOffsets;
 			}
 		}
 
@@ -12119,8 +12151,9 @@ public class Game extends RSApplet {
 		if (showInfo) {
 			int debugX;
 			int debugY;
-			if (ClientSettings.VIEWPORT_WIDTH > 512) {
-				debugX = 72;
+			if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512)) {
+				boolean isPortrait = (ClientSettings.VIEWPORT_WIDTH < ClientSettings.VIEWPORT_HEIGHT);
+				debugX = isPortrait ? 16 : 72;
 				debugY = 30;
 			} else {
 				debugX = 0;
@@ -12163,8 +12196,10 @@ public class Game extends RSApplet {
 			int debugHeight = 25 + (debugItems * 15);
 			int debugX;
 			int debugY;
-			if (ClientSettings.VIEWPORT_WIDTH > 512) {
-				debugX = (showInfo ? 72 + 140 + 8 : 72);
+			if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512)) {
+				boolean isPortrait = (ClientSettings.VIEWPORT_WIDTH < ClientSettings.VIEWPORT_HEIGHT);
+				int startX = isPortrait ? 16 : 72;
+				debugX = (showInfo ? startX + 140 + 8 : startX);
 				debugY = 30;
 			} else {
 				debugX = (511 - debugWidth);
@@ -13125,7 +13160,7 @@ public class Game extends RSApplet {
 		if (!loggedIn) {
 			return false;
 		}
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512) {
+		if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512)) {
 			if (touchTargetArea == TARGET_VIEWPORT) {
 				if (fullScreenInterfaceId != -1) {
 					if (checkInterfaceScrollBar(fullScreenInterfaceId, 0, 0, x, y)) {

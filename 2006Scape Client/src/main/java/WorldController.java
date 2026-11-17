@@ -794,7 +794,7 @@ final class WorldController {
 		anInt497 = k;
 		anInt498 = l;
 		anInt493 = k / 2;
-		anInt494 = l / 2;
+		anInt494 = (ClientSettings.ANDROID && ClientSettings.RESIZABLE && k < l) ? (int) (l * 0.38f) : (l / 2);
 		boolean aflag[][][][] = new boolean[9][32][256][256];
 		for (int i1 = 128; i1 <= 384; i1 += 32) {
 			for (int j1 = 0; j1 < 2048; j1 += 64) {
