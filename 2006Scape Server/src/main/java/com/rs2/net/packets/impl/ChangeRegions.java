@@ -3,7 +3,6 @@ package com.rs2.net.packets.impl;
 import com.rs2.Constants;
 import com.rs2.GameEngine;
 import com.rs2.game.content.music.Music;
-import com.rs2.game.globalworldobjects.Doors;
 import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
@@ -22,7 +21,6 @@ public class ChangeRegions implements PacketType {
 		GameEngine.objectHandler.updateObjects(player);//testing
 		GameEngine.itemHandler.reloadItems(player);
 		GameEngine.objectManager.loadObjects(player);
-		Doors.getSingleton().load();
 		GlobalDropsHandler.reset(player);
 		player.getPlayerAssistant().removeObjects();// testing
 		player.saveFile = true;

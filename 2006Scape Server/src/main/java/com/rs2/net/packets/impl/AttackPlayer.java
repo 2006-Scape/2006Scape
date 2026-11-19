@@ -27,7 +27,7 @@ public class AttackPlayer implements PacketType {
 		 **/
 		case ATTACK_PLAYER:
 			player.playerIndex = packet.readSignedWordBigEndian();
-			if (PlayerHandler.players[player.playerIndex] == null) {
+			if (player.playerIndex < 0 || player.playerIndex >= PlayerHandler.players.length || PlayerHandler.players[player.playerIndex] == null) {
 				break;
 			}
 			
@@ -113,7 +113,7 @@ public class AttackPlayer implements PacketType {
 				player.usingRangeWeapon = false;
 			}
 
-			if (!usingCross && !usingArrows && usingBow && player.playerEquipment[player.playerWeapon] < 4212 && player.playerEquipment[player.playerWeapon] > 4223) {
+			if (!usingCross && !usingArrows && usingBow && !RangeData.usingCrystalBow(player)) {
 				player.getPacketSender().sendMessage("You have run out of arrows!");
 				return;
 			}
@@ -158,7 +158,7 @@ public class AttackPlayer implements PacketType {
 
 			boolean teleother = CastOnOther.castOnOtherSpells(castingSpellId);
 
-			if (PlayerHandler.players[player.playerIndex] == null) {
+			if (player.playerIndex < 0 || player.playerIndex >= PlayerHandler.players.length || PlayerHandler.players[player.playerIndex] == null) {
 				break;
 			}
 

@@ -68,19 +68,17 @@ public class PickupItem implements PacketType {
 			return;
 		}
 		for (LogData logData : LogData.values()) {
-			if (player.isFiremaking && player.pItemId == logData.getLogId()) {
-				player.getPacketSender().sendMessage("You can't do that!");
-				player.stopFiremaking = true;
-				return;
-			}
-		}
-		for (LogData logData : LogData.values()) {
 			if (player.pItemId == logData.getLogId()) {
+				if (player.isFiremaking) {
+					player.getPacketSender().sendMessage("You can't do that!");
+					player.stopFiremaking = true;
+					return;
+				}
 				player.pickedUpFiremakingLog = true;
+				break;
 			}
 		}
 		SkillHandler.resetSkills(player);
-		player.getCombatAssistant().resetPlayerAttack();
 		player.walkingToItem = true;
 		player.soundDone = false;
 		CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {

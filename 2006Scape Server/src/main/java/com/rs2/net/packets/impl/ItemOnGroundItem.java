@@ -5,7 +5,8 @@ import com.rs2.game.content.skills.firemaking.Firemaking;
 import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
-import com.rs2.util.Misc;
+
+import static com.rs2.game.content.StaticItemList.*;
 
 public class ItemOnGroundItem implements PacketType {
 
@@ -23,14 +24,18 @@ public class ItemOnGroundItem implements PacketType {
 		if (!GameEngine.itemHandler.itemExists(groundItem, gItemX, gItemY)) {
 			return;
 		}
+		if (!player.goodDistance(player.getX(), player.getY(), gItemX, gItemY, 1)) {
+			player.getPacketSender().sendMessage("I can't reach that.");
+			return;
+		}
 
 		player.endCurrentTask();
 
 		switch (itemUsed) {
-		case 590:
-		case 7331:
-		case 7330:
-		case 7329:
+		case TINDERBOX:
+		case BLUE_FIRELIGHTER:
+		case GREEN_FIRELIGHTER:
+		case RED_FIRELIGHTER:
 			Firemaking.attemptFire(player, itemUsed, groundItem, gItemX, gItemY, true);
 			break;
 

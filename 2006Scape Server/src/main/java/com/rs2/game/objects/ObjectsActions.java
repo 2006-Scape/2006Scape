@@ -1410,11 +1410,9 @@ public class ObjectsActions {
                             "You need 51 agility to use this shortcut.");
                     return;
                 } else if (player.absX == 3155) {
-                    player.turnPlayerTo(player.objectX, player.objectY);
                     player.getPlayerAssistant().movePlayer(3149, 9906, 0);
                     player.startAnimation(844);
                 } else if (player.absX == 3149) {
-                    player.turnPlayerTo(player.objectX, player.objectY);
                     player.getPlayerAssistant().movePlayer(3155, 9906, 0);
                     player.startAnimation(844);
                 }
@@ -1884,7 +1882,6 @@ public class ObjectsActions {
             case 10093:
             case 10094:
                 if (player.getItemAssistant().playerHasItem(1927, 1)) {
-                    player.turnPlayerTo(player.objectX, player.objectY);
                     player.startAnimation(883);
                     player.getItemAssistant().addItem(2130, 1);
                     player.getItemAssistant().deleteItem(1927, 1);

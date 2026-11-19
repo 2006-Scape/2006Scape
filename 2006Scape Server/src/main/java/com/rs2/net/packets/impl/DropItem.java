@@ -29,15 +29,12 @@ public class DropItem implements PacketType {
 		}
 		for (LogData logData : LogData.values()) {
 			if (itemId == logData.getLogId()) {
-				player.pickedUpFiremakingLog = false;
-			}
-		}
-		for (LogData logData : LogData.values()) {
-			if (itemId == logData.getLogId()) {
 				if (GameEngine.objectManager.objectExists(player.absX, player.absY)) {
 					player.getPacketSender().sendMessage("You cannot drop a log here.");
 					return;
 				}
+				player.pickedUpFiremakingLog = false;
+				break;
 			}
 		}
 		if (player.duelingArena()) {

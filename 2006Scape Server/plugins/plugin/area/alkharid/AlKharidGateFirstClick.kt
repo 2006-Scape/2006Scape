@@ -8,7 +8,6 @@ import com.rs2.game.players.Player
 import plugin.area.alkharid.AlKharidGateUtil.GATE_NORTH
 import plugin.area.alkharid.AlKharidGateUtil.GATE_SOUTH
 import plugin.area.alkharid.AlKharidGateUtil.hasCompletedPrinceAli
-import plugin.area.alkharid.AlKharidGateUtil.isNearGate
 import plugin.area.alkharid.AlKharidGateUtil.passThroughGate
 
 @SubscribesTo(ObjectFirstClickEvent::class)
@@ -17,11 +16,6 @@ class AlKharidGateFirstClick : EventSubscriber<ObjectFirstClickEvent> {
     override fun subscribe(context: EventContext, player: Player, event: ObjectFirstClickEvent) {
         val objectId = event.gameObject
         if (objectId != GATE_NORTH && objectId != GATE_SOUTH) {
-            return
-        }
-
-        if (!isNearGate(player)) {
-            player.packetSender.sendMessage("You need to be closer to the gate to use it.")
             return
         }
 

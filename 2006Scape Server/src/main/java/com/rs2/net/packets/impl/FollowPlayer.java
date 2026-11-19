@@ -10,7 +10,7 @@ public class FollowPlayer implements PacketType {
 	@Override
 	public void processPacket(Player player, Packet packet) {
 		int followPlayer = packet.readUnsignedWordBigEndian();
-		if (PlayerHandler.players[followPlayer] == null) {
+		if (followPlayer < 0 || followPlayer >= PlayerHandler.players.length || PlayerHandler.players[followPlayer] == null) {
 			return;
 		}
 		player.playerIndex = 0;

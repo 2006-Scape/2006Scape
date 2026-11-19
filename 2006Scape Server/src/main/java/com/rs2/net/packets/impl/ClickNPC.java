@@ -70,15 +70,12 @@ public class ClickNPC implements PacketType {
 				break;
 			}
 			player.npcIndex = packet.readUnsignedWordA();
-			if (NpcHandler.npcs[player.npcIndex] == null) {
+			if (player.npcIndex < 0 || player.npcIndex >= NpcHandler.npcs.length || NpcHandler.npcs[player.npcIndex] == null) {
 				player.npcIndex = 0;
 				break;
 			}
 			if (NpcHandler.npcs[player.npcIndex].MaxHP == 0) {
 				player.npcIndex = 0;
-				break;
-			}
-			if (NpcHandler.npcs[player.npcIndex] == null) {
 				break;
 			}
 			if (player.autocastId > 0) {
@@ -121,9 +118,7 @@ public class ClickNPC implements PacketType {
 					&& NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), 4)) {
 				player.stopMovement();
 			}
-			if (!usingCross && !usingArrows && usingBow
-					&& player.playerEquipment[player.playerWeapon] < 4212
-					&& player.playerEquipment[player.playerWeapon] > 4223 && !usingCross) {
+			if (!usingCross && !usingArrows && usingBow && !RangeData.usingCrystalBow(player)) {
 				player.getPacketSender().sendMessage(
 						"You have run out of arrows!");
 				break;
@@ -226,7 +221,7 @@ public class ClickNPC implements PacketType {
 			int castingSpellId = packet.readSignedWordA();
 			player.usingMagic = false;
 
-			if (NpcHandler.npcs[player.npcIndex] == null) {
+			if (player.npcIndex < 0 || player.npcIndex >= NpcHandler.npcs.length || NpcHandler.npcs[player.npcIndex] == null) {
 				break;
 			}
 

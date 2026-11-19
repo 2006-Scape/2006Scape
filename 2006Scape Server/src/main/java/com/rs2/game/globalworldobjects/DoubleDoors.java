@@ -65,6 +65,9 @@ public class DoubleDoors {
             //GameEngine.objectHandler.placeObject(new Objects(-1, x, y, z, 0, 0, 0));
             return true;
         }
+        if (!canReachDoor(player, id, x, y, z)) {
+            return false;
+        }
         if (doorClicked.doorId > 15000) {
             //	System.out.println("Door: " + id + " clicking debug x: " + x + " y: " + y + ".");
             return true; //nearly all of these are not opened

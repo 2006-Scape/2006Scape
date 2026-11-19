@@ -808,7 +808,6 @@ public class NpcActions {
             case 8689: //TODO Apparently Doesn't Exist But Spawns Banker In-Game
                 if (System.currentTimeMillis() - player.buryDelay > 1500) {
                     if (player.getItemAssistant().playerHasItem(1925, 1)) {
-                        player.turnPlayerTo(player.objectX, player.objectY);
                         player.startAnimation(2292);
                         player.getItemAssistant().addItem(1927, 1);
                         player.getItemAssistant().deleteItem(1925, 1);

@@ -126,7 +126,7 @@ public class SilverCrafting {
 									+ DeprecatedItems
 											.getItemName(
 													silverCraft.getResult())
-											.toLowerCase().toLowerCase() + ".");
+											.toLowerCase() + ".");
 					player.getItemAssistant().deleteItem(SILVER_BAR, 1);
 					player.getItemAssistant().addItem(silverCraft.getResult(),
 							1);

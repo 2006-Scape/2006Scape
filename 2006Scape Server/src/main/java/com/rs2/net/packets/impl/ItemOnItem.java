@@ -11,6 +11,10 @@ public class ItemOnItem implements PacketType {
 	public void processPacket(Player player, Packet packet) {
 		int usedWithSlot = packet.readUnsignedWord();
 		int itemUsedSlot = packet.readUnsignedWordA();
+		if (usedWithSlot < 0 || usedWithSlot >= player.playerItems.length
+				|| itemUsedSlot < 0 || itemUsedSlot >= player.playerItems.length) {
+			return;
+		}
 		int useWith = player.playerItems[usedWithSlot] - 1;
 		int itemUsed = player.playerItems[itemUsedSlot] - 1;
 		if (!player.getItemAssistant().playerHasItem(useWith, 1, usedWithSlot)|| !player.getItemAssistant().playerHasItem(itemUsed, 1, itemUsedSlot)) {

@@ -76,9 +76,7 @@ public class Doors {
             return DoubleDoors.getSingleton().handleDoor(player, id, x, y, z);
         }
 
-        //todo: improvment: if player manage to get to door then open the door.
-        if (player.distanceToPoint(d.doorX, d.doorY) > 1 && player.distanceToPoint(d.originalX, d.originalY) > 1) {
-            //System.out.println("Door (single): " + id + " not in distance debug at x: " + x + " y: " + y + ".");
+        if (!canReachDoor(player, id, x, y, z)) {
             return false;
         }
 

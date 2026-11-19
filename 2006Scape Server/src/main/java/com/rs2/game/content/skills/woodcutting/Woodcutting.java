@@ -259,89 +259,83 @@ public class Woodcutting {
 			p.getPacketSender().sendMessage("You do not have enough inventory slots to do that.");
 			return;
 		}
-		if (Misc.goodDistance(p.objectX, p.objectY, p.absX, p.absY, 3)) {
-			if (p.isWoodcutting) {
-				p.getPacketSender().sendMessage("You are already woodcutting!");
-				return;
-			}
-			p.startAnimation(Axe_Settings[p.woodcuttingAxe][3]);
-			p.isWoodcutting = true;
-			p.getPacketSender().sendSound(SoundList.TREE_CUT_BEGIN, 100, 0);
-			repeatAnimation(p);
-			p.treeX = x;
-			p.treeY = y;
-			if (p.tutorialProgress == 3) {
-				p.getPacketSender().closeAllWindows();
-				p.getPacketSender().chatbox(6180);
-				if (p.playerAppearance[0] == 0) {
-					p.getDialogueHandler().chatboxText("", "Your character is now attempting to cut down the tree. Sit back", "for a moment while he does all the hard work.", "", "Please wait");
-				} else {
-					p.getDialogueHandler().chatboxText("", "Your character is now attempting to cut down the tree. Sit back", "for a moment while she does all the hard work.", "", "Please wait");
-				}
-				p.getPacketSender().chatbox(6179);
+		p.startAnimation(Axe_Settings[p.woodcuttingAxe][3]);
+		p.isWoodcutting = true;
+		p.getPacketSender().sendSound(SoundList.TREE_CUT_BEGIN, 100, 0);
+		repeatAnimation(p);
+		p.treeX = x;
+		p.treeY = y;
+		if (p.tutorialProgress == 3) {
+			p.getPacketSender().closeAllWindows();
+			p.getPacketSender().chatbox(6180);
+			if (p.playerAppearance[0] == 0) {
+				p.getDialogueHandler().chatboxText("", "Your character is now attempting to cut down the tree. Sit back", "for a moment while he does all the hard work.", "", "Please wait");
 			} else {
-				p.getPacketSender().sendMessage("You swing your axe at the tree.");
+				p.getDialogueHandler().chatboxText("", "Your character is now attempting to cut down the tree. Sit back", "for a moment while she does all the hard work.", "", "Please wait");
 			}
-			CycleEventHandler.getSingleton().addEvent("WoodcuttingEvent".hashCode(), p, new CycleEvent() {
-
-				@Override
-				public void execute(CycleEventContainer container) {
-					if (p.woodcuttingAxe <= -1)
-					{
-						container.stop();
-						return;
-					}
-					if (!p.isWoodcutting) {
-						container.stop();
-						return;
-					}
-					if (p.disconnected) {
-						container.stop();
-						return;
-					}
-					if (p.isWoodcutting) {
-						p.startAnimation(Axe_Settings[p.woodcuttingAxe][3]);
-					}
-					if (p.getItemAssistant().freeSlots() < 1) {
-						p.getPacketSender().sendMessage("You have ran out of inventory slots.");
-						container.stop();
-					}
-					int XP = tree.getXpReceived();
-					if (p.isWoodcutting) {
-						p.getItemAssistant().addItem(tree.getLogRecieved(), 1);
-						p.getPlayerAssistant().addSkillXP(XP, 8);
-						p.getPacketSender().sendMessage("You manage to get some " + DeprecatedItems.getItemName(tree.getLogRecieved()).toLowerCase() + " from the tree.");
-					}
-					if (p.tutorialProgress == 3) {
-						p.getDialogueHandler().sendDialogues(3014, 0);
-					}
-					if (p.isWoodcutting) {
-						BirdNest.birdNests(p);
-					}
-					if (p.isWoodcutting && p.tutorialProgress >= 36 && p.treeSpiritSpawned == false) {
-						RandomEventHandler.addRandom(p);
-					}
-					if (p.isWoodcutting && Misc.random(350) == 69 && p.tutorialProgress >= 36 && p.randomEventsEnabled) {
-						TreeSpirit.spawnTreeSpirit(p);
-					}
-					if (p.playerIsFletching || p.isFiremaking) {
-						container.stop();
-					}
-					if (Misc.random(100) <= tree.getChance()) {
-						cutDownTree(tree.getRespawnTime(), x, y, type, tree.getStump(), objectId);
-						p.getPacketSender().sendSound(SoundList.TREE_EMPTY, 100, 0);
-						container.stop();
-					}
-				}
-				@Override
-				public void stop() {
-					p.startAnimation(65535);
-					p.isWoodcutting = false;
-					p.treeX = 0;
-					p.treeY = 0;
-				}
-			}, getTimer(tree, p.woodcuttingAxe, wcLevel));
+			p.getPacketSender().chatbox(6179);
+		} else {
+			p.getPacketSender().sendMessage("You swing your axe at the tree.");
 		}
+		CycleEventHandler.getSingleton().addEvent("WoodcuttingEvent".hashCode(), p, new CycleEvent() {
+
+			@Override
+			public void execute(CycleEventContainer container) {
+				if (p.woodcuttingAxe <= -1)
+				{
+					container.stop();
+					return;
+				}
+				if (!p.isWoodcutting) {
+					container.stop();
+					return;
+				}
+				if (p.disconnected) {
+					container.stop();
+					return;
+				}
+				if (p.isWoodcutting) {
+					p.startAnimation(Axe_Settings[p.woodcuttingAxe][3]);
+				}
+				if (p.getItemAssistant().freeSlots() < 1) {
+					p.getPacketSender().sendMessage("You have ran out of inventory slots.");
+					container.stop();
+				}
+				int XP = tree.getXpReceived();
+				if (p.isWoodcutting) {
+					p.getItemAssistant().addItem(tree.getLogRecieved(), 1);
+					p.getPlayerAssistant().addSkillXP(XP, 8);
+					p.getPacketSender().sendMessage("You manage to get some " + DeprecatedItems.getItemName(tree.getLogRecieved()).toLowerCase() + " from the tree.");
+				}
+				if (p.tutorialProgress == 3) {
+					p.getDialogueHandler().sendDialogues(3014, 0);
+				}
+				if (p.isWoodcutting) {
+					BirdNest.birdNests(p);
+				}
+				if (p.isWoodcutting && p.tutorialProgress >= 36 && p.treeSpiritSpawned == false) {
+					RandomEventHandler.addRandom(p);
+				}
+				if (p.isWoodcutting && Misc.random(350) == 69 && p.tutorialProgress >= 36 && p.randomEventsEnabled) {
+					TreeSpirit.spawnTreeSpirit(p);
+				}
+				if (p.playerIsFletching || p.isFiremaking) {
+					container.stop();
+				}
+				if (Misc.random(100) <= tree.getChance()) {
+					cutDownTree(tree.getRespawnTime(), x, y, type, tree.getStump(), objectId);
+					p.getPacketSender().sendSound(SoundList.TREE_EMPTY, 100, 0);
+					container.stop();
+				}
+			}
+			@Override
+			public void stop() {
+				p.startAnimation(65535);
+				p.isWoodcutting = false;
+				p.treeX = 0;
+				p.treeY = 0;
+			}
+		}, getTimer(tree, p.woodcuttingAxe, wcLevel));
 	}
 
 	public static void stopWoodcutting(Player player) {

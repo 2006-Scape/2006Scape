@@ -205,10 +205,6 @@ public class ClickObject implements PacketType {
 				player.getPacketSender().sendMessage("You cannot use objects while teleporting.");
 				return;
 			}
-			if (Math.abs(player.getX() - player.objectX) > 25 || Math.abs(player.getY() - player.objectY) > 25) {
-				player.resetWalkingQueue();
-				break;
-			}
 			if (Woodcutting.playerTrees(player, player.objectId) && player.objectId != DRAMEN_TREE) {
 				Woodcutting.startWoodcutting(player, player.objectId, player.objectX, player.objectY, player.clickObjectType);
 			}
@@ -280,7 +276,7 @@ public class ClickObject implements PacketType {
 				CastleWarObjects.handleObject(player, player.objectId, player.objectX, player.objectY);
 			break;
 
-			case 2513:
+			case TARGET_2513:
 				player.getRangersGuild().fireAtTarget();
 			break;
 
@@ -433,8 +429,6 @@ public class ClickObject implements PacketType {
 			case 9472:
 				if (player.objectX == 2399 && player.objectY == 3099) {
 					player.startAnimation(828);
-					player.stopMovement();
-					player.resetWalkingQueue();
 					player.getPlayerAssistant().requestUpdates();
 					player.getPacketSender().closeAllWindows();
 					   CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
@@ -454,8 +448,6 @@ public class ClickObject implements PacketType {
 				}
 				if (player.objectX == 2400 && player.objectY == 3108) {
 					player.startAnimation(828);
-					player.stopMovement();
-					player.resetWalkingQueue();
 					player.getPlayerAssistant().requestUpdates();
 					player.getPacketSender().closeAllWindows();
 					   CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
