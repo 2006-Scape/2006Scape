@@ -1362,9 +1362,19 @@ public final class Model extends Animable {
 		int l2 = anInt1650 * k >> 16;
 		int i3 = k2 + l2;
 		boolean hdActive = ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive();
-		// Check distance of model to camera for rendering (default 3500)
-		int distance = WorldController.drawDistance * 256;
-		distance *= 1 + (Game.zoom / 10);
+		// Check distance of model to camera for rendering
+		int distance;
+		if (ClientSettings.ANDROID) {
+			if (hdActive) {
+				distance = Math.max(4800, (WorldController.effectiveDrawDist + 16) * 128);
+			} else {
+				// In software mode, strictly synchronize model culling distance with ground terrain bounds
+				distance = WorldController.effectiveDrawDist * 128 + 128;
+			}
+		} else {
+			distance = WorldController.drawDistance * 256;
+			distance *= 1 + (Game.zoom / 10);
+		}
 		if (i3 <= (ClientSettings.ANDROID ? 20 : 50) || k2 >= distance) {
 			return;
 		}

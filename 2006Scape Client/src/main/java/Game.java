@@ -12155,13 +12155,15 @@ public class Game extends RSApplet {
 		Model.anInt1686 = super.mouseY - 4;
 		DrawingArea.setAllPixelsToZero();
 		if(graphicsEnabled){
-			if (ClientSettings.ANDROID && ClientSettings.HD_117) {
+			if (ClientSettings.ANDROID) {
 				if (myPlayer != null) {
 					WorldController.hdPlayerTileX = Math.max(0, Math.min(103, myPlayer.x >> 7));
 					WorldController.hdPlayerTileZ = Math.max(0, Math.min(103, myPlayer.y >> 7));
 					WorldController.hdCamDistToPlayer = (int) Math.hypot(xCameraPos - myPlayer.x, yCameraPos - myPlayer.y);
 				}
-				HD117Pipeline.beginFrame(this, xCameraPos, zCameraPos, yCameraPos, yCameraCurve, xCameraCurve);
+				if (ClientSettings.HD_117) {
+					HD117Pipeline.beginFrame(this, xCameraPos, zCameraPos, yCameraPos, yCameraCurve, xCameraCurve);
+				}
 			}
 			worldController.method313(xCameraPos, yCameraPos, xCameraCurve, zCameraPos, j, yCameraCurve);
 			if (ClientSettings.ANDROID && ClientSettings.HD_117) {
@@ -13082,6 +13084,10 @@ public class Game extends RSApplet {
 	}
 
 	public void adjustZoom(int notches) {
+		if (!ClientSettings.RESIZABLE && !ClientSettings.CUSTOM_SETTINGS_TAB) {
+			zoom = 0;
+			return;
+		}
 		if (openInterfaceID == -1) {
 			if (notches < 0) {
 				if (zoom > -1) {
@@ -13102,6 +13108,9 @@ public class Game extends RSApplet {
 	}
 
 	public void handleMouseWheel(int notches, boolean isControlDown) {
+		if (!ClientSettings.RESIZABLE && !ClientSettings.CUSTOM_SETTINGS_TAB) {
+			return;
+		}
 		if (!ClientSettings.ANDROID && ClientSettings.CONTROL_KEY_ZOOMING && !isControlDown) {
 			return;
 		}

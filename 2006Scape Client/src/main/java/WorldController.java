@@ -907,8 +907,9 @@ public final class WorldController {
 		anInt453 = i / 128;
 		anInt454 = j / 128;
 		anInt447 = i1;
-		int effectiveDrawDist = (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive())
-				? Math.min(60, drawDistance + (hdCamDistToPlayer >> 7) + 12) : drawDistance;
+		int maxDist = (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) ? 60 : 38;
+		effectiveDrawDist = ClientSettings.ANDROID
+				? Math.min(maxDist, drawDistance + (hdCamDistToPlayer >> 7) + 10) : drawDistance;
 		anInt449 = anInt453 - effectiveDrawDist;
 		if (anInt449 < 0) {
 			anInt449 = 0;
@@ -982,7 +983,7 @@ public final class WorldController {
 		}
 
 		int loopDist = (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive())
-				? Math.max(drawDistance, 104) : drawDistance;
+				? Math.max(drawDistance, 104) : (ClientSettings.ANDROID ? effectiveDrawDist : drawDistance);
 
 		for (int l1 = anInt442; l1 < anInt437; l1++) {
 			Ground aclass30_sub3_1[][] = groundArray[l1];
@@ -1086,6 +1087,7 @@ public final class WorldController {
 	public static int hdPlayerTileX = 52;
 	public static int hdPlayerTileZ = 52;
 	public static int hdCamDistToPlayer = 1200;
+	public static int effectiveDrawDist = 25;
 
 	private boolean isHdTileInFrustum(int tx, int tz) {
 		int wx = (tx << 7) + 64 - anInt455;
