@@ -907,19 +907,21 @@ public final class WorldController {
 		anInt453 = i / 128;
 		anInt454 = j / 128;
 		anInt447 = i1;
-		anInt449 = anInt453 - drawDistance;
+		int effectiveDrawDist = (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive())
+				? Math.min(60, drawDistance + (hdCamDistToPlayer >> 7) + 12) : drawDistance;
+		anInt449 = anInt453 - effectiveDrawDist;
 		if (anInt449 < 0) {
 			anInt449 = 0;
 		}
-		anInt451 = anInt454 - drawDistance;
+		anInt451 = anInt454 - effectiveDrawDist;
 		if (anInt451 < 0) {
 			anInt451 = 0;
 		}
-		anInt450 = anInt453 + drawDistance;
+		anInt450 = anInt453 + effectiveDrawDist;
 		if (anInt450 > anInt438) {
 			anInt450 = anInt438;
 		}
-		anInt452 = anInt454 + drawDistance;
+		anInt452 = anInt454 + effectiveDrawDist;
 		if (anInt452 > anInt439) {
 			anInt452 = anInt439;
 		}
@@ -951,7 +953,8 @@ public final class WorldController {
 		if (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
 			int cx = anInt453;
 			int cz = anInt454;
-			for (int r = 0; r <= drawDistance; r++) {
+			int maxR = effectiveDrawDist;
+			for (int r = 0; r <= maxR; r++) {
 				int minX = Math.max(anInt449, cx - r);
 				int maxX = Math.min(anInt450 - 1, cx + r);
 				int minZ = Math.max(anInt451, cz - r);
@@ -1088,27 +1091,15 @@ public final class WorldController {
 		int wx = (tx << 7) + 64 - anInt455;
 		int wz = (tz << 7) + 64 - anInt457;
 		int wy = anIntArrayArrayArray440[0][tx][tz] - anInt456;
-		int cx = wz * anInt460 + wx * anInt461 >> 16;
 		int cz0 = wz * anInt461 - wx * anInt460 >> 16;
-		int cy = wy * anInt459 - cz0 * anInt458 >> 16;
 		int cz = wy * anInt458 + cz0 * anInt459 >> 16;
-		// Keep a 10-tile (1280 unit) margin behind camera for nearby shadow casters and large multi-tile objects
+		// Keep a 10-tile margin behind camera for nearby shadow casters and large multi-tile objects
 		if (cz < -1280) {
 			return false;
 		}
-		int maxCamDepth = drawDistance * 256 * (1 + (Game.zoom / 10));
+		int maxCamDepth = (drawDistance + (hdCamDistToPlayer >> 7) + 16) * 256;
 		if (cz > maxCamDepth) {
 			return false;
-		}
-		if (cz > 256) {
-			int w = DrawingArea.width > 0 ? DrawingArea.width : 1024;
-			int h = DrawingArea.height > 0 ? DrawingArea.height : 768;
-			int minDim = Math.min(w, h);
-			int maxCx = (int) (((long) cz * w * 75) / ((long) minDim * 100)) + 1400;
-			int maxCy = (int) (((long) cz * h * 90) / ((long) minDim * 100)) + 1600;
-			if (cx < -maxCx || cx > maxCx || cy < -maxCy || cy > maxCy) {
-				return false;
-			}
 		}
 		return true;
 	}
