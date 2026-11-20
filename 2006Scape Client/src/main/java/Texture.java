@@ -111,7 +111,7 @@ final class Texture extends DrawingArea {
 		anIntArrayArray1479[i] = null;
 	}
 
-	private static int[] method371(int i) {
+	public static int[] method371(int i) {
 		anIntArray1480[i] = anInt1481++;
 		if (anIntArrayArray1479[i] != null) {
 			return anIntArrayArray1479[i];
@@ -2094,11 +2094,11 @@ final class Texture extends DrawingArea {
 	private static int[] anIntArray1476 = new int[50];
 	private static int anInt1477;
 	private static int[][] anIntArrayArray1478;
-	private static int[][] anIntArrayArray1479 = new int[50][];
+	public static int[][] anIntArrayArray1479 = new int[50][];
 	public static int anIntArray1480[] = new int[50];
 	public static int anInt1481;
 	public static int anIntArray1482[] = new int[0x10000];
-	private static int[][] anIntArrayArray1483 = new int[50][];
+	public static int[][] anIntArrayArray1483 = new int[50][];
 
 	static {
 		anIntArray1468 = new int[2048];

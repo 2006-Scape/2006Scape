@@ -2,7 +2,7 @@
 // Jad home page: http://www.kpdus.com/jad.html
 // Decompiler options: packimports(3)
 
-final class ObjectManager {
+public final class ObjectManager {
 
 	public ObjectManager(byte abyte0[][][], int ai[][][]) {
 		anInt145 = 99;
@@ -146,7 +146,10 @@ final class ObjectManager {
 							k15 -= anIntArray127[k18];
 							k16 -= anIntArray128[k18];
 						}
-						if (k17 >= 1 && k17 < anInt147 - 1 && ((!hideBuggyVarrockSwordShopSnow && !hideRoofs && !lowMem) || (aByteArrayArrayArray149[0][l6][k17] & 2) != 0 || (aByteArrayArrayArray149[l][l6][k17] & 0x10) == 0 && method182(k17, l, l6) == anInt131)) {
+						boolean roofGate = ClientSettings.ANDROID
+								? (!hideRoofs && !lowMem)
+								: (!hideBuggyVarrockSwordShopSnow && !hideRoofs && !lowMem);
+						if (k17 >= 1 && k17 < anInt147 - 1 && (roofGate || (aByteArrayArrayArray149[0][l6][k17] & 2) != 0 || (aByteArrayArrayArray149[l][l6][k17] & 0x10) == 0 && method182(k17, l, l6) == anInt131)) {
 							if (l < anInt145) {
 								anInt145 = l;
 							}
@@ -1337,23 +1340,23 @@ final class ObjectManager {
 	private final int[] anIntArray126;
 	private final int[] anIntArray127;
 	private final int[] anIntArray128;
-	private final int[][][] anIntArrayArrayArray129;
-	private final byte[][][] aByteArrayArrayArray130;
+	public final int[][][] anIntArrayArrayArray129;
+	public final byte[][][] aByteArrayArrayArray130;
 	static int anInt131;
 	private static int anInt133 = (int) (Math.random() * 33D) - 16;
-	private final byte[][][] aByteArrayArrayArray134;
-	private final int[][][] anIntArrayArrayArray135;
-	private final byte[][][] aByteArrayArrayArray136;
+	public final byte[][][] aByteArrayArrayArray134;
+	public final int[][][] anIntArrayArrayArray135;
+	public final byte[][][] aByteArrayArrayArray136;
 	private static final int anIntArray137[] = {1, 0, -1, 0};
-	private final int[][] anIntArrayArray139;
+	public final int[][] anIntArrayArray139;
 	private static final int anIntArray140[] = {16, 32, 64, 128};
-	private final byte[][][] aByteArrayArrayArray142;
+	public final byte[][][] aByteArrayArrayArray142;
 	private static final int anIntArray144[] = {0, -1, 0, 1};
 	static int anInt145 = 99;
 	private final int anInt146;
 	private final int anInt147;
-	private final byte[][][] aByteArrayArrayArray148;
-	private final byte[][][] aByteArrayArrayArray149;
+	public final byte[][][] aByteArrayArrayArray148;
+	public final byte[][][] aByteArrayArrayArray149;
 	static boolean lowMem = true;
 	
 	static boolean hideRoofs = ClientSettings.HIDE_ROOFS;

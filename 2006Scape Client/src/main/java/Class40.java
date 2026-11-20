@@ -2,7 +2,7 @@
 // Jad home page: http://www.kpdus.com/jad.html
 // Decompiler options: packimports(3) 
 
-final class Class40 {
+public final class Class40 {
 
 	public Class40(int i, int j, int k, int l, int i1, int j1, int k1, int l1, int i2, int j2, int k2, int l2, int i3, int j3, int k3, int l3, int i4, int k4, int l4) {
 		aBoolean683 = !(i3 != l2 || i3 != l || i3 != k2);
@@ -151,12 +151,20 @@ final class Class40 {
 		anIntArray676 = new int[j7];
 		anIntArray677 = new int[j7];
 		anIntArray678 = new int[j7];
+		if (ClientSettings.ANDROID) {
+			isOverlayFace = new boolean[j7];
+		} else {
+			isOverlayFace = null;
+		}
 		if (i1 != -1) {
 			anIntArray682 = new int[j7];
 		}
 		int l7 = 0;
 		for (int j8 = 0; j8 < j7; j8++) {
 			int l8 = ai3[l7];
+			if (ClientSettings.ANDROID && isOverlayFace != null) {
+				isOverlayFace[j8] = (l8 != 0);
+			}
 			int k9 = ai3[l7 + 1];
 			int i10 = ai3[l7 + 2];
 			int k10 = ai3[l7 + 3];
@@ -214,21 +222,23 @@ final class Class40 {
 		l9 /= 14;
 	}
 
-	final int[] anIntArray673;
-	final int[] anIntArray674;
-	final int[] anIntArray675;
-	final int[] anIntArray676;
-	final int[] anIntArray677;
-	final int[] anIntArray678;
-	final int[] anIntArray679;
-	final int[] anIntArray680;
-	final int[] anIntArray681;
-	int anIntArray682[];
-	final boolean aBoolean683;
-	final int anInt684;
-	final int anInt685;
-	final int anInt686;
-	final int anInt687;
+	public final int[] anIntArray673;
+	public final int[] anIntArray674;
+	public final int[] anIntArray675;
+	public final int[] anIntArray676;
+	public final int[] anIntArray677;
+	public final int[] anIntArray678;
+	public final int[] anIntArray679;
+	public final int[] anIntArray680;
+	public final int[] anIntArray681;
+	public final boolean[] isOverlayFace;
+	public int anIntArray682[];
+	public final boolean aBoolean683;
+	public final int anInt684;
+	public final int anInt685;
+	public final int anInt686;
+	public final int anInt687;
+	public int plane;
 	static final int[] anIntArray688 = new int[6];
 	static final int[] anIntArray689 = new int[6];
 	static final int[] anIntArray690 = new int[6];

@@ -780,6 +780,9 @@ public class Game extends RSApplet {
 			}
 			stream.createFrame(0);
 			objectManager.method171(aClass11Array1230, worldController);
+			if (ClientSettings.ANDROID) {
+				HD117Pipeline.onSceneLoad(this, objectManager, worldController);
+			}
 			if(aRSImageProducer_1165 != null) {
 				aRSImageProducer_1165.initDrawingArea();
 				Texture.lineOffsets = chatBoxAreaOffsets;
@@ -4948,7 +4951,7 @@ public class Game extends RSApplet {
 							}
 							if (customTabAction == 2) {
 								WorldController.drawDistance = Math.max(10, Math.min(100, Integer.parseInt(promptInput)));
-								zoom = Math.min(zoom, WorldController.drawDistance / 3);
+								zoom = Math.min(zoom, getMaxZoom());
 							}
 						}
 						customTabAction = 0;
@@ -5151,8 +5154,8 @@ public class Game extends RSApplet {
 								distance = 25;
 							}
 							WorldController.drawDistance = distance;
-							if (zoom > (WorldController.drawDistance / 3))
-								zoom = WorldController.drawDistance / 3;
+							if (zoom > getMaxZoom())
+								zoom = getMaxZoom();
 							inputString = "";
 							inputTaken = true;
 							return;
@@ -5941,6 +5944,9 @@ public class Game extends RSApplet {
 	private int currentViewportHeight = -1;
 
 	public synchronized void updateViewportSize(int width, int height) {
+		if (!ClientSettings.ANDROID) {
+			return;
+		}
 		if (aRSImageProducer_1165 != null && currentViewportWidth == width && currentViewportHeight == height) {
 			return;
 		}
@@ -6002,14 +6008,17 @@ public class Game extends RSApplet {
 		anInt886 = 0;
 		boolean inTabArea;
 		boolean inChatArea;
+		boolean inViewportArea;
 		if (ClientSettings.ANDROID && (ClientSettings.RESIZABLE || ClientSettings.VIEWPORT_WIDTH > 512)) {
 			inTabArea = (touchTargetArea == TARGET_TAB);
 			inChatArea = (touchTargetArea == TARGET_CHAT);
+			inViewportArea = (touchTargetArea == TARGET_VIEWPORT && super.mouseX > 4 && super.mouseY > 4 && super.mouseX < ClientSettings.VIEWPORT_WIDTH + 4 && super.mouseY < ClientSettings.VIEWPORT_HEIGHT + 4);
 		} else {
 			inTabArea = (super.mouseX > 553 && super.mouseY > 205 && super.mouseX < 743 && super.mouseY < 466);
 			inChatArea = (super.mouseX > 17 && super.mouseY > 357 && super.mouseX < 496 && super.mouseY < 453);
+			inViewportArea = (!inTabArea && !inChatArea && super.mouseX > 4 && super.mouseY > 4 && super.mouseX < ClientSettings.VIEWPORT_WIDTH + 4 && super.mouseY < ClientSettings.VIEWPORT_HEIGHT + 4);
 		}
-		if (!inTabArea && !inChatArea && super.mouseX > 4 && super.mouseY > 4 && super.mouseX < ClientSettings.VIEWPORT_WIDTH + 4 && super.mouseY < ClientSettings.VIEWPORT_HEIGHT + 4) {
+		if (inViewportArea) {
 			if (openInterfaceID != -1) {
 				int ifX = Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
 				int ifY = Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
@@ -9428,6 +9437,10 @@ public class Game extends RSApplet {
 			int l = Math.max(0, Math.min(103, yCameraPos >> 7));
 			int i1 = myPlayer.x >> 7;
 			int j1 = myPlayer.y >> 7;
+			if (ClientSettings.ANDROID) {
+				k = Math.max(i1 - 5, Math.min(i1 + 5, k));
+				l = Math.max(j1 - 5, Math.min(j1 + 5, l));
+			}
 			if ((byteGroundArray[plane][k][l] & 4) != 0) {
 				j = plane;
 			}
@@ -12063,6 +12076,9 @@ public class Game extends RSApplet {
 	}
 
 	public static int zoom = 3;
+	public static int getMaxZoom() {
+		return Math.min(12, WorldController.drawDistance / 3);
+	}
 
 	public void method146() {
 		anInt1265++;
@@ -12139,7 +12155,18 @@ public class Game extends RSApplet {
 		Model.anInt1686 = super.mouseY - 4;
 		DrawingArea.setAllPixelsToZero();
 		if(graphicsEnabled){
+			if (ClientSettings.ANDROID && ClientSettings.HD_117) {
+				if (myPlayer != null) {
+					WorldController.hdPlayerTileX = Math.max(0, Math.min(103, myPlayer.x >> 7));
+					WorldController.hdPlayerTileZ = Math.max(0, Math.min(103, myPlayer.y >> 7));
+					WorldController.hdCamDistToPlayer = (int) Math.hypot(xCameraPos - myPlayer.x, yCameraPos - myPlayer.y);
+				}
+				HD117Pipeline.beginFrame(this, xCameraPos, zCameraPos, yCameraPos, yCameraCurve, xCameraCurve);
+			}
 			worldController.method313(xCameraPos, yCameraPos, xCameraCurve, zCameraPos, j, yCameraCurve);
+			if (ClientSettings.ANDROID && ClientSettings.HD_117) {
+				HD117Pipeline.endFrame(DrawingArea.pixels, DrawingArea.width, DrawingArea.height);
+			}
 			worldController.clearObj5Cache();
 			updateEntities();
 			drawHeadIcon();
@@ -12978,7 +13005,7 @@ public class Game extends RSApplet {
 				}
 				break;
 			case 34: // VK_PAGE_DOWN
-				if (zoom < (WorldController.drawDistance / 3)) {
+				if (zoom < getMaxZoom()) {
 					zoom++;
 					if (ClientSettings.SHOW_ZOOM_LEVEL_MESSAGES) {
 						pushMessage("Your zoom level is now: " + zoom, 0, "");
@@ -13064,7 +13091,7 @@ public class Game extends RSApplet {
 					}
 				}
 			} else {
-				if (zoom < (WorldController.drawDistance / 3)) {
+				if (zoom < getMaxZoom()) {
 					zoom++;
 					if (ClientSettings.SHOW_ZOOM_LEVEL_MESSAGES) {
 						pushMessage("Your zoom level is now: " + zoom, 0, "");
@@ -13299,5 +13326,13 @@ public class Game extends RSApplet {
 		anInt1186 = 0;
 		anInt1187 = 0;
 		anInt1184 = 128;
+	}
+
+	public void setHD117Enabled(boolean enabled) {
+		if (!ClientSettings.ANDROID) return;
+		ClientSettings.HD_117 = enabled;
+		HD117Pipeline.onToggle(enabled);
+		Texture.method367();
+		Texture.method372(0.8D);
 	}
 }
