@@ -11,7 +11,7 @@ import java.net.URI;
 import java.util.Map;
 
 @SuppressWarnings("serial")
-public class RSApplet extends Applet implements Runnable, MouseListener, MouseWheelListener, MouseMotionListener, KeyListener, FocusListener, WindowListener {
+public class RSApplet extends Applet implements Runnable, MouseListener, MouseWheelListener, MouseMotionListener, KeyListener, FocusListener, WindowListener, ComponentListener {
 
 	public static boolean ctrlDown = false;
 	public static boolean shiftDown = false;
@@ -26,16 +26,28 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 	public static final int TARGET_MINIMAP = 4;
 	public static int touchTargetArea = TARGET_DEFAULT;
 
+	private volatile boolean pendingResize = false;
+	private int pendingWidth = 765;
+	private int pendingHeight = 503;
+
 	final void createClientFrame(int i, int j) {
 		myWidth = j;
 		myHeight = i;
 		this.setPreferredSize(new Dimension(this.myWidth, this.myHeight));
+		this.setBackground(Color.BLACK);
+
+		if (ClientSettings.isDesktopModern()) {
+			ClientSettings.VIEWPORT_WIDTH = j;
+			ClientSettings.VIEWPORT_HEIGHT = i;
+			ModernLayout.updateWindowSize(j, i);
+			this.addComponentListener(this);
+		}
 
 		gameFrame = new RSFrame(this);
 		graphics = getGameComponent().getGraphics();
 		fullGameScreen = new RSImageProducer(myWidth, myHeight, getGameComponent());
 
-		if (ClientSettings.SHOW_NAVBAR) {
+		if (ClientSettings.SHOW_NAVBAR && !ClientSettings.RESIZABLE) {
 			try {
 				java.awt.Font arial = new java.awt.Font("Arial", java.awt.Font.PLAIN, 11);
 				Map attributes = arial.getAttributes();
@@ -249,6 +261,9 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 		getGameComponent().addMouseWheelListener(this);
 		getGameComponent().addKeyListener(this);
 		getGameComponent().addFocusListener(this);
+		if (ClientSettings.isDesktopModern()) {
+			getGameComponent().addComponentListener(this);
+		}
 		if (gameFrame != null) {
 			gameFrame.addWindowListener(this);
 		}
@@ -265,6 +280,10 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 
 		System.currentTimeMillis();
 		while (anInt4 >= 0) {
+			if (pendingResize) {
+				pendingResize = false;
+				handleResize(pendingWidth, pendingHeight);
+			}
 			if (anInt4 > 0) {
 				anInt4--;
 				if (anInt4 == 0) {
@@ -415,8 +434,17 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 		int i = mouseevent.getX();
 		int j = mouseevent.getY();
 		idleTime = 0;
-		clickX = i;
-		clickY = j;
+		if (ClientSettings.isDesktopModern()) {
+			touchTargetArea = ModernLayout.hit(i, j);
+			int[] gameCoords = ModernLayout.toGameCoords(touchTargetArea, i, j);
+			clickX = gameCoords[0];
+			clickY = gameCoords[1];
+			mouseX = gameCoords[0];
+			mouseY = gameCoords[1];
+		} else {
+			clickX = i;
+			clickY = j;
+		}
 		clickTime = System.currentTimeMillis();
 		if (mouseevent.getButton() == MouseEvent.BUTTON2) {
 			mouseWheelDown = true;
@@ -469,8 +497,15 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			return;
 		}
 		idleTime = 0;
-		mouseX = x;
-		mouseY = y;
+		if (ClientSettings.isDesktopModern()) {
+			touchTargetArea = ModernLayout.hit(x, y);
+			int[] gameCoords = ModernLayout.toGameCoords(touchTargetArea, x, y);
+			mouseX = gameCoords[0];
+			mouseY = gameCoords[1];
+		} else {
+			mouseX = x;
+			mouseY = y;
+		}
 	}
 	void mouseWheelDragged(int param1, int param2) {
 
@@ -481,12 +516,25 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 		int i = mouseevent.getX();
 		int j = mouseevent.getY();
 		idleTime = 0;
-		mouseX = i;
-		mouseY = j;
+		if (ClientSettings.isDesktopModern()) {
+			touchTargetArea = ModernLayout.hit(i, j);
+			int[] gameCoords = ModernLayout.toGameCoords(touchTargetArea, i, j);
+			mouseX = gameCoords[0];
+			mouseY = gameCoords[1];
+		} else {
+			mouseX = i;
+			mouseY = j;
+		}
 	}
 
 	@Override
 	public void mouseWheelMoved(MouseWheelEvent e) {
+		if (ClientSettings.isDesktopModern()) {
+			int hitArea = ModernLayout.hit(e.getX(), e.getY());
+			if (hitArea != ModernLayout.TARGET_VIEWPORT) {
+				return;
+			}
+		}
 		handleMouseWheel(e.getWheelRotation(), e.isControlDown());
 	}
 
@@ -681,6 +729,45 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 
 	void raiseWelcomeScreen() {
 	}
+
+	void handleResize(int w, int h) {
+		myWidth = w;
+		myHeight = h;
+		ModernLayout.updateWindowSize(w, h);
+		graphics = getGameComponent().getGraphics();
+		if (graphics != null) {
+			graphics.setColor(Color.BLACK);
+			graphics.fillRect(0, 0, w, h);
+		}
+		fullGameScreen = new RSImageProducer(w, h, getGameComponent());
+		onResize(w, h);
+	}
+
+	void onResize(int w, int h) {
+	}
+
+	@Override
+	public void componentResized(ComponentEvent e) {
+		if (ClientSettings.isDesktopModern()) {
+			Component c = e.getComponent();
+			int w = c.getWidth();
+			int h = c.getHeight();
+			if (w >= 765 && h >= 503 && (w != myWidth || h != myHeight)) {
+				pendingWidth = w;
+				pendingHeight = h;
+				pendingResize = true;
+			}
+		}
+	}
+
+	@Override
+	public void componentMoved(ComponentEvent e) {}
+
+	@Override
+	public void componentShown(ComponentEvent e) {}
+
+	@Override
+	public void componentHidden(ComponentEvent e) {}
 
 	Component getGameComponent() {
 		return this;

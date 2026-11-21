@@ -36,6 +36,13 @@ public final class ClientArgs {
                 case "-check-crc":
                     ClientSettings.CHECK_CRC = true;
                     break;
+                case "-resizable":
+                case "-resize":
+                    if (!ClientSettings.ANDROID) {
+                        ClientSettings.RESIZABLE = true;
+                        ClientSettings.SHOW_NAVBAR = false;
+                    }
+                    break;
                 case "-qol":
                 case "-fixes":
                     ClientSettings.CUSTOM_SETTINGS_TAB = true;

@@ -19,6 +19,34 @@ public class ClientSettings {
     public static boolean RESIZABLE = false;
 
     /**
+     * Modern layout active: Android modern mode OR desktop -resizable.
+     */
+    public static boolean isModernLayout() {
+        return RESIZABLE || VIEWPORT_WIDTH > 512;
+    }
+
+    /**
+     * Click routing uses touchTargetArea (Android, or desktop modern layout).
+     */
+    public static boolean usesTouchTargets() {
+        return ANDROID || RESIZABLE;
+    }
+
+    /**
+     * Classic hard-coded tab icon hit boxes apply (fixed layout, or desktop modern after coordinate translation).
+     */
+    public static boolean usesClassicTabHitboxes() {
+        return !isModernLayout() || !ANDROID;
+    }
+
+    /**
+     * Desktop modern mode active.
+     */
+    public static boolean isDesktopModern() {
+        return !ANDROID && RESIZABLE;
+    }
+
+    /**
      * Flag indicating whether 117HD / RLHD graphics enhancements are active.
      * Strictly gated for Android Mobile clients only.
      */

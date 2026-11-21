@@ -37,6 +37,13 @@ final class RSImageProducer implements ImageProducer, ImageObserver {
 
 	public void drawGraphics(int i, Graphics g, int k) {
 		method239();
+		if (ClientSettings.RESIZABLE && !ClientSettings.ANDROID) {
+			int[] pos = ModernLayout.toWindow(k, i, anInt316, anInt317);
+			if (pos != null) {
+				g.drawImage(anImage320, pos[0], pos[1], this);
+			}
+			return;
+		}
 		g.drawImage(anImage320, k, i, this);
 	}
 

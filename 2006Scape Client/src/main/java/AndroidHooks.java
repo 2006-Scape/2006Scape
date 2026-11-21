@@ -47,4 +47,12 @@ public final class AndroidHooks {
     public static void showKeyboard() {}
 
     public static void hideKeyboard() {}
+
+    public static void drawModernMinimap(Object graphics, int[] minimapPixels, int windowWidth) {}
+
+    public static Object getRenderGraphics(Object screenGraphics) {
+        return screenGraphics;
+    }
+
+    public static void flip(Object screenGraphics) {}
 }
