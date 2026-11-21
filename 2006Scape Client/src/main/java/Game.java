@@ -2874,6 +2874,20 @@ public class Game extends RSApplet {
 		sprite.drawSprite(382 - sprite.width / 2 - 128, 18);
 		sprite = null;
 		System.gc();
+		welcomeScreenRaised = true;
+		if (ClientSettings.isDesktopModern()) {
+			DesktopHooks.checkResize(getGameComponent());
+			DesktopHooks.updateLoginTile(aRSImageProducer_1110.anIntArray315, 0, 0, 128, 265);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1111.anIntArray315, 637, 0, 128, 265);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1107.anIntArray315, 128, 0, 509, 171);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1108.anIntArray315, 202, 371, 360, 132);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1109.anIntArray315, 202, 171, 360, 200);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1112.anIntArray315, 0, 265, 202, 238);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1113.anIntArray315, 562, 265, 203, 238);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1114.anIntArray315, 128, 171, 74, 94);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1115.anIntArray315, 562, 171, 75, 94);
+			DesktopHooks.redrawScaledLoginScreen(super.graphics);
+		}
 
 	}
 
@@ -3390,6 +3404,9 @@ public class Game extends RSApplet {
 	void drawLoadingText(int i, String s) {
 		if (!loggedIn) {
 			ModernLayout.inGame = false;
+		}
+		if (ClientSettings.isDesktopModern()) {
+			DesktopHooks.checkResize(getGameComponent());
 		}
 		anInt1079 = i;
 		aString1049 = s;

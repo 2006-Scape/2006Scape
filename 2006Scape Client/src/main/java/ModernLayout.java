@@ -95,6 +95,20 @@ public final class ModernLayout {
     }
 
     /**
+     * Computes aspect-ratio-preserved scaled bounds { originX, originY, scaledW, scaledH }
+     * for a 765x503 canvas (login/title screen or welcome screen) inside window (w, h),
+     * matching the Android client's welcomeScale behavior.
+     */
+    public static int[] getScaledScreenBounds(int w, int h) {
+        float scale = Math.min((float) w / 765f, (float) h / 503f);
+        int scaledW = Math.round(765 * scale);
+        int scaledH = Math.round(503 * scale);
+        int originX = Math.max(0, (w - scaledW) / 2);
+        int originY = Math.max(0, (h - scaledH) / 2);
+        return new int[] { originX, originY, scaledW, scaledH };
+    }
+
+    /**
      * Maps window coordinates (x, y) to fixed-layout game coordinates (used by input processing).
      */
     public static int[] toGameCoords(int area, int x, int y) {
@@ -103,11 +117,12 @@ public final class ModernLayout {
         }
         int w = windowWidth;
         int h = windowHeight;
-        int offsetX = Math.max(0, (w - 765) / 2);
-        int offsetY = Math.max(0, (h - 503) / 2);
 
         if (!inGame) {
-            return new int[] { x - offsetX, y - offsetY };
+            int[] b = getScaledScreenBounds(w, h);
+            int gx = ((x - b[0]) * 765) / Math.max(1, b[2]);
+            int gy = ((y - b[1]) * 503) / Math.max(1, b[3]);
+            return new int[] { gx, gy };
         }
 
         switch (area) {
@@ -133,16 +148,14 @@ public final class ModernLayout {
         }
         int w = windowWidth;
         int h = windowHeight;
-        int offsetX = Math.max(0, (w - 765) / 2);
-        int offsetY = Math.max(0, (h - 503) / 2);
 
-        if (!inGame) {
-            return new int[] { fixedX + offsetX, fixedY + offsetY };
-        }
-
-        // Fullscreen 765x503 interfaces or login screen centered
-        if (width == 765 && height == 503 && fixedX == 0 && fixedY == 0) {
-            return new int[] { offsetX, offsetY };
+        if (!inGame || (width == 765 && height == 503 && fixedX == 0 && fixedY == 0)) {
+            int[] b = getScaledScreenBounds(w, h);
+            int x0 = b[0] + (fixedX * b[2]) / 765;
+            int y0 = b[1] + (fixedY * b[3]) / 503;
+            int x1 = b[0] + ((fixedX + width) * b[2]) / 765;
+            int y1 = b[1] + ((fixedY + height) * b[3]) / 503;
+            return new int[] { x0, y0, x1 - x0, y1 - y0 };
         }
 
         // 3D Viewport: (4, 4) in fixed mode -> (0, 0) edge-to-edge in modern mode

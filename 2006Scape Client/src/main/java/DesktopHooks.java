@@ -297,8 +297,71 @@ public final class DesktopHooks {
     private static BufferedImage modernTabComposite = null;
     private static int[] modernTabPixels = null;
     private static boolean[] modernTabMask = null;
+    private static final Object loginLock = new Object();
+    private static BufferedImage loginScreenBuffer = null;
     private static BufferedImage offscreenBuffer = null;
     private static Graphics2D offscreenGraphics = null;
+
+    public static void updateLoginTile(int[] tilePixels, int fixedX, int fixedY, int width, int height) {
+        if (tilePixels == null || tilePixels.length < width * height) {
+            return;
+        }
+        synchronized (loginLock) {
+            if (loginScreenBuffer == null) {
+                loginScreenBuffer = new BufferedImage(765, 503, BufferedImage.TYPE_INT_RGB);
+            }
+            loginScreenBuffer.setRGB(fixedX, fixedY, width, height, tilePixels, 0, width);
+        }
+    }
+
+    public static void drawScaledLoginTile(Graphics screenGraphics, int[] tilePixels, int fixedX, int fixedY, int width, int height) {
+        updateLoginTile(tilePixels, fixedX, fixedY, width, height);
+        // Only flip once after tile 1111 (right torch). Tile 1110 (left torch) updates buffer only.
+        if (fixedX == 0 && fixedY == 0 && width == 128 && height == 265) {
+            return;
+        }
+        redrawScaledLoginScreen(screenGraphics);
+    }
+
+    public static void redrawScaledLoginScreen(Graphics screenGraphics) {
+        if (screenGraphics == null) {
+            return;
+        }
+        synchronized (loginLock) {
+            if (loginScreenBuffer == null) {
+                return;
+            }
+            int w = ModernLayout.windowWidth;
+            int h = ModernLayout.windowHeight;
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            Graphics renderG = getRenderGraphics(screenGraphics);
+            if (!(renderG instanceof Graphics2D)) {
+                return;
+            }
+            Graphics2D g2d = (Graphics2D) renderG;
+            int[] bounds = ModernLayout.getScaledScreenBounds(w, h);
+            g2d.setColor(Color.BLACK);
+            g2d.fillRect(0, 0, w, h);
+            g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2d.drawImage(loginScreenBuffer, bounds[0], bounds[1], bounds[2], bounds[3], null);
+            flip(screenGraphics);
+        }
+    }
+
+    public static void checkResize(Component comp) {
+        if (!ClientSettings.isDesktopModern() || comp == null) {
+            return;
+        }
+        int w = comp.getWidth();
+        int h = comp.getHeight();
+        if (w > 0 && h > 0 && (w != ModernLayout.windowWidth || h != ModernLayout.windowHeight)) {
+            ModernLayout.updateWindowSize(w, h);
+            ClientSettings.VIEWPORT_WIDTH = w;
+            ClientSettings.VIEWPORT_HEIGHT = h;
+        }
+    }
 
     public static Graphics getRenderGraphics(Graphics screenGraphics) {
         if (!ClientSettings.isDesktopModern()) {

@@ -31,6 +31,10 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 	private int pendingHeight = 503;
 
 	final void createClientFrame(int i, int j) {
+		try {
+			System.setProperty("sun.awt.noerasebackground", "true");
+		} catch (Exception _ex) {
+		}
 		myWidth = j;
 		myHeight = i;
 		this.setPreferredSize(new Dimension(this.myWidth, this.myHeight));
@@ -411,17 +415,18 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 
 	@Override
 	public final void update(Graphics g) {
-		if (graphics == null) {
-			graphics = g;
-		}
-		shouldClearScreen = true;
-		raiseWelcomeScreen();
+		paint(g);
 	}
 
 	@Override
 	public final void paint(Graphics g) {
 		if (graphics == null) {
 			graphics = g;
+		}
+		if (!ModernLayout.inGame && ClientSettings.isDesktopModern()) {
+			DesktopHooks.checkResize(getGameComponent());
+			DesktopHooks.redrawScaledLoginScreen(g);
+			return;
 		}
 		shouldClearScreen = true;
 		raiseWelcomeScreen();
@@ -735,12 +740,17 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 		myHeight = h;
 		ModernLayout.updateWindowSize(w, h);
 		graphics = getGameComponent().getGraphics();
-		if (graphics != null) {
+		if (graphics != null && !ClientSettings.isDesktopModern()) {
 			graphics.setColor(Color.BLACK);
 			graphics.fillRect(0, 0, w, h);
 		}
-		fullGameScreen = new RSImageProducer(w, h, getGameComponent());
+		if (fullGameScreen != null) {
+			fullGameScreen = new RSImageProducer(765, 503, getGameComponent());
+		}
 		onResize(w, h);
+		if (!ModernLayout.inGame && ClientSettings.isDesktopModern()) {
+			DesktopHooks.redrawScaledLoginScreen(graphics);
+		}
 	}
 
 	void onResize(int w, int h) {
@@ -756,6 +766,13 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 				pendingWidth = w;
 				pendingHeight = h;
 				pendingResize = true;
+				if (!ModernLayout.inGame) {
+					DesktopHooks.checkResize(c);
+					Graphics g = getGameComponent().getGraphics();
+					if (g != null) {
+						DesktopHooks.redrawScaledLoginScreen(g);
+					}
+				}
 			}
 		}
 	}
@@ -789,6 +806,14 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			try {
 				Thread.sleep(1000L);
 			} catch (Exception _ex) {
+			}
+		}
+		if (ClientSettings.isDesktopModern()) {
+			DesktopHooks.checkResize(getGameComponent());
+			if (myWidth != ModernLayout.windowWidth || myHeight != ModernLayout.windowHeight) {
+				myWidth = ModernLayout.windowWidth;
+				myHeight = ModernLayout.windowHeight;
+				shouldClearScreen = true;
 			}
 		}
 		Font font = new Font("Helvetica", 1, 13);
