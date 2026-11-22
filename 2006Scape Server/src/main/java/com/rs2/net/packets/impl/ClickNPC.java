@@ -151,27 +151,16 @@ public class ClickNPC implements PacketType {
 				int npcX = NpcHandler.npcs[player.npcIndex].getX();
 				int npcY = NpcHandler.npcs[player.npcIndex].getY();
 				int npcSize = NpcHandler.npcs[player.npcIndex].getSize();
-				if (!Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
-					player.getPacketSender().sendMessage("I can't reach that.");
+				if (Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
 					player.stopMovement();
-					player.getCombatAssistant().resetPlayerAttack();
-					player.getPlayerAssistant().resetFollow();
-					break;
 				}
-				player.stopMovement();
 			} else if (player.isMeleeCombat()
 					&& NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), 1)) {
 				int npcX = NpcHandler.npcs[player.npcIndex].getX();
 				int npcY = NpcHandler.npcs[player.npcIndex].getY();
 				int npcSize = NpcHandler.npcs[player.npcIndex].getSize();
-				if (npcSize > 1 || player.getX() == npcX || player.getY() == npcY) {
-					if (!Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
-						player.getPacketSender().sendMessage("I can't reach that.");
-						player.stopMovement();
-						player.getCombatAssistant().resetPlayerAttack();
-						player.getPlayerAssistant().resetFollow();
-						break;
-					}
+				if ((npcSize > 1 || player.getX() == npcX || player.getY() == npcY)
+						&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
 					player.stopMovement();
 				}
 			}

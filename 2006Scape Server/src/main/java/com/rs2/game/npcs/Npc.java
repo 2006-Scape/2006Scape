@@ -35,6 +35,7 @@ public class Npc {
             combatLevel;
     public boolean applyDead, isDead, needRespawn, respawns, aggressive;
     public boolean walkingHome, underAttack;
+    public int walkingHomeStuckTicks;
     public int freezeTimer, attackTimer, killerId, killedBy, oldIndex,
             underAttackBy;
     public long lastDamageTaken;

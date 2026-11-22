@@ -658,10 +658,25 @@ public class NpcHandler {
                         if (npcs[i].walkingHome && npcs[i].absX == npcs[i].makeX
                                 && npcs[i].absY == npcs[i].makeY) {
                             npcs[i].walkingHome = false;
+                            npcs[i].walkingHomeStuckTicks = 0;
                         } else if (npcs[i].walkingHome) {
                             npcs[i].moveX = GetMove(npcs[i].absX, npcs[i].makeX);
                             npcs[i].moveY = GetMove(npcs[i].absY, npcs[i].makeY);
                             handleClipping(i);
+                            if (npcs[i].moveX == 0 && npcs[i].moveY == 0) {
+                                npcs[i].walkingHomeStuckTicks++;
+                                if (npcs[i].walkingHomeStuckTicks >= 10) {
+                                    npcs[i].absX = npcs[i].makeX;
+                                    npcs[i].absY = npcs[i].makeY;
+                                    npcs[i].walkingHome = false;
+                                    npcs[i].walkingHomeStuckTicks = 0;
+                                    npcs[i].getNextNPCMovement(i);
+                                    npcs[i].updateRequired = true;
+                                    continue;
+                                }
+                            } else {
+                                npcs[i].walkingHomeStuckTicks = 0;
+                            }
                             npcs[i].getNextNPCMovement(i);
                             npcs[i].updateRequired = true;
                         }

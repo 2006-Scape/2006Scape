@@ -420,15 +420,6 @@ public class CombatAssistant {
 								: ((npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY())
 										&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())));
 				if (!inMelee) {
-					if ((NpcData.goodDistanceNpc(i, player.getX(), player.getY(), reachDist)
-							&& (player.isUsingHally() || npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY()))
-							|| (!player.isMoving && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0)) {
-						player.getPacketSender().sendMessage("I can't reach that.");
-						player.stopMovement();
-						resetPlayerAttack();
-						player.getPlayerAssistant().resetFollow();
-						return;
-					}
 					return;
 				} else {
 					player.stopMovement();
@@ -568,13 +559,6 @@ public class CombatAssistant {
 			if (player.isMeleeCombat()) {
 				if (inMelee) {
 					player.stopMovement();
-				} else if (NpcData.goodDistanceNpc(i, player.getX(), player.getY(), reachDist)
-						&& (player.isUsingHally() || npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY())) {
-					player.getPacketSender().sendMessage("I can't reach that.");
-					player.stopMovement();
-					resetPlayerAttack();
-					player.getPlayerAssistant().resetFollow();
-					return;
 				}
 			}
 			if (player.attackTimer <= 0) {

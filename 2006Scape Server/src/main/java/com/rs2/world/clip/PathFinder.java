@@ -1,6 +1,5 @@
 package com.rs2.world.clip;
 
-import java.util.LinkedList;
 import com.rs2.game.players.Player;
 import com.rs2.util.Misc;
 
@@ -15,15 +14,14 @@ public class PathFinder {
 	public boolean findRoute(Player player, int destX, int destY, boolean moveNear,
 			int xLength, int yLength) {
 		if (destX == player.getLocalX() && destY == player.getLocalY() && !moveNear) {
-			player.getPacketSender().sendMessage("ERROR!");
 			return false;
 		}
 		destX = destX - 8 * player.getMapRegionX();
 		destY = destY - 8 * player.getMapRegionY();
 		int[][] via = new int[104][104];
 		int[][] cost = new int[104][104];
-		LinkedList<Integer> tileQueueX = new LinkedList<Integer>();
-		LinkedList<Integer> tileQueueY = new LinkedList<Integer>();
+		int[] tileQueueX = new int[4096];
+		int[] tileQueueY = new int[4096];
 		for (int xx = 0; xx < 104; xx++) {
 			for (int yy = 0; yy < 104; yy++) {
 				cost[xx][yy] = 99999999;
@@ -33,51 +31,56 @@ public class PathFinder {
 		int curY = player.getLocalY();
 		via[curX][curY] = 99;
 		cost[curX][curY] = 0;
-		int tail = 0;
-		tileQueueX.add(curX);
-		tileQueueY.add(curY);
+		int readPath = 0;
+		int writePath = 0;
+		tileQueueX[writePath] = curX;
+		tileQueueY[writePath] = curY;
+		writePath = (writePath + 1) & 4095;
 		boolean foundPath = false;
-		int pathLength = 4000;
-		while (tail != tileQueueX.size() && tileQueueX.size() < pathLength) {
-			curX = tileQueueX.get(tail);
-			curY = tileQueueY.get(tail);
+		while (readPath != writePath) {
+			curX = tileQueueX[readPath];
+			curY = tileQueueY[readPath];
+			readPath = (readPath + 1) & 4095;
 			int curAbsX = player.getMapRegionX() * 8 + curX;
 			int curAbsY = player.getMapRegionY() * 8 + curY;
 			if (curX == destX && curY == destY) {
 				foundPath = true;
 				break;
 			}
-			tail = (tail + 1) % pathLength;
 			int thisCost = cost[curX][curY] + 1;
 			if (curY > 0
 					&& via[curX][curY - 1] == 0
 					&& (Region.getClipping(curAbsX, curAbsY - 1, player.heightLevel) & 0x1280102) == 0) {
-				tileQueueX.add(curX);
-				tileQueueY.add(curY - 1);
+				tileQueueX[writePath] = curX;
+				tileQueueY[writePath] = curY - 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX][curY - 1] = 1;
 				cost[curX][curY - 1] = thisCost;
 			}
 			if (curX > 0
 					&& via[curX - 1][curY] == 0
 					&& (Region.getClipping(curAbsX - 1, curAbsY, player.heightLevel) & 0x1280108) == 0) {
-				tileQueueX.add(curX - 1);
-				tileQueueY.add(curY);
+				tileQueueX[writePath] = curX - 1;
+				tileQueueY[writePath] = curY;
+				writePath = (writePath + 1) & 4095;
 				via[curX - 1][curY] = 2;
 				cost[curX - 1][curY] = thisCost;
 			}
 			if (curY < 104 - 1
 					&& via[curX][curY + 1] == 0
 					&& (Region.getClipping(curAbsX, curAbsY + 1, player.heightLevel) & 0x1280120) == 0) {
-				tileQueueX.add(curX);
-				tileQueueY.add(curY + 1);
+				tileQueueX[writePath] = curX;
+				tileQueueY[writePath] = curY + 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX][curY + 1] = 4;
 				cost[curX][curY + 1] = thisCost;
 			}
 			if (curX < 104 - 1
 					&& via[curX + 1][curY] == 0
 					&& (Region.getClipping(curAbsX + 1, curAbsY, player.heightLevel) & 0x1280180) == 0) {
-				tileQueueX.add(curX + 1);
-				tileQueueY.add(curY);
+				tileQueueX[writePath] = curX + 1;
+				tileQueueY[writePath] = curY;
+				writePath = (writePath + 1) & 4095;
 				via[curX + 1][curY] = 8;
 				cost[curX + 1][curY] = thisCost;
 			}
@@ -88,8 +91,9 @@ public class PathFinder {
 							player.heightLevel) & 0x128010e) == 0
 					&& (Region.getClipping(curAbsX - 1, curAbsY, player.heightLevel) & 0x1280108) == 0
 					&& (Region.getClipping(curAbsX, curAbsY - 1, player.heightLevel) & 0x1280102) == 0) {
-				tileQueueX.add(curX - 1);
-				tileQueueY.add(curY - 1);
+				tileQueueX[writePath] = curX - 1;
+				tileQueueY[writePath] = curY - 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX - 1][curY - 1] = 3;
 				cost[curX - 1][curY - 1] = thisCost;
 			}
@@ -100,8 +104,9 @@ public class PathFinder {
 							player.heightLevel) & 0x1280138) == 0
 					&& (Region.getClipping(curAbsX - 1, curAbsY, player.heightLevel) & 0x1280108) == 0
 					&& (Region.getClipping(curAbsX, curAbsY + 1, player.heightLevel) & 0x1280120) == 0) {
-				tileQueueX.add(curX - 1);
-				tileQueueY.add(curY + 1);
+				tileQueueX[writePath] = curX - 1;
+				tileQueueY[writePath] = curY + 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX - 1][curY + 1] = 6;
 				cost[curX - 1][curY + 1] = thisCost;
 			}
@@ -112,8 +117,9 @@ public class PathFinder {
 							player.heightLevel) & 0x1280183) == 0
 					&& (Region.getClipping(curAbsX + 1, curAbsY, player.heightLevel) & 0x1280180) == 0
 					&& (Region.getClipping(curAbsX, curAbsY - 1, player.heightLevel) & 0x1280102) == 0) {
-				tileQueueX.add(curX + 1);
-				tileQueueY.add(curY - 1);
+				tileQueueX[writePath] = curX + 1;
+				tileQueueY[writePath] = curY - 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX + 1][curY - 1] = 9;
 				cost[curX + 1][curY - 1] = thisCost;
 			}
@@ -124,8 +130,9 @@ public class PathFinder {
 							player.heightLevel) & 0x12801e0) == 0
 					&& (Region.getClipping(curAbsX + 1, curAbsY, player.heightLevel) & 0x1280180) == 0
 					&& (Region.getClipping(curAbsX, curAbsY + 1, player.heightLevel) & 0x1280120) == 0) {
-				tileQueueX.add(curX + 1);
-				tileQueueY.add(curY + 1);
+				tileQueueX[writePath] = curX + 1;
+				tileQueueY[writePath] = curY + 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX + 1][curY + 1] = 12;
 				cost[curX + 1][curY + 1] = thisCost;
 			}
@@ -173,16 +180,16 @@ public class PathFinder {
 			player.resetWalkingQueue();
 			return false;
 		}
-		tail = 0;
-		tileQueueX.set(tail, curX);
-		tileQueueY.set(tail++, curY);
+		int tail = 0;
+		tileQueueX[tail] = curX;
+		tileQueueY[tail++] = curY;
 		int l5;
 		for (int j5 = l5 = via[curX][curY]; curX != player.getLocalX()
 				|| curY != player.getLocalY(); j5 = via[curX][curY]) {
 			if (j5 != l5) {
 				l5 = j5;
-				tileQueueX.set(tail, curX);
-				tileQueueY.set(tail++, curY);
+				tileQueueX[tail] = curX;
+				tileQueueY[tail++] = curY;
 			}
 			if ((j5 & 2) != 0) {
 				curX++;
@@ -197,14 +204,14 @@ public class PathFinder {
 		}
 		player.resetWalkingQueue();
 		int size = tail--;
-		int pathX = player.getMapRegionX() * 8 + tileQueueX.get(tail);
-		int pathY = player.getMapRegionY() * 8 + tileQueueY.get(tail);
+		int pathX = player.getMapRegionX() * 8 + tileQueueX[tail];
+		int pathY = player.getMapRegionY() * 8 + tileQueueY[tail];
 		player.addToWalkingQueue(localize(pathX, player.getMapRegionX()),
 				localize(pathY, player.getMapRegionY()));
 		for (int i = 1; i < size; i++) {
 			tail--;
-			pathX = player.getMapRegionX() * 8 + tileQueueX.get(tail);
-			pathY = player.getMapRegionY() * 8 + tileQueueY.get(tail);
+			pathX = player.getMapRegionX() * 8 + tileQueueX[tail];
+			pathY = player.getMapRegionY() * 8 + tileQueueY[tail];
 			player.addToWalkingQueue(localize(pathX, player.getMapRegionX()),
 					localize(pathY, player.getMapRegionY()));
 		}
@@ -224,8 +231,8 @@ public class PathFinder {
 		destY = destY - 8 * getRegionCoordinate(y);
 		int[][] via = new int[104][104];
 		int[][] cost = new int[104][104];
-		LinkedList<Integer> tileQueueX = new LinkedList<Integer>();
-		LinkedList<Integer> tileQueueY = new LinkedList<Integer>();
+		int[] tileQueueX = new int[4096];
+		int[] tileQueueY = new int[4096];
 		for (int xx = 0; xx < 104; xx++) {
 			for (int yy = 0; yy < 104; yy++) {
 				cost[xx][yy] = 99999999;
@@ -235,51 +242,56 @@ public class PathFinder {
 		int curY = getLocalCoordinate(y);
 		via[curX][curY] = 99;
 		cost[curX][curY] = 0;
-		int tail = 0;
-		tileQueueX.add(curX);
-		tileQueueY.add(curY);
+		int readPath = 0;
+		int writePath = 0;
+		tileQueueX[writePath] = curX;
+		tileQueueY[writePath] = curY;
+		writePath = (writePath + 1) & 4095;
 		boolean foundPath = false;
-		int pathLength = 4000;
-		while (tail != tileQueueX.size() && tileQueueX.size() < pathLength) {
-			curX = tileQueueX.get(tail);
-			curY = tileQueueY.get(tail);
+		while (readPath != writePath) {
+			curX = tileQueueX[readPath];
+			curY = tileQueueY[readPath];
+			readPath = (readPath + 1) & 4095;
 			int curAbsX = getRegionCoordinate(x) * 8 + curX;
 			int curAbsY = getRegionCoordinate(y) * 8 + curY;
 			if (curX == destX && curY == destY) {
 				foundPath = true;
 				break;
 			}
-			tail = (tail + 1) % pathLength;
 			int thisCost = cost[curX][curY] + 1;
 			if (curY > 0
 					&& via[curX][curY - 1] == 0
 					&& (Region.getClipping(curAbsX, curAbsY - 1, heightLevel) & 0x1280102) == 0) {
-				tileQueueX.add(curX);
-				tileQueueY.add(curY - 1);
+				tileQueueX[writePath] = curX;
+				tileQueueY[writePath] = curY - 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX][curY - 1] = 1;
 				cost[curX][curY - 1] = thisCost;
 			}
 			if (curX > 0
 					&& via[curX - 1][curY] == 0
 					&& (Region.getClipping(curAbsX - 1, curAbsY, heightLevel) & 0x1280108) == 0) {
-				tileQueueX.add(curX - 1);
-				tileQueueY.add(curY);
+				tileQueueX[writePath] = curX - 1;
+				tileQueueY[writePath] = curY;
+				writePath = (writePath + 1) & 4095;
 				via[curX - 1][curY] = 2;
 				cost[curX - 1][curY] = thisCost;
 			}
 			if (curY < 104 - 1
 					&& via[curX][curY + 1] == 0
 					&& (Region.getClipping(curAbsX, curAbsY + 1, heightLevel) & 0x1280120) == 0) {
-				tileQueueX.add(curX);
-				tileQueueY.add(curY + 1);
+				tileQueueX[writePath] = curX;
+				tileQueueY[writePath] = curY + 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX][curY + 1] = 4;
 				cost[curX][curY + 1] = thisCost;
 			}
 			if (curX < 104 - 1
 					&& via[curX + 1][curY] == 0
 					&& (Region.getClipping(curAbsX + 1, curAbsY, heightLevel) & 0x1280180) == 0) {
-				tileQueueX.add(curX + 1);
-				tileQueueY.add(curY);
+				tileQueueX[writePath] = curX + 1;
+				tileQueueY[writePath] = curY;
+				writePath = (writePath + 1) & 4095;
 				via[curX + 1][curY] = 8;
 				cost[curX + 1][curY] = thisCost;
 			}
@@ -290,8 +302,9 @@ public class PathFinder {
 					heightLevel) & 0x128010e) == 0
 					&& (Region.getClipping(curAbsX - 1, curAbsY, heightLevel) & 0x1280108) == 0
 					&& (Region.getClipping(curAbsX, curAbsY - 1, heightLevel) & 0x1280102) == 0) {
-				tileQueueX.add(curX - 1);
-				tileQueueY.add(curY - 1);
+				tileQueueX[writePath] = curX - 1;
+				tileQueueY[writePath] = curY - 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX - 1][curY - 1] = 3;
 				cost[curX - 1][curY - 1] = thisCost;
 			}
@@ -302,8 +315,9 @@ public class PathFinder {
 					heightLevel) & 0x1280138) == 0
 					&& (Region.getClipping(curAbsX - 1, curAbsY, heightLevel) & 0x1280108) == 0
 					&& (Region.getClipping(curAbsX, curAbsY + 1, heightLevel) & 0x1280120) == 0) {
-				tileQueueX.add(curX - 1);
-				tileQueueY.add(curY + 1);
+				tileQueueX[writePath] = curX - 1;
+				tileQueueY[writePath] = curY + 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX - 1][curY + 1] = 6;
 				cost[curX - 1][curY + 1] = thisCost;
 			}
@@ -314,8 +328,9 @@ public class PathFinder {
 					heightLevel) & 0x1280183) == 0
 					&& (Region.getClipping(curAbsX + 1, curAbsY, heightLevel) & 0x1280180) == 0
 					&& (Region.getClipping(curAbsX, curAbsY - 1, heightLevel) & 0x1280102) == 0) {
-				tileQueueX.add(curX + 1);
-				tileQueueY.add(curY - 1);
+				tileQueueX[writePath] = curX + 1;
+				tileQueueY[writePath] = curY - 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX + 1][curY - 1] = 9;
 				cost[curX + 1][curY - 1] = thisCost;
 			}
@@ -326,8 +341,9 @@ public class PathFinder {
 					heightLevel) & 0x12801e0) == 0
 					&& (Region.getClipping(curAbsX + 1, curAbsY, heightLevel) & 0x1280180) == 0
 					&& (Region.getClipping(curAbsX, curAbsY + 1, heightLevel) & 0x1280120) == 0) {
-				tileQueueX.add(curX + 1);
-				tileQueueY.add(curY + 1);
+				tileQueueX[writePath] = curX + 1;
+				tileQueueY[writePath] = curY + 1;
+				writePath = (writePath + 1) & 4095;
 				via[curX + 1][curY + 1] = 12;
 				cost[curX + 1][curY + 1] = thisCost;
 			}
@@ -336,6 +352,9 @@ public class PathFinder {
 	}
 
 	public static boolean isProjectilePathClear(int x0, int y0, int z, int x1, int y1) {
+		if (x0 == x1 && y0 == y1) {
+			return true;
+		}
 		int deltaX = x1 - x0;
 		int deltaY = y1 - y0;
 

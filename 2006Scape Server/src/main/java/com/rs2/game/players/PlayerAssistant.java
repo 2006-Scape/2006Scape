@@ -1607,23 +1607,28 @@ public class PlayerAssistant {
 		boolean projectile = player.isUsingProjectileCombat();
 
 		for (int i = 0; i < nodes.length; i++) {
-			double dist = Misc.distance(player.absX, player.absY, nodes[i][0], nodes[i][1]);
+			int nx = nodes[i][0];
+			int ny = nodes[i][1];
+			if ((Region.getClipping(nx, ny, player.heightLevel) & 0x1280100) != 0) {
+				continue;
+			}
+			double dist = Misc.distance(player.absX, player.absY, nx, ny);
 			if (dist < bestDist) {
-				if (PathFinder.getPathFinder().accessible(player.absX, player.absY, player.heightLevel, nodes[i][0], nodes[i][1])) {
+				if (PathFinder.getPathFinder().accessible(player.absX, player.absY, player.heightLevel, nx, ny)) {
 					if (player.playerIndex == 0 || projectile) {
-						if (!projectile || PathFinder.isProjectilePathClear(nodes[i][0], nodes[i][1], player.heightLevel, x, y)) {
+						if (!projectile || PathFinder.isProjectilePathClear(nx, ny, player.heightLevel, x, y)) {
 							bestDist = dist;
-							bestX = nodes[i][0];
-							bestY = nodes[i][1];
+							bestX = nx;
+							bestY = ny;
 						}
 					} else {
 						boolean canReach = player.isUsingHally()
-								? Region.canReachNpc(nodes[i][0], nodes[i][1], player.heightLevel, x, y, 1)
-								: Region.canReachNpcMelee(nodes[i][0], nodes[i][1], player.heightLevel, x, y, 1);
+								? Region.canReachNpc(nx, ny, player.heightLevel, x, y, 1)
+								: Region.canReachNpcMelee(nx, ny, player.heightLevel, x, y, 1);
 						if (canReach) {
 							bestDist = dist;
-							bestX = nodes[i][0];
-							bestY = nodes[i][1];
+							bestX = nx;
+							bestY = ny;
 						}
 					}
 				}
@@ -1687,7 +1692,7 @@ public class PlayerAssistant {
 		}
 
 		int[] follow = getFollowLocation(otherX, otherY);
-		PathFinder.getPathFinder().findRoute(player, follow[0], follow[1], false, 1, 1);
+		PathFinder.getPathFinder().findRoute(player, follow[0], follow[1], true, 1, 1);
 	}
 
 
@@ -1723,15 +1728,16 @@ public class PlayerAssistant {
 				if (!canReach) {
 					continue;
 				}
+				double dist = Misc.distance(player.absX, player.absY, x, y);
+				if (dist >= bestDist) {
+					continue;
+				}
 				if (!PathFinder.getPathFinder().accessible(player.absX, player.absY, player.heightLevel, x, y)) {
 					continue;
 				}
-				double dist = Misc.distance(player.absX, player.absY, x, y);
-				if (dist < bestDist) {
-					bestDist = dist;
-					bestX = x;
-					bestY = y;
-				}
+				bestDist = dist;
+				bestX = x;
+				bestY = y;
 			}
 		}
 		if (bestDist == 99999) {
@@ -1775,12 +1781,6 @@ public class PlayerAssistant {
 								&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize());
 				if (canReach) {
 					player.stopMovement();
-					return;
-				} else {
-					player.getPacketSender().sendMessage("I can't reach that.");
-					player.stopMovement();
-					resetFollow();
-					player.getCombatAssistant().resetPlayerAttack();
 					return;
 				}
 			}
