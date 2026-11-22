@@ -14,6 +14,7 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import com.rs2.world.clip.Region;
 
 /**
  * @author Killamess
@@ -187,6 +188,7 @@ public class DoubleDoors {
                 xAdjustment = -1;
             }
         }
+        Region.removeObject(d.doorId, d.x, d.y, d.z, 0, d.currentFace);
         if (xAdjustment != 0 || yAdjustment != 0) {
             GameEngine.objectHandler.placeObject(new Objects(-1, d.x, d.y, d.z, 0, 0, 0));
         }
@@ -211,7 +213,9 @@ public class DoubleDoors {
                 d.doorId = d.originalId;
             }
         }
-        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.x, d.y, d.z, getNextLeftFace(d), 0, 0));
+        int nextFace = getNextLeftFace(d);
+        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.x, d.y, d.z, nextFace, 0, 0));
+        Region.addObject(d.doorId, d.x, d.y, d.z, 0, nextFace, false);
     }
 
     private int getNextLeftFace(DoubleDoors d) {
@@ -270,6 +274,7 @@ public class DoubleDoors {
                 xAdjustment = -1;
             }
         }
+        Region.removeObject(d.doorId, d.x, d.y, d.z, 0, d.currentFace);
         if (xAdjustment != 0 || yAdjustment != 0) {
             GameEngine.objectHandler.placeObject(new Objects(-1, d.x, d.y, d.z, 0, 0, 0));
         }
@@ -294,7 +299,9 @@ public class DoubleDoors {
                 d.doorId = d.originalId;
             }
         }
-        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.x, d.y, d.z, getNextRightFace(d), 0, 0));
+        int nextFace = getNextRightFace(d);
+        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.x, d.y, d.z, nextFace, 0, 0));
+        Region.addObject(d.doorId, d.x, d.y, d.z, 0, nextFace, false);
     }
 
     private int getNextRightFace(DoubleDoors d) {

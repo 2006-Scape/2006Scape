@@ -115,13 +115,6 @@ public class Region {
 		clips[height][x - regionAbsX][y - regionAbsY] = 0;
 	}
 
-	/**
-	 * Nothing calls this...
-	 * 
-	 * @param x
-	 * @param y
-	 * @param height
-	 */
 	public void removeClipping(int x, int y, int height) {
 		for (Region r : RegionFactory.getRegions()) {
 			if (r.id() == getRegionId(x,y)) {
@@ -129,6 +122,42 @@ public class Region {
 				break;
 			}
 		}
+	}
+
+	public static void removeClipping(int x, int y, int height, int shift) {
+		for (Region r : RegionFactory.getRegions()) {
+			if (r.id() == getRegionId(x, y)) {
+				r.removeClip(x, y, height, shift);
+				break;
+			}
+		}
+	}
+
+	private void removeClip(int x, int y, int height, int shift) {
+		int regionAbsX = (id >> 8) * 64;
+		int regionAbsY = (id & 0xff) * 64;
+		if (clips[height] == null) {
+			return;
+		}
+		clips[height][x - regionAbsX][y - regionAbsY] &= ~shift;
+	}
+
+	public static void removeProjectileClipping(int x, int y, int height, int shift) {
+		for (Region r : RegionFactory.getRegions()) {
+			if (r.id() == getRegionId(x, y)) {
+				r.removeProjectileClip(x, y, height, shift);
+				break;
+			}
+		}
+	}
+
+	private void removeProjectileClip(int x, int y, int height, int shift) {
+		int regionAbsX = (id >> 8) * 64;
+		int regionAbsY = (id & 0xff) * 64;
+		if (projectileClips[height] == null) {
+			return;
+		}
+		projectileClips[height][x - regionAbsX][y - regionAbsY] &= ~shift;
 	}
 
 	private void addProjectileClip(int x, int y, int height, int shift) {
@@ -604,40 +633,38 @@ public class Region {
 	 * @param startUp
 	 */
 	public static void addObject(int objectId, int x, int y, int height, int type, int direction, boolean startUp) {
-		if (ObjectDefinition.lookup(objectId) == null) {
+		ObjectDefinition def = ObjectDefinition.lookup(objectId);
+		if (def == null) {
+			return;
 		}
 		int xLength;
 		int yLength;
 		if (direction != 1 && direction != 3) {
-			xLength = ObjectDefinition.lookup(objectId).getWidth();
-			yLength = ObjectDefinition.lookup(objectId).getLength();
+			xLength = def.getWidth();
+			yLength = def.getLength();
 		} else {
-			xLength = ObjectDefinition.lookup(objectId).getLength();
-			yLength = ObjectDefinition.lookup(objectId).getWidth();
+			xLength = def.getLength();
+			yLength = def.getWidth();
 		}
 		if (type == 22) {
-			if (ObjectDefinition.lookup(objectId).isInteractive()
-					&& ObjectDefinition.lookup(objectId).isSolid()) {
+			if (def.isInteractive() && def.isSolid()) {
 				addClipping(x, y, height, 0x200000);
-				if (ObjectDefinition.lookup(objectId).isImpenetrable()) {
+				if (def.isImpenetrable()) {
 					addProjectileClipping(x, y, height, 0x200000);
 				}
 			}
 		} else if (type >= 9) {
-			if (ObjectDefinition.lookup(objectId).isSolid()) {
-				addClippingForSolidObject(x, y, height, xLength, yLength,
-						ObjectDefinition.lookup(objectId).isClipped());
-				if (ObjectDefinition.lookup(objectId).isImpenetrable()) {
-					addProjectileClippingForSolidObject(x, y, height, xLength, yLength,
-							ObjectDefinition.lookup(objectId).isClipped());
+			if (def.isSolid()) {
+				addClippingForSolidObject(x, y, height, xLength, yLength, def.isClipped());
+				if (def.isImpenetrable()) {
+					addProjectileClippingForSolidObject(x, y, height, xLength, yLength, def.isClipped());
 				}
 			}
 		} else if (type >= 0 && type <= 3) {
-			if (ObjectDefinition.lookup(objectId).isSolid()) {
-				addClippingForVariableObject(x, y, height, type, direction,
-						ObjectDefinition.lookup(objectId).isClipped());
-				if (ObjectDefinition.lookup(objectId).isImpenetrable()) {
-					addProjectileClippingForVariableObject(x, y, height, type, direction, ObjectDefinition.lookup(objectId).isClipped());
+			if (def.isSolid()) {
+				addClippingForVariableObject(x, y, height, type, direction, def.isClipped());
+				if (def.isImpenetrable()) {
+					addProjectileClippingForVariableObject(x, y, height, type, direction, def.isClipped());
 				}
 			}
 		}
@@ -647,6 +674,289 @@ public class Region {
 		        r.realObjects.add(new Objects(objectId, x, y, height, direction, type, 0));
 		    else if (!objectExists(objectId, x, y, height))
 		        r.realObjects.add(new Objects(objectId, x, y, height, direction, type, 0));
+		}
+	}
+
+	private static void removeClippingForSolidObject(int x, int y, int height,
+			int xLength, int yLength, boolean flag) {
+		int clipping = 256;
+		if (flag) {
+			clipping += 0x20000;
+		}
+		for (int i = x; i < x + xLength; i++) {
+			for (int i2 = y; i2 < y + yLength; i2++) {
+				removeClipping(i, i2, height, clipping);
+			}
+		}
+	}
+
+	private static void removeProjectileClippingForSolidObject(int x, int y, int height,
+			int xLength, int yLength, boolean flag) {
+		int clipping = 256;
+		if (flag) {
+			clipping += 0x20000;
+		}
+		for (int i = x; i < x + xLength; i++) {
+			for (int i2 = y; i2 < y + yLength; i2++) {
+				removeProjectileClipping(i, i2, height, clipping);
+			}
+		}
+	}
+
+	private static void removeClippingForVariableObject(int x, int y, int height,
+			int type, int direction, boolean flag) {
+		if (type == 0) {
+			if (direction == 0) {
+				removeClipping(x, y, height, 128);
+				removeClipping(x - 1, y, height, 8);
+			} else if (direction == 1) {
+				removeClipping(x, y, height, 2);
+				removeClipping(x, y + 1, height, 32);
+			} else if (direction == 2) {
+				removeClipping(x, y, height, 8);
+				removeClipping(x + 1, y, height, 128);
+			} else if (direction == 3) {
+				removeClipping(x, y, height, 32);
+				removeClipping(x, y - 1, height, 2);
+			}
+		} else if (type == 1 || type == 3) {
+			if (direction == 0) {
+				removeClipping(x, y, height, 1);
+				removeClipping(x - 1, y, height, 16);
+			} else if (direction == 1) {
+				removeClipping(x, y, height, 4);
+				removeClipping(x + 1, y + 1, height, 64);
+			} else if (direction == 2) {
+				removeClipping(x, y, height, 16);
+				removeClipping(x + 1, y - 1, height, 1);
+			} else if (direction == 3) {
+				removeClipping(x, y, height, 64);
+				removeClipping(x - 1, y - 1, height, 4);
+			}
+		} else if (type == 2) {
+			if (direction == 0) {
+				removeClipping(x, y, height, 130);
+				removeClipping(x - 1, y, height, 8);
+				removeClipping(x, y + 1, height, 32);
+			} else if (direction == 1) {
+				removeClipping(x, y, height, 10);
+				removeClipping(x, y + 1, height, 32);
+				removeClipping(x + 1, y, height, 128);
+			} else if (direction == 2) {
+				removeClipping(x, y, height, 40);
+				removeClipping(x + 1, y, height, 128);
+				removeClipping(x, y - 1, height, 2);
+			} else if (direction == 3) {
+				removeClipping(x, y, height, 160);
+				removeClipping(x, y - 1, height, 2);
+				removeClipping(x - 1, y, height, 8);
+			}
+		}
+		if (flag) {
+			if (type == 0) {
+				if (direction == 0) {
+					removeClipping(x, y, height, 65536);
+					removeClipping(x - 1, y, height, 4096);
+				} else if (direction == 1) {
+					removeClipping(x, y, height, 1024);
+					removeClipping(x, y + 1, height, 16384);
+				} else if (direction == 2) {
+					removeClipping(x, y, height, 4096);
+					removeClipping(x + 1, y, height, 65536);
+				} else if (direction == 3) {
+					removeClipping(x, y, height, 16384);
+					removeClipping(x, y - 1, height, 1024);
+				}
+			}
+			if (type == 1 || type == 3) {
+				if (direction == 0) {
+					removeClipping(x, y, height, 512);
+					removeClipping(x - 1, y + 1, height, 8192);
+				} else if (direction == 1) {
+					removeClipping(x, y, height, 2048);
+					removeClipping(x + 1, y + 1, height, 32768);
+				} else if (direction == 2) {
+					removeClipping(x, y, height, 8192);
+					removeClipping(x + 1, y + 1, height, 512);
+				} else if (direction == 3) {
+					removeClipping(x, y, height, 32768);
+					removeClipping(x - 1, y - 1, height, 2048);
+				}
+			} else if (type == 2) {
+				if (direction == 0) {
+					removeClipping(x, y, height, 66560);
+					removeClipping(x - 1, y, height, 4096);
+					removeClipping(x, y + 1, height, 16384);
+				} else if (direction == 1) {
+					removeClipping(x, y, height, 5120);
+					removeClipping(x, y + 1, height, 16384);
+					removeClipping(x + 1, y, height, 65536);
+				} else if (direction == 2) {
+					removeClipping(x, y, height, 20480);
+					removeClipping(x + 1, y, height, 65536);
+					removeClipping(x, y - 1, height, 1024);
+				} else if (direction == 3) {
+					removeClipping(x, y, height, 81920);
+					removeClipping(x, y - 1, height, 1024);
+					removeClipping(x - 1, y, height, 4096);
+				}
+			}
+		}
+	}
+
+	private static void removeProjectileClippingForVariableObject(int x, int y, int height,
+			int type, int direction, boolean flag) {
+		if (type == 0) {
+			if (direction == 0) {
+				removeProjectileClipping(x, y, height, 128);
+				removeProjectileClipping(x - 1, y, height, 8);
+			} else if (direction == 1) {
+				removeProjectileClipping(x, y, height, 2);
+				removeProjectileClipping(x, y + 1, height, 32);
+			} else if (direction == 2) {
+				removeProjectileClipping(x, y, height, 8);
+				removeProjectileClipping(x + 1, y, height, 128);
+			} else if (direction == 3) {
+				removeProjectileClipping(x, y, height, 32);
+				removeProjectileClipping(x, y - 1, height, 2);
+			}
+		} else if (type == 1 || type == 3) {
+			if (direction == 0) {
+				removeProjectileClipping(x, y, height, 1);
+				removeProjectileClipping(x - 1, y, height, 16);
+			} else if (direction == 1) {
+				removeProjectileClipping(x, y, height, 4);
+				removeProjectileClipping(x + 1, y + 1, height, 64);
+			} else if (direction == 2) {
+				removeProjectileClipping(x, y, height, 16);
+				removeProjectileClipping(x + 1, y - 1, height, 1);
+			} else if (direction == 3) {
+				removeProjectileClipping(x, y, height, 64);
+				removeProjectileClipping(x - 1, y - 1, height, 4);
+			}
+		} else if (type == 2) {
+			if (direction == 0) {
+				removeProjectileClipping(x, y, height, 130);
+				removeProjectileClipping(x - 1, y, height, 8);
+				removeProjectileClipping(x, y + 1, height, 32);
+			} else if (direction == 1) {
+				removeProjectileClipping(x, y, height, 10);
+				removeProjectileClipping(x, y + 1, height, 32);
+				removeProjectileClipping(x + 1, y, height, 128);
+			} else if (direction == 2) {
+				removeProjectileClipping(x, y, height, 40);
+				removeProjectileClipping(x + 1, y, height, 128);
+				removeProjectileClipping(x, y - 1, height, 2);
+			} else if (direction == 3) {
+				removeProjectileClipping(x, y, height, 160);
+				removeProjectileClipping(x, y - 1, height, 2);
+				removeProjectileClipping(x - 1, y, height, 8);
+			}
+		}
+		if (flag) {
+			if (type == 0) {
+				if (direction == 0) {
+					removeProjectileClipping(x, y, height, 65536);
+					removeProjectileClipping(x - 1, y, height, 4096);
+				} else if (direction == 1) {
+					removeProjectileClipping(x, y, height, 1024);
+					removeProjectileClipping(x, y + 1, height, 16384);
+				} else if (direction == 2) {
+					removeProjectileClipping(x, y, height, 4096);
+					removeProjectileClipping(x + 1, y, height, 65536);
+				} else if (direction == 3) {
+					removeProjectileClipping(x, y, height, 16384);
+					removeProjectileClipping(x, y - 1, height, 1024);
+				}
+			}
+			if (type == 1 || type == 3) {
+				if (direction == 0) {
+					removeProjectileClipping(x, y, height, 512);
+					removeProjectileClipping(x - 1, y + 1, height, 8192);
+				} else if (direction == 1) {
+					removeProjectileClipping(x, y, height, 2048);
+					removeProjectileClipping(x + 1, y + 1, height, 32768);
+				} else if (direction == 2) {
+					removeProjectileClipping(x, y, height, 8192);
+					removeProjectileClipping(x + 1, y + 1, height, 512);
+				} else if (direction == 3) {
+					removeProjectileClipping(x, y, height, 32768);
+					removeProjectileClipping(x - 1, y - 1, height, 2048);
+				}
+			} else if (type == 2) {
+				if (direction == 0) {
+					removeProjectileClipping(x, y, height, 66560);
+					removeProjectileClipping(x - 1, y, height, 4096);
+					removeProjectileClipping(x, y + 1, height, 16384);
+				} else if (direction == 1) {
+					removeProjectileClipping(x, y, height, 5120);
+					removeProjectileClipping(x, y + 1, height, 16384);
+					removeProjectileClipping(x + 1, y, height, 65536);
+				} else if (direction == 2) {
+					removeProjectileClipping(x, y, height, 20480);
+					removeProjectileClipping(x + 1, y, height, 65536);
+					removeProjectileClipping(x, y - 1, height, 1024);
+				} else if (direction == 3) {
+					removeProjectileClipping(x, y, height, 81920);
+					removeProjectileClipping(x, y - 1, height, 1024);
+					removeProjectileClipping(x - 1, y, height, 4096);
+				}
+			}
+		}
+	}
+
+	public static void removeObject(int objectId, int x, int y, int height, int type, int direction) {
+		ObjectDefinition def = ObjectDefinition.lookup(objectId);
+		if (def == null) {
+			return;
+		}
+		int xLength;
+		int yLength;
+		if (direction != 1 && direction != 3) {
+			xLength = def.getWidth();
+			yLength = def.getLength();
+		} else {
+			xLength = def.getLength();
+			yLength = def.getWidth();
+		}
+		if (type == 22) {
+			if (def.isInteractive() && def.isSolid()) {
+				removeClipping(x, y, height, 0x200000);
+				if (def.isImpenetrable()) {
+					removeProjectileClipping(x, y, height, 0x200000);
+				}
+			}
+		} else if (type >= 9) {
+			if (def.isSolid()) {
+				removeClippingForSolidObject(x, y, height, xLength, yLength, def.isClipped());
+				if (def.isImpenetrable()) {
+					removeProjectileClippingForSolidObject(x, y, height, xLength, yLength, def.isClipped());
+				}
+			}
+		} else if (type >= 0 && type <= 3) {
+			if (def.isSolid()) {
+				removeClippingForVariableObject(x, y, height, type, direction, def.isClipped());
+				if (def.isImpenetrable()) {
+					removeProjectileClippingForVariableObject(x, y, height, type, direction, def.isClipped());
+				}
+			}
+		}
+		Region r = getRegion(x, y);
+		if (r != null) {
+			r.realObjects.removeIf(o -> o.objectId == objectId && o.objectX == x && o.objectY == y && o.objectHeight == height);
+		}
+	}
+
+	public static void removeObject(Objects o) {
+		if (o != null) {
+			removeObject(o.objectId, o.objectX, o.objectY, o.objectHeight, o.objectType, o.objectFace);
+		}
+	}
+
+	public static void removeObject(int id, int x, int y, int height) {
+		Objects o = getObject(id, x, y, height);
+		if (o != null) {
+			removeObject(o);
 		}
 	}
 

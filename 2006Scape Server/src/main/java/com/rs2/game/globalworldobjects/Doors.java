@@ -14,6 +14,7 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import com.rs2.world.clip.Region;
 
 public class Doors {
 
@@ -80,8 +81,8 @@ public class Doors {
             return false;
         }
 
-        //Remove clipping for old door (gets added back in placeObject)
-        //Region.removeClipping(x, y, z);
+        //Remove clipping for old door
+        Region.removeObject(d.doorId, d.doorX, d.doorY, d.doorZ, d.type, d.currentFace);
 
         int xAdjustment = 0, yAdjustment = 0;
         if (d.type == 0) {
@@ -155,7 +156,9 @@ public class Doors {
                 d.doorId += 1;
             }
         }
-        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.doorX, d.doorY, d.doorZ, getNextFace(d), d.type, 0));
+        int nextFace = getNextFace(d);
+        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.doorX, d.doorY, d.doorZ, nextFace, d.type, 0));
+        Region.addObject(d.doorId, d.doorX, d.doorY, d.doorZ, d.type, nextFace, false);
         return true;
     }
 

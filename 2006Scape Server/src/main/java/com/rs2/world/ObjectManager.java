@@ -39,7 +39,7 @@ public class ObjectManager {
 		}, ticks);
 	}
 	
-	public static void singleGateTicks(final Player player, final int objectId, final int newObjectX, final int newObjectY, final int oldObjectX, final int oldObjectY, final int objectH, final int face, int ticks) {
+	public static void singleGateTicks(final Player player, final int closedId, final int openId, final int closedX, final int closedY, final int openX, final int openY, final int objectH, final int closedFace, final int openFace, int ticks) {
 		CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
 			@Override
 			public void execute(CycleEventContainer container) {
@@ -47,21 +47,24 @@ public class ObjectManager {
 					container.stop();
 					return;
 				}
-				GameEngine.objectHandler.placeObject(new Objects(-1, oldObjectX, oldObjectY, objectH, face, 0, 0));
-				GameEngine.objectHandler.placeObject(new Objects(objectId, newObjectX, newObjectY, objectH, face, 0, 0));
+				GameEngine.objectHandler.placeObject(new Objects(-1, openX, openY, objectH, openFace, 0, 0));
+				Region.removeObject(openId, openX, openY, objectH, 0, openFace);
+
+				GameEngine.objectHandler.placeObject(new Objects(closedId, closedX, closedY, objectH, closedFace, 0, 0));
+				Region.addObject(closedId, closedX, closedY, objectH, 0, closedFace, false);
+
+				player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
 				container.stop();
 			}
 
 			@Override
 			public void stop() {
-				if (player.getGateHandler().gateStatus == player.getGateHandler().PARTIAL_OPEN) {
-					player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
-				}
+				player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
 			}
 		}, ticks);
 	}
-	
-	public static void doubleGateTicks(final Player player, final int objectId, final int newObjectX, final int newObjectY, final int oldObjectX, final int oldObjectY, final int oldObjectX2, final int oldObjectY2, final int objectH, final int face, int ticks) {
+
+	public static void doubleGateTicks(final Player player, final int closedId1, final int closedId2, final int openId1, final int openId2, final int closedX1, final int closedY1, final int closedX2, final int closedY2, final int openX1, final int openY1, final int openX2, final int openY2, final int objectH, final int closedFace, final int openFace1, final int openFace2, int ticks) {
 		CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
 			@Override
 			public void execute(CycleEventContainer container) {
@@ -69,19 +72,23 @@ public class ObjectManager {
 					container.stop();
 					return;
 				}
-				GameEngine.objectHandler.placeObject(new Objects(-1, oldObjectX, oldObjectY, objectH, face, 0, 0));
-				GameEngine.objectHandler.placeObject(new Objects(-1, oldObjectX2, oldObjectY2, objectH, face, 0, 0));
-				GameEngine.objectHandler.placeObject(new Objects(objectId, newObjectX, newObjectY, objectH, face, 0, 0));
+				GameEngine.objectHandler.placeObject(new Objects(-1, openX1, openY1, objectH, openFace1, 0, 0));
+				GameEngine.objectHandler.placeObject(new Objects(-1, openX2, openY2, objectH, openFace2, 0, 0));
+				Region.removeObject(openId1, openX1, openY1, objectH, 0, openFace1);
+				Region.removeObject(openId2, openX2, openY2, objectH, 0, openFace2);
+
+				GameEngine.objectHandler.placeObject(new Objects(closedId1, closedX1, closedY1, objectH, closedFace, 0, 0));
+				GameEngine.objectHandler.placeObject(new Objects(closedId2, closedX2, closedY2, objectH, closedFace, 0, 0));
+				Region.addObject(closedId1, closedX1, closedY1, objectH, 0, closedFace, false);
+				Region.addObject(closedId2, closedX2, closedY2, objectH, 0, closedFace, false);
+
+				player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
 				container.stop();
 			}
 
 			@Override
 			public void stop() {
-				if (player.getGateHandler().gateStatus == player.getGateHandler().OPEN) {
-					player.getGateHandler().gateStatus = player.getGateHandler().PARTIAL_OPEN;
-				} else if (player.getGateHandler().gateStatus == player.getGateHandler().PARTIAL_OPEN) {
-					player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
-				}
+				player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
 			}
 		}, ticks);
 	}

@@ -108,11 +108,13 @@ public class GateHandler {
 		int closedId = getClosedGateId(objectId);
 		if (isGate(objectId) && player.getGateHandler().gateStatus == CLOSED) {
 			spawnGate(player, -1, oldObjectX, oldObjectY, player.heightLevel, 0);
+			Region.removeObject(closedId, oldObjectX, oldObjectY, player.heightLevel, 0, oldFace);
 			spawnGate(player, openId, newObjectX, newObjectY, player.heightLevel, newFace);
+			Region.addObject(openId, newObjectX, newObjectY, player.heightLevel, 0, newFace, false);
 			player.getGateHandler().gateStatus = PARTIAL_OPEN;
 			player.getPacketSender().sendSound(SoundList.OPEN_GATE, 100, 0);
 			player.getPlayerAssistant().walkTo(walkX, walkY);
-			ObjectManager.singleGateTicks(player, closedId, oldObjectX, oldObjectY, newObjectX, newObjectY, player.heightLevel, oldFace, 2);
+			ObjectManager.singleGateTicks(player, closedId, openId, oldObjectX, oldObjectY, newObjectX, newObjectY, player.heightLevel, oldFace, newFace, 2);
 		}
 	}
 	
@@ -129,6 +131,9 @@ public class GateHandler {
 		if (isGate(objectId) && isGate(objectId2) && !isOpen) {
 			spawnGate(player, -1, oldObjectX, oldObjectY, player.heightLevel, 0);
 			spawnGate(player, -1, oldObjectX2, oldObjectY2, player.heightLevel, 0);
+			Region.removeObject(closedId1, oldObjectX, oldObjectY, player.heightLevel, 0, oldFace);
+			Region.removeObject(closedId2, oldObjectX2, oldObjectY2, player.heightLevel, 0, oldFace);
+
 			spawnGate(player, openId1, newObjectX, newObjectY, player.heightLevel, newFace);
 			Region.addObject(openId1, newObjectX, newObjectY, player.heightLevel, 0, newFace, false);
 			player.getGateHandler().gateStatus = PARTIAL_OPEN;
@@ -136,13 +141,18 @@ public class GateHandler {
 			Region.addObject(openId2, newObjectX2, newObjectY2, player.heightLevel, 0, newFace2, false);
 			player.getGateHandler().gateStatus = OPEN;
 			player.getPacketSender().sendSound(SoundList.OPEN_GATE, 100, 0);
-			ObjectManager.doubleGateTicks(player, closedId1, oldObjectX, oldObjectY, newObjectX, newObjectY, newObjectX2, newObjectY2, player.heightLevel, oldFace, player.getGateHandler().gateTicks);
-			ObjectManager.doubleGateTicks(player, closedId2, oldObjectX2, oldObjectY2, newObjectX, newObjectY, newObjectX2, newObjectY2, player.heightLevel, oldFace, player.getGateHandler().gateTicks);
+			ObjectManager.doubleGateTicks(player, closedId1, closedId2, openId1, openId2, oldObjectX, oldObjectY, oldObjectX2, oldObjectY2, newObjectX, newObjectY, newObjectX2, newObjectY2, player.heightLevel, oldFace, newFace, newFace2, player.getGateHandler().gateTicks);
 		} else if (isGate(objectId) && isGate(objectId2) && isOpen) {
 			spawnGate(player, -1, newObjectX, newObjectY, player.heightLevel, 0);
 			spawnGate(player, -1, newObjectX2, newObjectY2, player.heightLevel, 0);
+			Region.removeObject(openId1, newObjectX, newObjectY, player.heightLevel, 0, newFace);
+			Region.removeObject(openId2, newObjectX2, newObjectY2, player.heightLevel, 0, newFace2);
+
 			spawnGate(player, closedId1, oldObjectX, oldObjectY, player.heightLevel, oldFace);
 			spawnGate(player, closedId2, oldObjectX2, oldObjectY2, player.heightLevel, oldFace);
+			Region.addObject(closedId1, oldObjectX, oldObjectY, player.heightLevel, 0, oldFace, false);
+			Region.addObject(closedId2, oldObjectX2, oldObjectY2, player.heightLevel, 0, oldFace, false);
+
 			player.getGateHandler().gateStatus = CLOSED;
 			player.getPacketSender().sendSound(SoundList.OPEN_GATE, 100, 0);
 		}
@@ -156,14 +166,18 @@ public class GateHandler {
 		if (isGate(objectId) && isGate(objectId2) && player.getGateHandler().gateStatus == CLOSED) {
 			spawnGate(player, -1, oldObjectX, oldObjectY, player.heightLevel, 0);
 			spawnGate(player, -1, oldObjectX2, oldObjectY2, player.heightLevel, 0);
+			Region.removeObject(closedId1, oldObjectX, oldObjectY, player.heightLevel, 0, oldFace);
+			Region.removeObject(closedId2, oldObjectX2, oldObjectY2, player.heightLevel, 0, oldFace);
+
 			spawnGate(player, openId1, newObjectX, newObjectY, player.heightLevel, newFace);
+			Region.addObject(openId1, newObjectX, newObjectY, player.heightLevel, 0, newFace, false);
 			player.getGateHandler().gateStatus = PARTIAL_OPEN;
 			spawnGate(player, openId2, newObjectX2, newObjectY2, player.heightLevel, newFace2);
+			Region.addObject(openId2, newObjectX2, newObjectY2, player.heightLevel, 0, newFace2, false);
 			player.getGateHandler().gateStatus = OPEN;
 			player.getPacketSender().sendSound(SoundList.OPEN_GATE, 100, 0);
 			player.getPlayerAssistant().walkTo(walkX, walkY);
-			ObjectManager.doubleGateTicks(player, closedId1, oldObjectX, oldObjectY, newObjectX, newObjectY, newObjectX2, newObjectY2, player.heightLevel, oldFace, 2);
-			ObjectManager.doubleGateTicks(player, closedId2, oldObjectX2, oldObjectY2, newObjectX, newObjectY, newObjectX2, newObjectY2, player.heightLevel, oldFace, 2);
+			ObjectManager.doubleGateTicks(player, closedId1, closedId2, openId1, openId2, oldObjectX, oldObjectY, oldObjectX2, oldObjectY2, newObjectX, newObjectY, newObjectX2, newObjectY2, player.heightLevel, oldFace, newFace, newFace2, 2);
 		}
 	}
 	
