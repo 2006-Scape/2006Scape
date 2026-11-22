@@ -27,7 +27,7 @@ public final class ModernLayout {
     }
 
     public static int hit(int x, int y) {
-        if (!ClientSettings.RESIZABLE || !inGame) {
+        if (!ClientSettings.isModernLayout() || !inGame) {
             return TARGET_DEFAULT;
         }
         int w = windowWidth;
@@ -112,7 +112,7 @@ public final class ModernLayout {
      * Maps window coordinates (x, y) to fixed-layout game coordinates (used by input processing).
      */
     public static int[] toGameCoords(int area, int x, int y) {
-        if (!ClientSettings.RESIZABLE) {
+        if (!ClientSettings.isModernLayout()) {
             return new int[] { x, y };
         }
         int w = windowWidth;
@@ -143,7 +143,7 @@ public final class ModernLayout {
      * Returns null if the element should be hidden/skipped in modern layout (e.g. fixed outer border frames).
      */
     public static int[] toWindow(int fixedX, int fixedY, int width, int height) {
-        if (!ClientSettings.RESIZABLE) {
+        if (!ClientSettings.isModernLayout()) {
             return new int[] { fixedX, fixedY };
         }
         int w = windowWidth;

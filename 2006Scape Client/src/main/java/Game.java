@@ -2874,7 +2874,7 @@ public class Game extends RSApplet {
 		sprite = null;
 		System.gc();
 		welcomeScreenRaised = true;
-		if (ClientSettings.isDesktopModern()) {
+		if (!ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
 			DesktopHooks.checkResize(getGameComponent());
 			DesktopHooks.updateLoginTile(aRSImageProducer_1110.anIntArray315, 0, 0, 128, 265);
 			DesktopHooks.updateLoginTile(aRSImageProducer_1111.anIntArray315, 637, 0, 128, 265);
@@ -2885,7 +2885,9 @@ public class Game extends RSApplet {
 			DesktopHooks.updateLoginTile(aRSImageProducer_1113.anIntArray315, 562, 265, 203, 238);
 			DesktopHooks.updateLoginTile(aRSImageProducer_1114.anIntArray315, 128, 171, 74, 94);
 			DesktopHooks.updateLoginTile(aRSImageProducer_1115.anIntArray315, 562, 171, 75, 94);
-			DesktopHooks.redrawScaledLoginScreen(super.graphics);
+			if (ClientSettings.isDesktopModern()) {
+				DesktopHooks.redrawScaledLoginScreen(super.graphics);
+			}
 		}
 
 	}
@@ -3404,7 +3406,7 @@ public class Game extends RSApplet {
 		if (!loggedIn) {
 			ModernLayout.inGame = false;
 		}
-		if (ClientSettings.isDesktopModern()) {
+		if (!ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
 			DesktopHooks.checkResize(getGameComponent());
 		}
 		anInt1079 = i;
@@ -5976,7 +5978,7 @@ public class Game extends RSApplet {
 	private int currentViewportHeight = -1;
 
 	public synchronized void updateViewportSize(int width, int height) {
-		if (!ClientSettings.ANDROID && !ClientSettings.isDesktopModern()) {
+		if (!ClientSettings.ANDROID && !ClientSettings.RESIZABLE) {
 			return;
 		}
 		if (aRSImageProducer_1165 != null && currentViewportWidth == width && currentViewportHeight == height) {
@@ -6008,9 +6010,11 @@ public class Game extends RSApplet {
 
 	public synchronized void applyWindowSize(int w, int h) {
 		ModernLayout.updateWindowSize(w, h);
-		updateViewportSize(w, h);
+		int vpW = ClientSettings.isDesktopModern() ? w : 512;
+		int vpH = ClientSettings.isDesktopModern() ? h : 334;
+		updateViewportSize(vpW, vpH);
 		welcomeScreenRaised = true;
-		needDrawFrameBorders = false;
+		needDrawFrameBorders = !ClientSettings.isDesktopModern();
 		needDrawTabArea = true;
 		inputTaken = true;
 		tabAreaAltered = true;

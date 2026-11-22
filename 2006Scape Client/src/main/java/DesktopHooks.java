@@ -342,30 +342,33 @@ public final class DesktopHooks {
             if (w <= 0 || h <= 0) {
                 return;
             }
-            Graphics renderG = getRenderGraphics(screenGraphics);
-            if (!(renderG instanceof Graphics2D)) {
-                return;
+            if (offscreenBuffer == null || offscreenBuffer.getWidth() != w || offscreenBuffer.getHeight() != h) {
+                if (offscreenGraphics != null) {
+                    offscreenGraphics.dispose();
+                }
+                offscreenBuffer = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                offscreenGraphics = offscreenBuffer.createGraphics();
             }
-            Graphics2D g2d = (Graphics2D) renderG;
+            Graphics2D g2d = offscreenGraphics;
             int[] bounds = ModernLayout.getScaledScreenBounds(w, h);
             g2d.setColor(Color.BLACK);
             g2d.fillRect(0, 0, w, h);
             g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g2d.drawImage(loginScreenBuffer, bounds[0], bounds[1], bounds[2], bounds[3], null);
-            flip(screenGraphics);
+            screenGraphics.drawImage(offscreenBuffer, 0, 0, null);
         }
     }
 
     public static void checkResize(Component comp) {
-        if (!ClientSettings.isDesktopModern() || comp == null) {
+        if (ClientSettings.ANDROID || !ClientSettings.RESIZABLE || comp == null) {
             return;
         }
         int w = comp.getWidth();
         int h = comp.getHeight();
         if (w > 0 && h > 0 && (w != ModernLayout.windowWidth || h != ModernLayout.windowHeight)) {
             ModernLayout.updateWindowSize(w, h);
-            ClientSettings.VIEWPORT_WIDTH = w;
-            ClientSettings.VIEWPORT_HEIGHT = h;
+            ClientSettings.VIEWPORT_WIDTH = ClientSettings.isDesktopModern() ? w : 512;
+            ClientSettings.VIEWPORT_HEIGHT = ClientSettings.isDesktopModern() ? h : 334;
         }
     }
 

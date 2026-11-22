@@ -19,17 +19,20 @@ public class ClientSettings {
     public static boolean RESIZABLE = false;
 
     /**
-     * Modern layout active: Android modern mode OR desktop -resizable.
+     * Modern layout active: Android modern mode OR desktop -resizable when expanded beyond original 765x503 size.
      */
     public static boolean isModernLayout() {
-        return RESIZABLE || VIEWPORT_WIDTH > 512;
+        if (ANDROID) {
+            return RESIZABLE || VIEWPORT_WIDTH > 512;
+        }
+        return isDesktopModern();
     }
 
     /**
      * Click routing uses touchTargetArea (Android, or desktop modern layout).
      */
     public static boolean usesTouchTargets() {
-        return ANDROID || RESIZABLE;
+        return ANDROID || isDesktopModern();
     }
 
     /**
@@ -40,10 +43,10 @@ public class ClientSettings {
     }
 
     /**
-     * Desktop modern mode active.
+     * Desktop modern mode active (enabled via -resizable and window expanded past original 765x503 fixed size).
      */
     public static boolean isDesktopModern() {
-        return !ANDROID && RESIZABLE;
+        return !ANDROID && RESIZABLE && (ModernLayout.windowWidth > 765 || ModernLayout.windowHeight > 503);
     }
 
     /**

@@ -40,10 +40,10 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 		this.setPreferredSize(new Dimension(this.myWidth, this.myHeight));
 		this.setBackground(Color.BLACK);
 
-		if (ClientSettings.isDesktopModern()) {
-			ClientSettings.VIEWPORT_WIDTH = j;
-			ClientSettings.VIEWPORT_HEIGHT = i;
+		if (!ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
 			ModernLayout.updateWindowSize(j, i);
+			ClientSettings.VIEWPORT_WIDTH = ClientSettings.isDesktopModern() ? j : 512;
+			ClientSettings.VIEWPORT_HEIGHT = ClientSettings.isDesktopModern() ? i : 334;
 			this.addComponentListener(this);
 		}
 
@@ -265,7 +265,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 		getGameComponent().addMouseWheelListener(this);
 		getGameComponent().addKeyListener(this);
 		getGameComponent().addFocusListener(this);
-		if (ClientSettings.isDesktopModern()) {
+		if (!ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
 			getGameComponent().addComponentListener(this);
 		}
 		if (gameFrame != null) {
@@ -423,7 +423,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 		if (graphics == null) {
 			graphics = g;
 		}
-		if (!ModernLayout.inGame && ClientSettings.isDesktopModern()) {
+		if (!ModernLayout.inGame && !ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
 			DesktopHooks.checkResize(getGameComponent());
 			DesktopHooks.redrawScaledLoginScreen(g);
 			return;
@@ -447,6 +447,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			mouseX = gameCoords[0];
 			mouseY = gameCoords[1];
 		} else {
+			touchTargetArea = 0;
 			clickX = i;
 			clickY = j;
 		}
@@ -508,6 +509,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			mouseX = gameCoords[0];
 			mouseY = gameCoords[1];
 		} else {
+			touchTargetArea = 0;
 			mouseX = x;
 			mouseY = y;
 		}
@@ -527,6 +529,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			mouseX = gameCoords[0];
 			mouseY = gameCoords[1];
 		} else {
+			touchTargetArea = 0;
 			mouseX = i;
 			mouseY = j;
 		}
@@ -748,7 +751,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			fullGameScreen = new RSImageProducer(765, 503, getGameComponent());
 		}
 		onResize(w, h);
-		if (!ModernLayout.inGame && ClientSettings.isDesktopModern()) {
+		if (!ModernLayout.inGame && !ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
 			DesktopHooks.redrawScaledLoginScreen(graphics);
 		}
 	}
@@ -758,7 +761,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 
 	@Override
 	public void componentResized(ComponentEvent e) {
-		if (ClientSettings.isDesktopModern()) {
+		if (!ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
 			Component c = e.getComponent();
 			int w = c.getWidth();
 			int h = c.getHeight();
@@ -808,7 +811,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			} catch (Exception _ex) {
 			}
 		}
-		if (ClientSettings.isDesktopModern()) {
+		if (!ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
 			DesktopHooks.checkResize(getGameComponent());
 			if (myWidth != ModernLayout.windowWidth || myHeight != ModernLayout.windowHeight) {
 				myWidth = ModernLayout.windowWidth;

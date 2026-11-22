@@ -39,18 +39,23 @@ final class RSImageProducer implements ImageProducer, ImageObserver {
 		method239();
 		if (ClientSettings.RESIZABLE && !ClientSettings.ANDROID) {
 			if (!ModernLayout.inGame && k >= 0 && i >= 0 && k + anInt316 <= 765 && i + anInt317 <= 503) {
-				DesktopHooks.drawScaledLoginTile(g, anIntArray315, k, i, anInt316, anInt317);
+				if (ClientSettings.isDesktopModern()) {
+					DesktopHooks.drawScaledLoginTile(g, anIntArray315, k, i, anInt316, anInt317);
+					return;
+				}
+				DesktopHooks.updateLoginTile(anIntArray315, k, i, anInt316, anInt317);
+			}
+			if (ClientSettings.isDesktopModern()) {
+				int[] pos = ModernLayout.toWindow(k, i, anInt316, anInt317);
+				if (pos != null) {
+					if (pos.length == 4) {
+						g.drawImage(anImage320, pos[0], pos[1], pos[2], pos[3], this);
+					} else {
+						g.drawImage(anImage320, pos[0], pos[1], this);
+					}
+				}
 				return;
 			}
-			int[] pos = ModernLayout.toWindow(k, i, anInt316, anInt317);
-			if (pos != null) {
-				if (pos.length == 4) {
-					g.drawImage(anImage320, pos[0], pos[1], pos[2], pos[3], this);
-				} else {
-					g.drawImage(anImage320, pos[0], pos[1], this);
-				}
-			}
-			return;
 		}
 		g.drawImage(anImage320, k, i, this);
 	}
