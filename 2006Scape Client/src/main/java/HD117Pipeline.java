@@ -1,5 +1,5 @@
-// 117HD / RLHD Pure-Java Bridge for 2006Scape Client
-// Strictly isolated for Android Mobile; compiles safely across all targets with zero Android imports.
+// 117HD / RLHD Pure-Java Bridge & Shared Shader/Matrix Definitions for 2006Scape Client
+// Compiles safely across both Desktop and Android targets with zero platform imports.
 
 public final class HD117Pipeline {
 
@@ -18,11 +18,10 @@ public final class HD117Pipeline {
     public static volatile HdRendererBackend backend = null;
 
     public static boolean isGpuActive() {
-        return ClientSettings.ANDROID && ClientSettings.HD_117 && backend != null && backend.isGpuReady();
+        return ClientSettings.HD_117 && backend != null && backend.isGpuReady();
     }
 
     public static void onSceneLoad(Game game, ObjectManager objectManager, WorldController worldController) {
-        if (!ClientSettings.ANDROID) return;
         HdRendererBackend b = backend;
         if (b != null) {
             b.onSceneLoad(game, objectManager, worldController);
@@ -30,7 +29,7 @@ public final class HD117Pipeline {
     }
 
     public static void beginFrame(Game game, int xCam, int yCam, int zCam, int pitch, int yaw) {
-        if (!ClientSettings.ANDROID || !ClientSettings.HD_117) return;
+        if (!ClientSettings.HD_117) return;
         HdRendererBackend b = backend;
         if (b != null) {
             b.beginFrame(game, xCam, yCam, zCam, pitch, yaw);
@@ -60,7 +59,7 @@ public final class HD117Pipeline {
     }
 
     public static void endFrame(int[] dstPixels, int width, int height) {
-        if (!ClientSettings.ANDROID || !ClientSettings.HD_117) return;
+        if (!ClientSettings.HD_117) return;
         HdRendererBackend b = backend;
         if (b != null) {
             b.endFrame(dstPixels, width, height);
@@ -68,10 +67,445 @@ public final class HD117Pipeline {
     }
 
     public static void onToggle(boolean enabled) {
-        if (!ClientSettings.ANDROID) return;
         HdRendererBackend b = backend;
         if (b != null) {
             b.onToggle(enabled);
+        }
+    }
+
+    // =========================================================================
+    // SHARED GLSL SHADERS (GLSL ES 3.00 / Desktop GLSL 3.30 Core)
+    // =========================================================================
+
+    public static final String SHADOW_VERT =
+            "#version 300 es\n" +
+            "precision highp float;\n" +
+            "layout(location = 0) in vec3 aPos;\n" +
+            "layout(location = 2) in vec2 aUv;\n" +
+            "layout(location = 4) in vec4 aMatAndBary;\n" +
+            "uniform mat4 uLightViewProj;\n" +
+            "out vec2 vUv;\n" +
+            "flat out float vMatId;\n" +
+            "void main() {\n" +
+            "    float surfType = floor(aMatAndBary.w / 4.0);\n" +
+            "    if (surfType < 0.5 || (surfType > 1.5 && surfType < 2.5)) {\n" +
+            "        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n" +
+            "        return;\n" +
+            "    }\n" +
+            "    vUv = aUv;\n" +
+            "    vMatId = aMatAndBary.x;\n" +
+            "    gl_Position = uLightViewProj * vec4(aPos, 1.0);\n" +
+            "}\n";
+
+    public static final String SHADOW_FRAG =
+            "#version 300 es\n" +
+            "precision mediump float;\n" +
+            "precision mediump sampler2DArray;\n" +
+            "in vec2 vUv;\n" +
+            "flat in float vMatId;\n" +
+            "uniform sampler2DArray uDiffuseArray;\n" +
+            "void main() {\n" +
+            "    if (vMatId >= 0.0 && vMatId < 49.5) {\n" +
+            "        float a = textureLod(uDiffuseArray, vec3(vUv, floor(vMatId + 0.5)), 0.0).a;\n" +
+            "        if (a < 0.5) discard;\n" +
+            "    }\n" +
+            "}\n";
+
+    public static final String SCENE_VERT =
+            "#version 300 es\n" +
+            "precision highp float;\n" +
+            "layout(location = 0) in vec3 aPos;\n" +
+            "layout(location = 1) in vec3 aNormal;\n" +
+            "layout(location = 2) in vec2 aUv;\n" +
+            "layout(location = 3) in vec4 aColor;\n" +
+            "layout(location = 4) in vec4 aMatAndBary;\n" +
+            "\n" +
+            "uniform mat4 uViewProj;\n" +
+            "uniform mat4 uLightViewProj;\n" +
+            "\n" +
+            "out vec3 vWorldPos;\n" +
+            "out vec3 vNormal;\n" +
+            "out vec2 vUv;\n" +
+            "out vec4 vColor;\n" +
+            "out vec3 vBary;\n" +
+            "out vec4 vLightSpacePos;\n" +
+            "flat out vec3 vMatIds;\n" +
+            "flat out float vSurfType;\n" +
+            "\n" +
+            "void main() {\n" +
+            "    vWorldPos = aPos;\n" +
+            "    vNormal = aNormal;\n" +
+            "    vUv = aUv;\n" +
+            "    vColor = aColor;\n" +
+            "    vMatIds = aMatAndBary.xyz;\n" +
+            "    float packedVal = aMatAndBary.w;\n" +
+            "    float intPart = floor(packedVal);\n" +
+            "    float faceBias = packedVal - intPart;\n" +
+            "    float bIdx = mod(intPart, 4.0);\n" +
+            "    vSurfType = floor(intPart / 4.0);\n" +
+            "    if (bIdx < 0.5) vBary = vec3(1.0, 0.0, 0.0);\n" +
+            "    else if (bIdx < 1.5) vBary = vec3(0.0, 1.0, 0.0);\n" +
+            "    else vBary = vec3(0.0, 0.0, 1.0);\n" +
+            "    vLightSpacePos = uLightViewProj * vec4(aPos, 1.0);\n" +
+            "    vec4 pos = uViewProj * vec4(aPos, 1.0);\n" +
+            "    if (vSurfType > 2.5) {\n" +
+            "        float worldBias = 12.0 + faceBias * 8.0;\n" +
+            "        pos.z -= (worldBias * 100.0) / max(pos.w, 100.0);\n" +
+            "    } else if (vSurfType > 0.5 && vSurfType < 1.5) {\n" +
+            "        float worldBias = 2.5 + faceBias * 10.0;\n" +
+            "        pos.z -= (worldBias * 100.0) / max(pos.w, 100.0);\n" +
+            "    }\n" +
+            "    gl_Position = pos;\n" +
+            "}\n";
+
+    public static final String SCENE_FRAG =
+            "#version 300 es\n" +
+            "precision highp float;\n" +
+            "precision highp sampler2DArray;\n" +
+            "\n" +
+            "in vec3 vWorldPos;\n" +
+            "in vec3 vNormal;\n" +
+            "in vec2 vUv;\n" +
+            "in vec4 vColor;\n" +
+            "in vec3 vBary;\n" +
+            "in vec4 vLightSpacePos;\n" +
+            "flat in vec3 vMatIds;\n" +
+            "flat in float vSurfType;\n" +
+            "\n" +
+            "uniform sampler2DArray uDiffuseArray;\n" +
+            "uniform sampler2DArray uNormalArray;\n" +
+            "uniform sampler2D uShadowMap;\n" +
+            "\n" +
+            "uniform vec3 uCameraPos;\n" +
+            "uniform vec3 uSunDir;\n" +
+            "uniform vec3 uSunColor;\n" +
+            "uniform vec3 uAmbientColor;\n" +
+            "uniform vec3 uSkyColor;\n" +
+            "uniform vec3 uFogColor;\n" +
+            "uniform float uFogMin;\n" +
+            "uniform float uFogMax;\n" +
+            "uniform float uTime;\n" +
+            "\n" +
+            "uniform int uLightCount;\n" +
+            "uniform vec4 uLightPosRad[16];\n" +
+            "uniform vec4 uLightColorInt[16];\n" +
+            "\n" +
+            "out vec4 fragColor;\n" +
+            "\n" +
+            "vec3 perturbTerrainNormal(vec3 N, vec3 tsNormal) {\n" +
+            "    vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x);\n" +
+            "    vec3 B = cross(N, T);\n" +
+            "    return normalize(T * tsNormal.x + B * tsNormal.y + N * tsNormal.z);\n" +
+            "}\n" +
+            "\n" +
+            "vec3 perturbNormalAnalytical(vec3 N, vec3 tsNormal) {\n" +
+            "    vec3 up = abs(N.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);\n" +
+            "    vec3 T = normalize(cross(up, N));\n" +
+            "    vec3 B = cross(N, T);\n" +
+            "    return normalize(T * tsNormal.x + B * tsNormal.y + N * tsNormal.z);\n" +
+            "}\n" +
+            "\n" +
+            "float sampleShadowMap(vec4 lightSpacePos, vec3 geomN) {\n" +
+            "    vec3 projCoords = lightSpacePos.xyz / lightSpacePos.w;\n" +
+            "    projCoords = projCoords * 0.5 + 0.5;\n" +
+            "    if (projCoords.x <= 0.01 || projCoords.x >= 0.99 || projCoords.y <= 0.01 || projCoords.y >= 0.99 || projCoords.z >= 0.999) {\n" +
+            "        return 0.0;\n" +
+            "    }\n" +
+            "    float currentDepth = projCoords.z;\n" +
+            "    float cosTheta = max(dot(geomN, uSunDir), 0.0);\n" +
+            "    float bias = max(0.0016 * (1.0 - cosTheta), 0.0004);\n" +
+            "    float shadow = 0.0;\n" +
+            "    float texelSize = 1.0 / 2048.0;\n" +
+            "    for (int x = -1; x <= 1; ++x) {\n" +
+            "        for (int y = -1; y <= 1; ++y) {\n" +
+            "            float pcfDepth = texture(uShadowMap, projCoords.xy + vec2(float(x), float(y)) * texelSize).r;\n" +
+            "            shadow += (currentDepth - bias > pcfDepth) ? 1.0 : 0.0;\n" +
+            "        }\n" +
+            "    }\n" +
+            "    shadow /= 9.0;\n" +
+            "    vec2 edgeDist = min(projCoords.xy, 1.0 - projCoords.xy);\n" +
+            "    float edgeFade = smoothstep(0.01, 0.08, min(edgeDist.x, edgeDist.y));\n" +
+            "    return shadow * edgeFade;\n" +
+            "}\n" +
+            "\n" +
+            "void main() {\n" +
+            "    vec3 geomN = length(vNormal) > 1e-4 ? normalize(vNormal) : vec3(0.0, -1.0, 0.0);\n" +
+            "    vec3 viewVec = uCameraPos - vWorldPos;\n" +
+            "    float distToCam = length(viewVec);\n" +
+            "    vec3 V = viewVec / max(distToCam, 1e-4);\n" +
+            "\n" +
+            "    float texLod = clamp(log2(max(distToCam, 550.0) / 720.0), 0.0, 2.2);\n" +
+            "\n" +
+            "    vec3 baseAlbedo = vColor.rgb;\n" +
+            "    float outAlpha = vColor.a;\n" +
+            "    vec3 N = geomN;\n" +
+            "    float specStrength = 0.10;\n" +
+            "    float specGloss = 16.0;\n" +
+            "    bool isEmissive = false;\n" +
+            "\n" +
+            "    if (vSurfType > 1.5 && vSurfType < 2.5) {\n" +
+            "        vec2 wUv1 = vWorldPos.xz / 160.0 + vec2(uTime * 0.028, uTime * 0.018);\n" +
+            "        vec2 wUv2 = vWorldPos.xz / 120.0 - vec2(uTime * 0.022, -uTime * 0.025);\n" +
+            "        vec3 wn1 = textureLod(uNormalArray, vec3(wUv1, 62.0), texLod).rgb * 2.0 - 1.0;\n" +
+            "        vec3 wn2 = textureLod(uNormalArray, vec3(wUv2, 63.0), texLod).rgb * 2.0 - 1.0;\n" +
+            "        vec3 waveTs = normalize(vec3(wn1.xy + wn2.xy, 1.6));\n" +
+            "        N = perturbNormalAnalytical(geomN, normalize(vec3(waveTs.x * 0.32, waveTs.y * 0.32, waveTs.z)));\n" +
+            "        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);\n" +
+            "        vec3 deepWater = vec3(0.14, 0.28, 0.42);\n" +
+            "        vec3 shallowWater = vec3(0.24, 0.44, 0.54);\n" +
+            "        baseAlbedo = mix(deepWater, mix(shallowWater, uSkyColor, 0.55), clamp(fresnel * 0.80, 0.0, 0.88));\n" +
+            "        specStrength = 0.45;\n" +
+            "        specGloss = 96.0;\n" +
+            "    } else if (vSurfType < 0.5) {\n" +
+            "        float mA = floor(vMatIds.x + 0.5);\n" +
+            "        float mB = floor(vMatIds.y + 0.5);\n" +
+            "        float mC = floor(vMatIds.z + 0.5);\n" +
+            "        vec4 dSample;\n" +
+            "        vec4 nSample;\n" +
+            "        if (abs(mA - mB) < 0.1 && abs(mB - mC) < 0.1) {\n" +
+            "            dSample = textureLod(uDiffuseArray, vec3(vUv, max(0.0, mA)), texLod);\n" +
+            "            nSample = textureLod(uNormalArray, vec3(vUv, max(0.0, mA)), texLod);\n" +
+            "        } else {\n" +
+            "            vec4 dA = textureLod(uDiffuseArray, vec3(vUv, max(0.0, mA)), texLod);\n" +
+            "            vec4 dB = textureLod(uDiffuseArray, vec3(vUv, max(0.0, mB)), texLod);\n" +
+            "            vec4 dC = textureLod(uDiffuseArray, vec3(vUv, max(0.0, mC)), texLod);\n" +
+            "            vec4 nA = textureLod(uNormalArray, vec3(vUv, max(0.0, mA)), texLod);\n" +
+            "            vec4 nB = textureLod(uNormalArray, vec3(vUv, max(0.0, mB)), texLod);\n" +
+            "            vec4 nC = textureLod(uNormalArray, vec3(vUv, max(0.0, mC)), texLod);\n" +
+            "\n" +
+            "            float hA = dA.a * 0.90 + vBary.x;\n" +
+            "            float hB = dB.a * 0.90 + vBary.y;\n" +
+            "            float hC = dC.a * 0.90 + vBary.z;\n" +
+            "            float maxH = max(hA, max(hB, hC)) - 0.20;\n" +
+            "            vec3 w = max(vec3(hA, hB, hC) - maxH, 0.0001);\n" +
+            "            w /= (w.x + w.y + w.z);\n" +
+            "            dSample = dA * w.x + dB * w.y + dC * w.z;\n" +
+            "            nSample = nA * w.x + nB * w.y + nC * w.z;\n" +
+            "        }\n" +
+            "\n" +
+            "        baseAlbedo = vColor.rgb * dSample.rgb;\n" +
+            "        vec3 tsN = normalize(nSample.rgb * 2.0 - 1.0);\n" +
+            "        float dominantMat = (vBary.x > vBary.y && vBary.x > vBary.z) ? mA : (vBary.y > vBary.z ? mB : mC);\n" +
+            "        if (dominantMat >= 53.0 && dominantMat <= 57.5) {\n" +
+            "            specStrength = 0.08 * nSample.a;\n" +
+            "            specGloss = 18.0;\n" +
+            "            N = perturbTerrainNormal(geomN, normalize(vec3(tsN.xy * 0.40, tsN.z)));\n" +
+            "        } else {\n" +
+            "            specStrength = 0.02 * nSample.a;\n" +
+            "            specGloss = 10.0;\n" +
+            "            N = perturbTerrainNormal(geomN, normalize(vec3(tsN.xy * 0.25, tsN.z)));\n" +
+            "        }\n" +
+            "    } else {\n" +
+            "        float mId = floor(vMatIds.x + 0.5);\n" +
+            "        if (mId >= 0.0) {\n" +
+            "            vec2 modelUv = vUv;\n" +
+            "            bool isWaterDroplet = (mId == 24.0 || mId == 17.0);\n" +
+            "            if (isWaterDroplet) {\n" +
+            "                modelUv.y -= uTime * 0.48;\n" +
+            "            }\n" +
+            "            float modelLod = isWaterDroplet ? 0.0 : texLod;\n" +
+            "            vec4 dSample = textureLod(uDiffuseArray, vec3(modelUv, mId), modelLod);\n" +
+            "            if (isWaterDroplet) {\n" +
+            "                if (dSample.a < 0.25) discard;\n" +
+            "                baseAlbedo = dSample.rgb;\n" +
+            "                outAlpha = clamp(dSample.a * 0.85, 0.0, 0.85) * vColor.a;\n" +
+            "            } else {\n" +
+            "                if (mId < 49.5 && dSample.a < 0.5) discard;\n" +
+            "                baseAlbedo = dSample.rgb * vColor.rgb;\n" +
+            "            }\n" +
+            "            vec4 nSample = textureLod(uNormalArray, vec3(modelUv, mId), modelLod);\n" +
+            "            vec3 tsN = normalize(nSample.rgb * 2.0 - 1.0);\n" +
+            "            N = perturbNormalAnalytical(geomN, tsN);\n" +
+            "            specStrength = isWaterDroplet ? 0.45 : (0.12 * nSample.a);\n" +
+            "            specGloss = isWaterDroplet ? 48.0 : 18.0;\n" +
+            "            isEmissive = (mId == 31.0 || mId == 40.0);\n" +
+            "        }\n" +
+            "    }\n" +
+            "\n" +
+            "    float shadow = sampleShadowMap(vLightSpacePos, geomN);\n" +
+            "    float wrapDiff = max(0.0, (dot(N, uSunDir) + 0.18) / 1.18);\n" +
+            "    float sunVis = 1.0 - shadow * 0.65;\n" +
+            "\n" +
+            "    vec3 ambient = uAmbientColor * (0.58 + 0.18 * max(-N.y, 0.0));\n" +
+            "    vec3 direct = uSunColor * wrapDiff * 0.64 * sunVis;\n" +
+            "\n" +
+            "    vec3 H = normalize(uSunDir + V);\n" +
+            "    float spec = pow(max(dot(N, H), 0.0), specGloss) * specStrength * sunVis;\n" +
+            "    vec3 specColor = uSunColor * spec;\n" +
+            "\n" +
+            "    vec3 pointLightSum = vec3(0.0);\n" +
+            "    for (int i = 0; i < uLightCount; ++i) {\n" +
+            "        vec3 lVec = uLightPosRad[i].xyz - vWorldPos;\n" +
+            "        float rad = uLightPosRad[i].w;\n" +
+            "        float d2 = dot(lVec, lVec);\n" +
+            "        if (d2 < rad * rad) {\n" +
+            "            float d = sqrt(d2);\n" +
+            "            float atten = 1.0 - (d / rad);\n" +
+            "            atten = atten * atten;\n" +
+            "            vec3 L = lVec / max(d, 1.0);\n" +
+            "            float pDiff = max(dot(N, L), 0.25);\n" +
+            "            pointLightSum += uLightColorInt[i].rgb * (uLightColorInt[i].w * atten * pDiff);\n" +
+            "        }\n" +
+            "    }\n" +
+            "\n" +
+            "    vec3 litColor = isEmissive ? (baseAlbedo * 1.35) : (baseAlbedo * (ambient + direct + pointLightSum) + specColor);\n" +
+            "\n" +
+            "    if (distToCam > uFogMin) {\n" +
+            "        float fogT = clamp((distToCam - uFogMin) / max(1.0, uFogMax - uFogMin), 0.0, 1.0);\n" +
+            "        fogT = fogT * fogT * (3.0 - 2.0 * fogT);\n" +
+            "        litColor = mix(litColor, uFogColor, fogT);\n" +
+            "    }\n" +
+            "\n" +
+            "    fragColor = vec4(clamp(litColor, 0.0, 1.0), outAlpha);\n" +
+            "}\n";
+
+    public static final String POST_VERT =
+            "#version 300 es\n" +
+            "precision highp float;\n" +
+            "layout(location = 0) in vec2 aQuadPos;\n" +
+            "out vec2 vUv;\n" +
+            "void main() {\n" +
+            "    vUv = vec2(aQuadPos.x * 0.5 + 0.5, 0.5 - aQuadPos.y * 0.5);\n" +
+            "    gl_Position = vec4(aQuadPos, 0.0, 1.0);\n" +
+            "}\n";
+
+    public static final String POST_FRAG =
+            "#version 300 es\n" +
+            "precision mediump float;\n" +
+            "in vec2 vUv;\n" +
+            "uniform sampler2D uSceneTex;\n" +
+            "uniform vec2 uTexelSize;\n" +
+            "out vec4 fragColor;\n" +
+            "void main() {\n" +
+            "    vec4 scene = texture(uSceneTex, vUv);\n" +
+            "    vec3 col = scene.rgb;\n" +
+            "    if (scene.a < 0.01) {\n" +
+            "        float skyT = clamp((vUv.y - 0.25) * 1.35, 0.0, 1.0);\n" +
+            "        col = mix(col, col * vec3(0.52, 0.72, 0.95), skyT);\n" +
+            "    }\n" +
+            "    vec3 b1 = texture(uSceneTex, vUv + vec2(-2.5, -2.5) * uTexelSize).rgb;\n" +
+            "    vec3 b2 = texture(uSceneTex, vUv + vec2( 2.5, -2.5) * uTexelSize).rgb;\n" +
+            "    vec3 b3 = texture(uSceneTex, vUv + vec2(-2.5,  2.5) * uTexelSize).rgb;\n" +
+            "    vec3 b4 = texture(uSceneTex, vUv + vec2( 2.5,  2.5) * uTexelSize).rgb;\n" +
+            "    vec3 avg = (b1 + b2 + b3 + b4) * 0.25;\n" +
+            "    vec3 bloom = max(avg - 0.88, 0.0) * 0.35;\n" +
+            "    col = clamp(col + bloom, 0.0, 1.0);\n" +
+            "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.12);\n" +
+            "    fragColor = vec4(col.b, col.g, col.r, 1.0);\n" +
+            "}\n";
+
+    /**
+     * Converts a "#version 300 es" shader string to "#version 330 core" for desktop OpenGL 3.3 Core Profile.
+     */
+    public static String adaptGlslForDesktop330(String src) {
+        return src.replace("#version 300 es\n", "#version 330 core\n")
+                  .replace("precision highp float;\n", "")
+                  .replace("precision mediump float;\n", "")
+                  .replace("precision highp sampler2DArray;\n", "")
+                  .replace("precision mediump sampler2DArray;\n", "");
+    }
+
+    // =========================================================================
+    // PURE-JAVA 4x4 MATRIX UTILITIES (replaces android.opengl.Matrix)
+    // =========================================================================
+
+    public static void setLookAtM(float[] rm, int rmOffset,
+                                  float eyeX, float eyeY, float eyeZ,
+                                  float centerX, float centerY, float centerZ,
+                                  float upX, float upY, float upZ) {
+        float fx = centerX - eyeX;
+        float fy = centerY - eyeY;
+        float fz = centerZ - eyeZ;
+        float rlf = 1.0f / (float) Math.sqrt(fx * fx + fy * fy + fz * fz);
+        fx *= rlf;
+        fy *= rlf;
+        fz *= rlf;
+
+        float sx = fy * upZ - fz * upY;
+        float sy = fz * upX - fx * upZ;
+        float sz = fx * upY - fy * upX;
+        float rls = 1.0f / (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+        sx *= rls;
+        sy *= rls;
+        sz *= rls;
+
+        float ux = sy * fz - sz * fy;
+        float uy = sz * fx - sx * fz;
+        float uz = sx * fy - sy * fx;
+
+        rm[rmOffset]      = sx;
+        rm[rmOffset + 1]  = ux;
+        rm[rmOffset + 2]  = -fx;
+        rm[rmOffset + 3]  = 0.0f;
+
+        rm[rmOffset + 4]  = sy;
+        rm[rmOffset + 5]  = uy;
+        rm[rmOffset + 6]  = -fy;
+        rm[rmOffset + 7]  = 0.0f;
+
+        rm[rmOffset + 8]  = sz;
+        rm[rmOffset + 9]  = uz;
+        rm[rmOffset + 10] = -fz;
+        rm[rmOffset + 11] = 0.0f;
+
+        rm[rmOffset + 12] = -(sx * eyeX + sy * eyeY + sz * eyeZ);
+        rm[rmOffset + 13] = -(ux * eyeX + uy * eyeY + uz * eyeZ);
+        rm[rmOffset + 14] = (fx * eyeX + fy * eyeY + fz * eyeZ);
+        rm[rmOffset + 15] = 1.0f;
+    }
+
+    public static void orthoM(float[] m, int mOffset,
+                              float left, float right, float bottom, float top,
+                              float near, float far) {
+        float r_width  = 1.0f / (right - left);
+        float r_height = 1.0f / (top - bottom);
+        float r_depth  = 1.0f / (far - near);
+        float x =  2.0f * r_width;
+        float y =  2.0f * r_height;
+        float z = -2.0f * r_depth;
+        float tx = -(right + left) * r_width;
+        float ty = -(top + bottom) * r_height;
+        float tz = -(far + near) * r_depth;
+
+        m[mOffset]      = x;
+        m[mOffset + 5]  = y;
+        m[mOffset + 10] = z;
+        m[mOffset + 12] = tx;
+        m[mOffset + 13] = ty;
+        m[mOffset + 14] = tz;
+        m[mOffset + 15] = 1.0f;
+        m[mOffset + 1]  = 0.0f;
+        m[mOffset + 2]  = 0.0f;
+        m[mOffset + 3]  = 0.0f;
+        m[mOffset + 4]  = 0.0f;
+        m[mOffset + 6]  = 0.0f;
+        m[mOffset + 7]  = 0.0f;
+        m[mOffset + 8]  = 0.0f;
+        m[mOffset + 9]  = 0.0f;
+        m[mOffset + 11] = 0.0f;
+    }
+
+    public static void multiplyMM(float[] result, int resultOffset,
+                                  float[] lhs, int lhsOffset,
+                                  float[] rhs, int rhsOffset) {
+        for (int i = 0; i < 4; i++) {
+            final float rhs_i0 = rhs[rhsOffset + (i << 2)];
+            float ri0 = lhs[lhsOffset] * rhs_i0;
+            float ri1 = lhs[lhsOffset + 1] * rhs_i0;
+            float ri2 = lhs[lhsOffset + 2] * rhs_i0;
+            float ri3 = lhs[lhsOffset + 3] * rhs_i0;
+            for (int j = 1; j < 4; j++) {
+                final float rhs_ij = rhs[rhsOffset + (i << 2) + j];
+                final int lhsCol = lhsOffset + (j << 2);
+                ri0 += lhs[lhsCol] * rhs_ij;
+                ri1 += lhs[lhsCol + 1] * rhs_ij;
+                ri2 += lhs[lhsCol + 2] * rhs_ij;
+                ri3 += lhs[lhsCol + 3] * rhs_ij;
+            }
+            result[resultOffset + (i << 2)]     = ri0;
+            result[resultOffset + (i << 2) + 1] = ri1;
+            result[resultOffset + (i << 2) + 2] = ri2;
+            result[resultOffset + (i << 2) + 3] = ri3;
         }
     }
 }

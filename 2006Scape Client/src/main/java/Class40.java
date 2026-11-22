@@ -151,20 +151,14 @@ public final class Class40 {
 		anIntArray676 = new int[j7];
 		anIntArray677 = new int[j7];
 		anIntArray678 = new int[j7];
-		if (ClientSettings.ANDROID) {
-			isOverlayFace = new boolean[j7];
-		} else {
-			isOverlayFace = null;
-		}
+		isOverlayFace = new boolean[j7];
 		if (i1 != -1) {
 			anIntArray682 = new int[j7];
 		}
 		int l7 = 0;
 		for (int j8 = 0; j8 < j7; j8++) {
 			int l8 = ai3[l7];
-			if (ClientSettings.ANDROID && isOverlayFace != null) {
-				isOverlayFace[j8] = (l8 != 0);
-			}
+			isOverlayFace[j8] = (l8 != 0);
 			int k9 = ai3[l7 + 1];
 			int i10 = ai3[l7 + 2];
 			int k10 = ai3[l7 + 3];

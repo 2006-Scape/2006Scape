@@ -625,9 +625,7 @@ public final class Model extends Animable {
 			anIntArray1636 = model.anIntArray1636;
 			anIntArray1637 = model.anIntArray1637;
 		}
-		if (ClientSettings.ANDROID) {
-			hdVertexNormals = model.hdVertexNormals;
-		}
+		hdVertexNormals = model.hdVertexNormals;
 		anIntArray1627 = model.anIntArray1627;
 		anIntArray1629 = model.anIntArray1629;
 		anIntArray1640 = model.anIntArray1640;
@@ -701,11 +699,9 @@ public final class Model extends Animable {
 		anIntArray1643 = model.anIntArray1643;
 		anIntArray1644 = model.anIntArray1644;
 		anIntArray1645 = model.anIntArray1645;
-		if (ClientSettings.ANDROID) {
-			aClass33Array1660 = model.aClass33Array1660;
-			super.aClass33Array1425 = model.aClass33Array1425;
-			hdVertexNormals = model.hdVertexNormals;
-		}
+		aClass33Array1660 = model.aClass33Array1660;
+		super.aClass33Array1425 = model.aClass33Array1425;
+		hdVertexNormals = model.hdVertexNormals;
 	}
 
 	private int method465(Model model, int i) {
@@ -1209,9 +1205,7 @@ public final class Model extends Animable {
 				class33_1.anInt604 = class33.anInt604;
 				class33_1.anInt605 = class33.anInt605;
 			}
-			if (ClientSettings.ANDROID) {
-				hdVertexNormals = aClass33Array1660;
-			}
+			hdVertexNormals = aClass33Array1660;
 
 		}
 		if (flag) {
@@ -1252,7 +1246,7 @@ public final class Model extends Animable {
 			}
 		}
 
-		if (ClientSettings.ANDROID && super.aClass33Array1425 != null) {
+		if (super.aClass33Array1425 != null) {
 			hdVertexNormals = new Class33[anInt1626];
 			for (int k2 = 0; k2 < anInt1626; k2++) {
 				Class33 src = super.aClass33Array1425[k2];
@@ -1269,17 +1263,6 @@ public final class Model extends Animable {
 		aClass33Array1660 = null;
 		anIntArray1655 = null;
 		anIntArray1656 = null;
-		if (anIntArray1637 != null) {
-			for (int l1 = 0; l1 < anInt1630; l1++) {
-				if ((anIntArray1637[l1] & 2) == 2) {
-					return;
-				}
-			}
-
-		}
-		if (!ClientSettings.ANDROID) {
-			anIntArray1640 = null;
-		}
 	}
 
 	private static int method481(int i, int j, int k) {
@@ -1361,21 +1344,19 @@ public final class Model extends Animable {
 		int k2 = k1 * j + j2 * k >> 16;
 		int l2 = anInt1650 * k >> 16;
 		int i3 = k2 + l2;
-		boolean hdActive = ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive();
+		boolean hdActive = ClientSettings.HD_117 && HD117Pipeline.isGpuActive();
 		// Check distance of model to camera for rendering
 		int distance;
-		if (ClientSettings.ANDROID) {
-			if (hdActive) {
-				distance = Math.max(4800, (WorldController.effectiveDrawDist + 16) * 128);
-			} else {
-				// In software mode, strictly synchronize model culling distance with ground terrain bounds
-				distance = WorldController.effectiveDrawDist * 128 + 128;
-			}
+		if (hdActive) {
+			distance = Math.max(4800, (WorldController.effectiveDrawDist + 16) * 128);
+		} else if (ClientSettings.ANDROID) {
+			// In software mode, strictly synchronize model culling distance with ground terrain bounds
+			distance = WorldController.effectiveDrawDist * 128 + 128;
 		} else {
 			distance = WorldController.drawDistance * 256;
 			distance *= 1 + (Game.zoom / 10);
 		}
-		if (i3 <= (ClientSettings.ANDROID ? 20 : 50) || k2 >= distance) {
+		if (i3 <= ((ClientSettings.ANDROID || hdActive) ? 20 : 50) || k2 >= distance) {
 			return;
 		}
 
@@ -1443,7 +1424,7 @@ public final class Model extends Animable {
 				}
 			}
 		}
-		if (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive() && !flag1) {
+		if (hdActive && !flag1) {
 			HD117Pipeline.drawModel(this, i, j, k, l, i1, j1, k1, l1, i2);
 			return;
 		}
@@ -1488,7 +1469,7 @@ public final class Model extends Animable {
 			}
 		}
 
-		if (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
+		if (hdActive) {
 			if (flag1) {
 				for (int k7 = 0; k7 < anInt1630; k7++) {
 					if (anIntArray1637 == null || anIntArray1637[k7] != -1) {

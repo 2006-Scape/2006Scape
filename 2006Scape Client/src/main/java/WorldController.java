@@ -907,8 +907,9 @@ public final class WorldController {
 		anInt453 = i / 128;
 		anInt454 = j / 128;
 		anInt447 = i1;
-		int maxDist = (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) ? 60 : 38;
-		effectiveDrawDist = ClientSettings.ANDROID
+		boolean hdGpu = ClientSettings.HD_117 && HD117Pipeline.isGpuActive();
+		int maxDist = hdGpu ? 60 : 38;
+		effectiveDrawDist = (ClientSettings.ANDROID || hdGpu)
 				? Math.min(maxDist, drawDistance + (hdCamDistToPlayer >> 7) + 10) : drawDistance;
 		anInt449 = anInt453 - effectiveDrawDist;
 		if (anInt449 < 0) {
@@ -934,7 +935,7 @@ public final class WorldController {
 				for (int k2 = anInt451; k2 < anInt452; k2++) {
 					Ground class30_sub3 = aclass30_sub3[i2][k2];
 					if (class30_sub3 != null) {
-						if (class30_sub3.anInt1321 > i1 || (!ClientSettings.ANDROID && !aBooleanArrayArray492[i2 - anInt453 + drawDistance][k2 - anInt454 + drawDistance]) && anIntArrayArrayArray440[k1][i2][k2] - l < 50) {
+						if (class30_sub3.anInt1321 > i1 || (!ClientSettings.ANDROID && !hdGpu && !aBooleanArrayArray492[i2 - anInt453 + drawDistance][k2 - anInt454 + drawDistance]) && anIntArrayArrayArray440[k1][i2][k2] - l < 50) {
 							class30_sub3.aBoolean1322 = false;
 							class30_sub3.aBoolean1323 = false;
 							class30_sub3.anInt1325 = 0;
@@ -951,7 +952,7 @@ public final class WorldController {
 
 		}
 
-		if (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
+		if (hdGpu) {
 			int cx = anInt453;
 			int cz = anInt454;
 			int maxR = effectiveDrawDist;
@@ -982,7 +983,7 @@ public final class WorldController {
 			return;
 		}
 
-		int loopDist = (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive())
+		int loopDist = (ClientSettings.HD_117 && HD117Pipeline.isGpuActive())
 				? Math.max(drawDistance, 104) : (ClientSettings.ANDROID ? effectiveDrawDist : drawDistance);
 
 		for (int l1 = anInt442; l1 < anInt437; l1++) {
@@ -1652,7 +1653,7 @@ public final class WorldController {
 	}
 
 	private void method315(Class43 class43, int i, int j, int k, int l, int i1, int j1, int k1) {
-		if (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
+		if (ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
 			if (aBoolean467) {
 				int l1;
 				int i2 = l1 = (j1 << 7) - anInt455;
@@ -1812,7 +1813,7 @@ public final class WorldController {
 	}
 
 	private void method316(int i, int j, int k, Class40 class40, int l, int i1, int j1) {
-		if (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
+		if (ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
 			if (aBoolean467) {
 				int k1 = class40.anIntArray673.length;
 				boolean allBehind = true;
@@ -1951,7 +1952,7 @@ public final class WorldController {
 	}
 
 	private void method319() {
-		if (ClientSettings.ANDROID && ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
+		if (ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
 			anInt475 = 0;
 			return;
 		}

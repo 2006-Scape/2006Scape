@@ -43,6 +43,10 @@ public final class ClientArgs {
                         ClientSettings.SHOW_NAVBAR = false;
                     }
                     break;
+                case "-hd":
+                case "-117hd":
+                    ClientSettings.HD_117 = true;
+                    break;
                 case "-qol":
                 case "-fixes":
                     ClientSettings.CUSTOM_SETTINGS_TAB = true;

@@ -21,6 +21,12 @@ public final class DesktopHooks {
 
     private DesktopHooks() {}
 
+    public static void initHdBackend() {
+        if (!ClientSettings.ANDROID && HD117Pipeline.backend == null) {
+            HD117Pipeline.backend = new DesktopHd117Renderer();
+        }
+    }
+
     public static void decodeImage(Sprite sprite, byte[] abyte0, Object component) {
         try {
             Component comp = (component instanceof Component) ? (Component) component : null;
