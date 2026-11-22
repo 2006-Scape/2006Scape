@@ -149,6 +149,8 @@ public class CowKillerScript extends ClientScript {
             if (npc.isUnderAttackByOther()) continue;
             if (npc.getDistance() > maxRadius) continue;
             if (!hasAction(npc, "Attack")) continue;
+            if (!ctx.canReach(npc)) continue;
+            if (!ctx.hasLineOfSight(npc)) continue;
 
             String lower = npc.name.toLowerCase();
             if (lower.contains("dairy cow")) continue; // Non-attackable milking cow
@@ -218,7 +220,7 @@ public class CowKillerScript extends ClientScript {
                 if (food != null) {
                     status = "Eating " + food.name;
                     ctx.interactInventoryItem(food.slot, "Eat");
-                    return 1200;
+                    return ctx.randomDelay(1100, 1350);
                 }
             }
         }
@@ -231,90 +233,113 @@ public class CowKillerScript extends ClientScript {
             } else {
                 status = "Fighting Cow";
             }
-            return 600;
+            return ctx.randomDelay(550, 700);
         }
 
-        // 3. Retaliate against any Cow attacking player
+        // 3. Quick-loot cowhide directly under feet before engaging new attackers
+        if (lootCowhides && !ctx.isInventoryFull()) {
+            PluginContext.GroundItemWrapper underFoot = ctx.findNearestGroundItem("Cowhide", "cowhide", "Cow hide");
+            if (underFoot == null) {
+                underFoot = ctx.findNearestGroundItemById(ItemID.COWHIDE);
+            }
+            if (underFoot != null && underFoot.getDistance() <= 1 && ctx.canReach(underFoot)) {
+                status = "Looting nearby cowhide";
+                ctx.takeGroundItem(underFoot);
+                return ctx.randomDelay(900, 1200);
+            }
+        }
+
+        // 4. Retaliate against any Cow attacking player
         PluginContext.NpcWrapper attacker = ctx.getNpcAttackingPlayer();
         if (attacker != null && !attacker.isDead() && hasAction(attacker, "Attack") && attacker.name.toLowerCase().contains("cow")) {
             currentTargetNpcIndex = attacker.index;
             lastAttackTime = System.currentTimeMillis();
             status = "Fighting " + attacker.name;
             ctx.interactNpc(attacker, "Attack");
-            return 1000;
+            return ctx.randomDelay(900, 1150);
         }
 
-        // 4. Open nearby closed pasture gate/door if within approach distance (Cooldown: 4s)
+        // 5. Open nearby closed pasture gate if needed to enter pasture / reach anchor
+        // Guard: Strictly target "Gate" (not house doors), and do NOT open if ANY gate is already open nearby.
         if (autoOpenGates && (System.currentTimeMillis() - lastGateOpenTime > 4000)) {
-            PluginContext.SceneObjectWrapper gate = ctx.findNearestObjectWithAction("Open", "Gate", "Door", "Large door");
-            if (gate != null && gate.getDistance() <= 4 && !PluginContext.isOpenGateOrDoor(gate)) {
-                status = "Opening " + gate.name;
-                lastGateOpenTime = System.currentTimeMillis();
-                ctx.interactObject(gate, "Open");
-                return 1500;
+            if (!ctx.isAnyGateOpenNearby(5)) {
+                boolean needsGate = !ctx.canReach(anchorX, anchorY, maxRadius, false);
+                if (!needsGate) {
+                    PluginContext.NpcWrapper testCow = findTargetCow(ctx);
+                    needsGate = (testCow == null && ctx.findNearestAttackableNpc("Cow") != null);
+                }
+                if (needsGate) {
+                    PluginContext.SceneObjectWrapper gate = ctx.findNearestObjectWithAction("Open", "Gate");
+                    if (gate != null && gate.getDistance() <= 4 && !PluginContext.isOpenGateOrDoor(gate)) {
+                        status = "Opening " + gate.name;
+                        lastGateOpenTime = System.currentTimeMillis();
+                        ctx.interactObject(gate, "Open");
+                        return ctx.randomDelay(1400, 1700);
+                    }
+                }
             }
         }
 
-        // 5. Return to anchor tile if out of range
+        // 6. Return to anchor tile if out of range
         int distToAnchor = ctx.distanceTo(anchorX, anchorY);
         if (distToAnchor > maxRadius) {
             status = "Returning to pasture";
             ctx.walkTo(anchorX, anchorY);
-            return 1800;
+            return ctx.randomDelay(1600, 2000);
         }
 
-        // 6. Bury bones in inventory if enabled
+        // 7. Bury bones in inventory if enabled
         if (buryBones) {
             for (PluginContext.InventoryItemWrapper item : ctx.getInventoryItems()) {
                 if (item.id == ItemID.BONES || item.name.toLowerCase().contains("bone")) {
                     status = "Burying bones";
                     ctx.buryInventoryItem(item.slot);
                     bonesBuried++;
-                    return 900;
+                    return ctx.randomDelay(850, 1100);
                 }
             }
         }
 
-        // 7. Loot ground bones (Item ID 526 / ItemID.BONES)
+        // 8. Loot ground bones (Item ID 526 / ItemID.BONES)
         if (buryBones && !ctx.isInventoryFull()) {
             PluginContext.GroundItemWrapper bones = ctx.findNearestGroundItem("Bones", "bones", "Bone");
             if (bones == null) {
                 bones = ctx.findNearestGroundItemById(ItemID.BONES);
             }
-            if (bones != null && bones.getDistance() <= maxRadius) {
+            if (bones != null && bones.getDistance() <= maxRadius && ctx.canReach(bones)) {
                 status = "Looting bones";
                 ctx.takeGroundItem(bones);
-                return 1200;
+                return ctx.randomDelay(1100, 1400);
             }
         }
 
-        // 8. Loot ground cowhide (Item ID 1739 / ItemID.COWHIDE)
+        // 9. Loot ground cowhide (Item ID 1739 / ItemID.COWHIDE)
         if (lootCowhides && !ctx.isInventoryFull()) {
             PluginContext.GroundItemWrapper hide = ctx.findNearestGroundItem("Cowhide", "cowhide", "Cow hide");
             if (hide == null) {
                 hide = ctx.findNearestGroundItemById(ItemID.COWHIDE);
             }
-            if (hide != null && hide.getDistance() <= maxRadius) {
+            if (hide != null && hide.getDistance() <= maxRadius && ctx.canReach(hide)) {
                 status = "Looting cowhide";
                 ctx.takeGroundItem(hide);
-                return 1200;
+                return ctx.randomDelay(1100, 1400);
             }
         }
 
-        // 9. Loot ground raw beef if enabled (Item ID 2132 / ItemID.RAW_BEEF)
+        // 10. Loot ground raw beef if enabled (Item ID 2132 / ItemID.RAW_BEEF)
         if (lootRawBeef && !ctx.isInventoryFull()) {
             PluginContext.GroundItemWrapper beef = ctx.findNearestGroundItem("Raw beef", "raw beef", "Beef");
             if (beef == null) {
                 beef = ctx.findNearestGroundItemById(ItemID.RAW_BEEF);
             }
-            if (beef != null && beef.getDistance() <= maxRadius) {
+            if (beef != null && beef.getDistance() <= maxRadius && ctx.canReach(beef)) {
                 status = "Looting raw beef";
                 ctx.takeGroundItem(beef);
-                return 1200;
+                return ctx.randomDelay(1100, 1400);
             }
         }
 
-        // 10. Engage nearest idle Cow
+        // 11. Engage nearest idle Cow (ensuring reachability)
         if (attackCows || attackCalves) {
             PluginContext.NpcWrapper cow = findTargetCow(ctx);
             if (cow != null) {
@@ -322,12 +347,12 @@ public class CowKillerScript extends ClientScript {
                 lastAttackTime = System.currentTimeMillis();
                 status = "Attacking " + cow.name;
                 ctx.interactNpc(cow, "Attack");
-                return 1500;
+                return ctx.randomDelay(1350, 1650);
             }
         }
 
         status = "Idle / Scanning";
-        return 600;
+        return ctx.randomDelay(500, 700);
     }
 
     @Override
@@ -383,5 +408,14 @@ public class CowKillerScript extends ClientScript {
 
     public int getCowhidesLooted() {
         return cowhidesLooted;
+    }
+
+    @Override
+    public void onChatMessage(int type, String sender, String message) {
+        if (message != null && message.toLowerCase().contains("can't reach that")) {
+            currentTargetNpcIndex = -1;
+            lastAttackTime = 0;
+            status = "Target blocked by obstacle";
+        }
     }
 }

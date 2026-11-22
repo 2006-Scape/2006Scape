@@ -59,7 +59,18 @@ public class PluginManager {
         return Collections.unmodifiableList(plugins);
     }
 
+    public static boolean isScriptsAvailable() {
+        return ClientSettings.SERVER_WORLD == 1;
+    }
+
     public List<ClientScript> getScripts() {
+        if (!isScriptsAvailable()) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(scripts);
+    }
+
+    public List<ClientScript> getAllRegisteredScripts() {
         return Collections.unmodifiableList(scripts);
     }
 
@@ -204,6 +215,12 @@ public class PluginManager {
 
     public synchronized void startScript(ClientScript script) {
         if (script == null) return;
+        if (!isScriptsAvailable()) {
+            if (context != null) {
+                context.sendClientMessage("Automation scripts are only available on World 1.");
+            }
+            return;
+        }
         if (activeScript != null && activeScript != script) {
             stopScript(activeScript);
         }
@@ -392,8 +409,12 @@ public class PluginManager {
         }
 
         // Process active script
-        if (activeScript != null && activeScript.isRunning()) {
-            activeScript.processTick();
+        if (isScriptsAvailable()) {
+            if (activeScript != null && activeScript.isRunning()) {
+                activeScript.processTick();
+            }
+        } else if (activeScript != null) {
+            stopAllScripts();
         }
     }
 
@@ -448,7 +469,7 @@ public class PluginManager {
                 } catch (Throwable ignored) {}
             }
         }
-        if (activeScript != null && activeScript.isRunning()) {
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
             try {
                 activeScript.onChatMessage(type, sender, message);
             } catch (Throwable ignored) {}
@@ -480,7 +501,7 @@ public class PluginManager {
             }
         }
 
-        if (activeScript != null && activeScript.isRunning()) {
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
             try {
                 activeScript.onRenderOverlay(graphics);
             } catch (Throwable t) {
@@ -500,6 +521,13 @@ public class PluginManager {
         System.arraycopy(parts, 1, args, 0, args.length);
 
         if ("plugins".equalsIgnoreCase(cmd) || "scripts".equalsIgnoreCase(cmd) || "pluginhub".equalsIgnoreCase(cmd)) {
+            if ("scripts".equalsIgnoreCase(cmd) && !isScriptsAvailable()) {
+                if (context != null) {
+                    context.sendClientMessage("Automation scripts are only available on World 1.");
+                }
+                PluginPanelUI.openModal(0);
+                return true;
+            }
             PluginPanelUI.openModal("scripts".equalsIgnoreCase(cmd) ? 1 : 0);
             return true;
         }
@@ -512,12 +540,18 @@ public class PluginManager {
         if ("files".equalsIgnoreCase(cmd) || "scriptsdir".equalsIgnoreCase(cmd) || "openfiles".equalsIgnoreCase(cmd)) {
             AndroidHooks.openScriptsFolder();
             if (context != null) {
-                context.sendClientMessage("Opened external scripts storage.");
+                context.sendClientMessage(isScriptsAvailable() ? "Opened external plugins and scripts storage." : "Opened external plugins storage.");
             }
             return true;
         }
 
         if ("feather".equalsIgnoreCase(cmd) || "featherfarmer".equalsIgnoreCase(cmd)) {
+            if (!isScriptsAvailable()) {
+                if (context != null) {
+                    context.sendClientMessage("Automation scripts are only available on World 1.");
+                }
+                return true;
+            }
             for (ClientScript s : scripts) {
                 if (s instanceof ChickenFeatherFarmerScript) {
                     if (s.isRunning()) {
@@ -531,6 +565,12 @@ public class PluginManager {
         }
 
         if ("cow".equalsIgnoreCase(cmd) || "cows".equalsIgnoreCase(cmd) || "cowkiller".equalsIgnoreCase(cmd)) {
+            if (!isScriptsAvailable()) {
+                if (context != null) {
+                    context.sendClientMessage("Automation scripts are only available on World 1.");
+                }
+                return true;
+            }
             for (ClientScript s : scripts) {
                 if (s instanceof CowKillerScript) {
                     if (s.isRunning()) {

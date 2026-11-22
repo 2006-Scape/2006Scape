@@ -546,6 +546,32 @@ public class PluginContext {
         return false;
     }
 
+    /**
+     * Checks if any gate within maxDistance is currently open.
+     */
+    public boolean isAnyGateOpenNearby(int maxDistance) {
+        List<SceneObjectWrapper> objs = getSceneObjects(maxDistance);
+        for (SceneObjectWrapper obj : objs) {
+            if (obj.name != null && obj.name.toLowerCase().contains("gate") && isOpenGateOrDoor(obj)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks if any gate or door within maxDistance is currently open.
+     */
+    public boolean isAnyGateOrDoorOpenNearby(int maxDistance) {
+        List<SceneObjectWrapper> objs = getSceneObjects(maxDistance);
+        for (SceneObjectWrapper obj : objs) {
+            if (obj.name != null && (obj.name.toLowerCase().contains("gate") || obj.name.toLowerCase().contains("door")) && isOpenGateOrDoor(obj)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public SceneObjectWrapper findNearestObjectById(int... ids) {
         List<SceneObjectWrapper> objs = getSceneObjects(25);
         for (SceneObjectWrapper obj : objs) {
@@ -556,6 +582,269 @@ public class PluginContext {
             }
         }
         return null;
+    }
+
+    // =========================================================================
+    // Collision, Line-of-Sight & Reachability API
+    // =========================================================================
+
+    public static final int MASK_BLOCK_NORTH = 0x1280120;
+    public static final int MASK_BLOCK_EAST = 0x1280180;
+    public static final int MASK_BLOCK_SOUTH = 0x1280102;
+    public static final int MASK_BLOCK_WEST = 0x1280108;
+
+    public static final int MASK_BLOCK_NORTH_WEST = 0x1280138;
+    public static final int MASK_BLOCK_NORTH_EAST = 0x12801e0;
+    public static final int MASK_BLOCK_SOUTH_WEST = 0x128010e;
+    public static final int MASK_BLOCK_SOUTH_EAST = 0x1280183;
+
+    public int getClipping(int worldX, int worldY) {
+        if (!isLoggedIn() || game == null || game.aClass11Array1230 == null) return 0xffffff;
+        int p = game.plane;
+        if (p < 0 || p >= game.aClass11Array1230.length || game.aClass11Array1230[p] == null) return 0xffffff;
+        int lx = worldX - game.baseX;
+        int ly = worldY - game.baseY;
+        if (lx < 0 || lx >= 104 || ly < 0 || ly >= 104) return 0xffffff;
+        int[][] flags = game.aClass11Array1230[p].anIntArrayArray294;
+        if (flags == null) return 0xffffff;
+        return flags[lx][ly];
+    }
+
+    public boolean isTileWalkable(int worldX, int worldY) {
+        int clip = getClipping(worldX, worldY);
+        return (clip & 0x1280100) == 0;
+    }
+
+    public boolean canStep(int fromX, int fromY, int toX, int toY) {
+        int dx = toX - fromX;
+        int dy = toY - fromY;
+        if (dx == 0 && dy == 0) return true;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) return false;
+
+        int fromClip = getClipping(fromX, fromY);
+        int toClip = getClipping(toX, toY);
+
+        // Destination tile must not be solid blocked
+        if ((toClip & 0x1280100) != 0) {
+            return false;
+        }
+
+        if (dx == 0 && dy == 1) { // North
+            return (fromClip & 2) == 0 && (toClip & MASK_BLOCK_NORTH) == 0;
+        } else if (dx == 0 && dy == -1) { // South
+            return (fromClip & 0x20) == 0 && (toClip & MASK_BLOCK_SOUTH) == 0;
+        } else if (dx == 1 && dy == 0) { // East
+            return (fromClip & 8) == 0 && (toClip & MASK_BLOCK_EAST) == 0;
+        } else if (dx == -1 && dy == 0) { // West
+            return (fromClip & 0x80) == 0 && (toClip & MASK_BLOCK_WEST) == 0;
+        } else if (dx == 1 && dy == 1) { // North-East
+            return canStep(fromX, fromY, fromX + 1, fromY)
+                    && canStep(fromX, fromY, fromX, fromY + 1)
+                    && (toClip & MASK_BLOCK_NORTH_EAST) == 0;
+        } else if (dx == -1 && dy == 1) { // North-West
+            return canStep(fromX, fromY, fromX - 1, fromY)
+                    && canStep(fromX, fromY, fromX, fromY + 1)
+                    && (toClip & MASK_BLOCK_NORTH_WEST) == 0;
+        } else if (dx == 1 && dy == -1) { // South-East
+            return canStep(fromX, fromY, fromX + 1, fromY)
+                    && canStep(fromX, fromY, fromX, fromY - 1)
+                    && (toClip & MASK_BLOCK_SOUTH_EAST) == 0;
+        } else if (dx == -1 && dy == -1) { // South-West
+            return canStep(fromX, fromY, fromX - 1, fromY)
+                    && canStep(fromX, fromY, fromX, fromY - 1)
+                    && (toClip & MASK_BLOCK_SOUTH_WEST) == 0;
+        }
+        return false;
+    }
+
+    public boolean canMeleeReach(int px, int py, int npcX, int npcY, int npcSize) {
+        if (px >= npcX && px <= npcX + npcSize - 1 && py >= npcY && py <= npcY + npcSize - 1) {
+            return false; // Standing on top of NPC
+        }
+        int pClip = getClipping(px, py);
+        int nClip = getClipping(npcX, npcY);
+
+        // West
+        if (px == npcX - 1 && py >= npcY && py <= npcY + npcSize - 1) {
+            return (pClip & 8) == 0 && (nClip & 0x80) == 0;
+        }
+        // East
+        if (px == npcX + npcSize && py >= npcY && py <= npcY + npcSize - 1) {
+            return (pClip & 0x80) == 0 && (nClip & 8) == 0;
+        }
+        // South
+        if (py == npcY - 1 && px >= npcX && px <= npcX + npcSize - 1) {
+            return (pClip & 2) == 0 && (nClip & 0x20) == 0;
+        }
+        // North
+        if (py == npcY + npcSize && px >= npcX && px <= npcX + npcSize - 1) {
+            return (pClip & 0x20) == 0 && (nClip & 2) == 0;
+        }
+        return false;
+    }
+
+    public boolean hasLineOfSight(int startX, int startY, int endX, int endY) {
+        if (startX == endX && startY == endY) return true;
+        int dx = Math.abs(endX - startX);
+        int dy = Math.abs(endY - startY);
+        int sx = startX < endX ? 1 : -1;
+        int sy = startY < endY ? 1 : -1;
+        int err = dx - dy;
+
+        int curX = startX;
+        int curY = startY;
+
+        while (curX != endX || curY != endY) {
+            int e2 = 2 * err;
+            int nextX = curX;
+            int nextY = curY;
+
+            if (e2 > -dy) {
+                err -= dy;
+                nextX += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                nextY += sy;
+            }
+
+            if (!canStep(curX, curY, nextX, nextY)) {
+                if (nextX == endX && nextY == endY) {
+                    return true;
+                }
+                return false;
+            }
+            curX = nextX;
+            curY = nextY;
+        }
+        return true;
+    }
+
+    public boolean hasLineOfSight(NpcWrapper npc) {
+        if (npc == null || !isLoggedIn()) return false;
+        return hasLineOfSight(getPlayerX(), getPlayerY(), npc.worldX, npc.worldY);
+    }
+
+    public boolean hasLineOfSight(GroundItemWrapper item) {
+        if (item == null || !isLoggedIn()) return false;
+        return hasLineOfSight(getPlayerX(), getPlayerY(), item.worldX, item.worldY);
+    }
+
+    public boolean canReach(int targetWorldX, int targetWorldY, int maxDistance, boolean isNpc, int npcSize) {
+        if (!isLoggedIn()) return false;
+        int px = getPlayerX();
+        int py = getPlayerY();
+        if (px == targetWorldX && py == targetWorldY) return true;
+        int dist = distanceTo(targetWorldX, targetWorldY);
+        if (dist > maxDistance) return false;
+
+        if (isNpc && dist <= 1) {
+            if (canMeleeReach(px, py, targetWorldX, targetWorldY, npcSize)) {
+                return true;
+            }
+        } else if (!isNpc && dist <= 1 && canStep(px, py, targetWorldX, targetWorldY)) {
+            return true;
+        }
+
+        int startLx = getPlayerLocalX();
+        int startLy = getPlayerLocalY();
+        int targetLx = targetWorldX - game.baseX;
+        int targetLy = targetWorldY - game.baseY;
+
+        if (startLx < 0 || startLx >= 104 || startLy < 0 || startLy >= 104) return false;
+        if (targetLx < 0 || targetLx >= 104 || targetLy < 0 || targetLy >= 104) return false;
+
+        int rad = Math.min(25, maxDistance);
+        int minX = Math.max(0, startLx - rad);
+        int maxX = Math.min(103, startLx + rad);
+        int minY = Math.max(0, startLy - rad);
+        int maxY = Math.min(103, startLy + rad);
+
+        boolean[][] visited = new boolean[104][104];
+        int[] queueX = new int[512];
+        int[] queueY = new int[512];
+        int head = 0;
+        int tail = 0;
+
+        queueX[tail] = startLx;
+        queueY[tail] = startLy;
+        tail = (tail + 1) % queueX.length;
+        visited[startLx][startLy] = true;
+
+        int iterations = 0;
+        int[][] directions = {
+                {0, 1}, {0, -1}, {1, 0}, {-1, 0},
+                {1, 1}, {-1, 1}, {1, -1}, {-1, -1}
+        };
+
+        while (head != tail && iterations++ < 500) {
+            int cx = queueX[head];
+            int cy = queueY[head];
+            head = (head + 1) % queueX.length;
+
+            int cWorldX = cx + game.baseX;
+            int cWorldY = cy + game.baseY;
+
+            if (isNpc) {
+                if (canMeleeReach(cWorldX, cWorldY, targetWorldX, targetWorldY, npcSize)) {
+                    return true;
+                }
+            } else {
+                if (cx == targetLx && cy == targetLy) {
+                    return true;
+                }
+            }
+
+            for (int[] d : directions) {
+                int nx = cx + d[0];
+                int ny = cy + d[1];
+                if (nx < minX || nx > maxX || ny < minY || ny > maxY) continue;
+                if (visited[nx][ny]) continue;
+
+                if (canStep(cWorldX, cWorldY, nx + game.baseX, ny + game.baseY)) {
+                    visited[nx][ny] = true;
+                    queueX[tail] = nx;
+                    queueY[tail] = ny;
+                    tail = (tail + 1) % queueX.length;
+                    if (tail == head) {
+                        break;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public boolean canReach(int targetWorldX, int targetWorldY, int maxDistance, boolean isNpc) {
+        return canReach(targetWorldX, targetWorldY, maxDistance, isNpc, 1);
+    }
+
+    public boolean canReach(int targetWorldX, int targetWorldY) {
+        return canReach(targetWorldX, targetWorldY, 20, false, 1);
+    }
+
+    public boolean canReach(NpcWrapper npc) {
+        if (npc == null || !isLoggedIn()) return false;
+        return canReach(npc.worldX, npc.worldY, 20, true, 1);
+    }
+
+    public boolean canReach(GroundItemWrapper item) {
+        if (item == null || !isLoggedIn()) return false;
+        return canReach(item.worldX, item.worldY, 20, false, 1);
+    }
+
+    public boolean canReach(SceneObjectWrapper obj) {
+        if (obj == null || !isLoggedIn()) return false;
+        return canReach(obj.worldX, obj.worldY, 20, false, 1);
+    }
+
+    /**
+     * Generates a human-like Gaussian random delay between minMs and maxMs.
+     */
+    public int randomDelay(int minMs, int maxMs) {
+        if (minMs >= maxMs) return minMs;
+        double r = (Math.random() + Math.random() + Math.random()) / 3.0;
+        return (int) (minMs + r * (maxMs - minMs));
     }
 
     // =========================================================================

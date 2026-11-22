@@ -146,10 +146,23 @@ public class ChickenFeatherFarmerScript extends ClientScript {
         // 1. Maintain active combat target lock - do NOT switch targets or interrupt combat!
         if (attackChickens && isEngagedWithTarget(ctx)) {
             status = "Fighting chicken";
-            return 600;
+            return ctx.randomDelay(550, 700);
         }
 
-        // 2. Retaliate against any chicken attacking player
+        // 2. Quick-loot feathers directly under feet before retaliating against new attackers
+        if (lootFeathers && (!ctx.isInventoryFull() || ctx.hasInventoryItem(ItemID.FEATHER) || ctx.hasInventoryItem("Feather"))) {
+            PluginContext.GroundItemWrapper underFoot = ctx.findNearestGroundItem("Feather", "feathers");
+            if (underFoot == null) {
+                underFoot = ctx.findNearestGroundItemById(ItemID.FEATHER);
+            }
+            if (underFoot != null && underFoot.getDistance() <= 1 && ctx.canReach(underFoot)) {
+                status = "Looting nearby feather (" + underFoot.amount + ")";
+                ctx.takeGroundItem(underFoot);
+                return ctx.randomDelay(900, 1200);
+            }
+        }
+
+        // 3. Retaliate against any chicken attacking player
         if (attackChickens) {
             PluginContext.NpcWrapper attacker = ctx.getNpcAttackingPlayer();
             if (attacker != null && attacker.name.toLowerCase().contains("chicken") && !attacker.isDead()) {
@@ -157,94 +170,110 @@ public class ChickenFeatherFarmerScript extends ClientScript {
                 lastAttackTime = System.currentTimeMillis();
                 status = "Fighting chicken";
                 ctx.interactNpc(attacker, "Attack");
-                return 1000;
+                return ctx.randomDelay(900, 1150);
             }
         }
 
-        // 3. Open nearby closed coop gate/door if within approach distance (Cooldown: 4s)
+        // 4. Open nearby closed coop gate if needed to enter coop / reach anchor
+        // Guard: Strictly target "Gate" (not house doors), and do NOT open if ANY gate is already open nearby.
         if (autoOpenGates && (System.currentTimeMillis() - lastGateOpenTime > 4000)) {
-            PluginContext.SceneObjectWrapper gate = ctx.findNearestObjectWithAction("Open", "Gate", "Door", "Large door");
-            if (gate != null && gate.getDistance() <= 4 && !PluginContext.isOpenGateOrDoor(gate)) {
-                status = "Opening " + gate.name;
-                lastGateOpenTime = System.currentTimeMillis();
-                ctx.interactObject(gate, "Open");
-                return 1500;
+            if (!ctx.isAnyGateOpenNearby(5)) {
+                boolean needsGate = !ctx.canReach(anchorX, anchorY, maxRadius, false);
+                if (!needsGate) {
+                    PluginContext.NpcWrapper testChicken = ctx.findNearestAttackableNpc("Chicken");
+                    needsGate = (testChicken != null && (!ctx.canReach(testChicken) || !ctx.hasLineOfSight(testChicken)));
+                }
+                if (needsGate) {
+                    PluginContext.SceneObjectWrapper gate = ctx.findNearestObjectWithAction("Open", "Gate");
+                    if (gate != null && gate.getDistance() <= 4 && !PluginContext.isOpenGateOrDoor(gate)) {
+                        status = "Opening " + gate.name;
+                        lastGateOpenTime = System.currentTimeMillis();
+                        ctx.interactObject(gate, "Open");
+                        return ctx.randomDelay(1400, 1700);
+                    }
+                }
             }
         }
 
-        // 4. Return to anchor tile if out of range
+        // 5. Return to anchor tile if out of range
         int distToAnchor = ctx.distanceTo(anchorX, anchorY);
         if (distToAnchor > maxRadius) {
             status = "Returning to coop";
             ctx.walkTo(anchorX, anchorY);
-            return 1800;
+            return ctx.randomDelay(1600, 2000);
         }
 
-        // 5. Bury bones in inventory if enabled
+        // 6. Bury bones in inventory if enabled
         if (buryBones) {
             for (PluginContext.InventoryItemWrapper item : ctx.getInventoryItems()) {
                 if (item.id == ItemID.BONES || item.name.toLowerCase().contains("bone")) {
                     status = "Burying bones";
                     ctx.buryInventoryItem(item.slot);
                     bonesBuried++;
-                    return 900;
+                    return ctx.randomDelay(850, 1100);
                 }
             }
         }
 
-        // 6. Loot ground feathers (Item ID 314 / ItemID.FEATHER)
+        // 7. Loot ground feathers (Item ID 314 / ItemID.FEATHER)
         if (lootFeathers && (!ctx.isInventoryFull() || ctx.hasInventoryItem(ItemID.FEATHER) || ctx.hasInventoryItem("Feather"))) {
             PluginContext.GroundItemWrapper feather = ctx.findNearestGroundItem("Feather", "feathers");
             if (feather == null) {
                 feather = ctx.findNearestGroundItemById(ItemID.FEATHER);
             }
-            if (feather != null && feather.getDistance() <= maxRadius) {
+            if (feather != null && feather.getDistance() <= maxRadius && ctx.canReach(feather)) {
                 status = "Looting feather (" + feather.amount + ")";
                 ctx.takeGroundItem(feather);
-                return 1200;
+                return ctx.randomDelay(1100, 1400);
             }
         }
 
-        // 7. Loot ground bones (Item ID 526 / ItemID.BONES)
+        // 8. Loot ground bones (Item ID 526 / ItemID.BONES)
         if (buryBones && !ctx.isInventoryFull()) {
             PluginContext.GroundItemWrapper bones = ctx.findNearestGroundItem("Bones", "bones", "Bone");
             if (bones == null) {
                 bones = ctx.findNearestGroundItemById(ItemID.BONES);
             }
-            if (bones != null && bones.getDistance() <= maxRadius) {
+            if (bones != null && bones.getDistance() <= maxRadius && ctx.canReach(bones)) {
                 status = "Looting bones";
                 ctx.takeGroundItem(bones);
-                return 1200;
+                return ctx.randomDelay(1100, 1400);
             }
         }
 
-        // 8. Loot raw chicken if enabled
+        // 9. Loot raw chicken if enabled
         if (lootRawChicken && !ctx.isInventoryFull()) {
             PluginContext.GroundItemWrapper meat = ctx.findNearestGroundItem("Raw chicken");
             if (meat == null) {
                 meat = ctx.findNearestGroundItemById(ItemID.RAW_CHICKEN);
             }
-            if (meat != null && meat.getDistance() <= maxRadius) {
+            if (meat != null && meat.getDistance() <= maxRadius && ctx.canReach(meat)) {
                 status = "Looting raw chicken";
                 ctx.takeGroundItem(meat);
-                return 1200;
+                return ctx.randomDelay(1100, 1400);
             }
         }
 
-        // 9. Engage nearest idle chicken
+        // 10. Engage nearest idle chicken (ensuring path reachability and line of sight)
         if (attackChickens) {
-            PluginContext.NpcWrapper chicken = ctx.findNearestAttackableNpc("Chicken");
-            if (chicken != null && chicken.getDistance() <= maxRadius) {
+            List<PluginContext.NpcWrapper> npcs = ctx.getNpcs();
+            for (PluginContext.NpcWrapper chicken : npcs) {
+                if (chicken.isDead() || chicken.isUnderAttackByOther()) continue;
+                if (!chicken.name.equalsIgnoreCase("Chicken") && !chicken.name.toLowerCase().contains("chicken")) continue;
+                if (chicken.getDistance() > maxRadius) continue;
+                if (!ctx.canReach(chicken)) continue;
+                if (!ctx.hasLineOfSight(chicken)) continue;
+
                 currentTargetNpcIndex = chicken.index;
                 lastAttackTime = System.currentTimeMillis();
                 status = "Attacking chicken";
                 ctx.interactNpc(chicken, "Attack");
-                return 1500;
+                return ctx.randomDelay(1350, 1650);
             }
         }
 
         status = "Idle / Scanning";
-        return 600;
+        return ctx.randomDelay(500, 700);
     }
 
     @Override
@@ -273,6 +302,15 @@ public class ChickenFeatherFarmerScript extends ClientScript {
         // Highlight anchor tile if near
         if (anchorX != -1 && anchorY != -1) {
             g.drawTileOverlay(anchorX, anchorY, 0x00ffff, "Anchor");
+        }
+    }
+
+    @Override
+    public void onChatMessage(int type, String sender, String message) {
+        if (message != null && message.toLowerCase().contains("can't reach that")) {
+            currentTargetNpcIndex = -1;
+            lastAttackTime = 0;
+            status = "Target blocked by obstacle";
         }
     }
 }

@@ -30,7 +30,7 @@ public class PluginPanelUI {
 
     public static void openModal(int tab) {
         modalOpen = true;
-        currentModalTab = tab;
+        currentModalTab = (!PluginManager.isScriptsAvailable() && tab == 1) ? 0 : tab;
         scrollOffset = 0;
         isDragging = false;
         isDraggingScrollBar = false;
@@ -138,6 +138,7 @@ public class PluginPanelUI {
             List<ClientPlugin> list = pm.getPlugins();
             return (list != null ? list.size() : 0) * 38 + 8;
         } else if (currentModalTab == 1) {
+            if (!PluginManager.isScriptsAvailable()) return contentH;
             List<ClientScript> list = pm.getScripts();
             return (list != null ? list.size() : 0) * 38 + 8;
         } else if (currentModalTab == 2) {
@@ -499,13 +500,18 @@ public class PluginPanelUI {
         int my = Math.max(0, (vh - MODAL_HEIGHT) / 2);
 
         // 1. Modal Authentic Stone Outer Frame & Background
+        boolean scriptsAvailable = PluginManager.isScriptsAvailable();
+        if (!scriptsAvailable && currentModalTab == 1) {
+            currentModalTab = 0;
+        }
         drawStoneBox(g, mx, my, MODAL_WIDTH, MODAL_HEIGHT);
 
         // 2. Centered Header in Authentic RuneScape Gold with drop shadow
+        String title = scriptsAvailable ? "RUNELITE PLUGIN & SCRIPT HUB" : "RUNELITE PLUGIN HUB";
         if (game != null && game.aTextDrawingArea_1271 != null) {
-            game.aTextDrawingArea_1271.textCenterShadow(0xff981f, mx + (MODAL_WIDTH / 2), "RUNELITE PLUGIN & SCRIPT HUB", my + 19, true);
+            game.aTextDrawingArea_1271.textCenterShadow(0xff981f, mx + (MODAL_WIDTH / 2), title, my + 19, true);
         } else {
-            g.drawCenteredString("RUNELITE PLUGIN & SCRIPT HUB", mx + (MODAL_WIDTH / 2), my + 19, 0xff981f);
+            g.drawCenteredString(title, mx + (MODAL_WIDTH / 2), my + 19, 0xff981f);
         }
 
         // 3. Authentic Carved/Etched Stone Divider Line
@@ -522,10 +528,15 @@ public class PluginPanelUI {
         int contentX = mx + 10;
         int contentW = MODAL_WIDTH - 20;
 
-        int tabW = contentW / 3;
+        int numTabs = scriptsAvailable ? 3 : 2;
+        int tabW = contentW / numTabs;
         drawSubTab(g, contentX, tabY, tabW, tabH, "Plugins", currentModalTab == 0);
-        drawSubTab(g, contentX + tabW, tabY, tabW, tabH, "Scripts", currentModalTab == 1);
-        drawSubTab(g, contentX + (tabW * 2), tabY, contentW - (tabW * 2), tabH, "Config", currentModalTab == 2);
+        if (scriptsAvailable) {
+            drawSubTab(g, contentX + tabW, tabY, tabW, tabH, "Scripts", currentModalTab == 1);
+            drawSubTab(g, contentX + (tabW * 2), tabY, contentW - (tabW * 2), tabH, "Config", currentModalTab == 2);
+        } else {
+            drawSubTab(g, contentX + tabW, tabY, contentW - tabW, tabH, "Config", currentModalTab == 2);
+        }
 
         // 6. Authentic Sunken Stone Content Well
         int contentY = getContentAreaY();
@@ -557,6 +568,9 @@ public class PluginPanelUI {
                 DrawingArea.defaultDrawingAreaSize();
             }
         } else if (currentModalTab == 2) {
+            if (configTarget instanceof ClientScript && !scriptsAvailable) {
+                configTarget = null;
+            }
             if (configTarget != null) {
                 String name = (configTarget instanceof ClientPlugin) ? ((ClientPlugin) configTarget).getName()
                         : (configTarget instanceof ClientScript) ? ((ClientScript) configTarget).getName() : "Config";
@@ -1069,26 +1083,43 @@ public class PluginPanelUI {
         int tabY = my + 28;
         int contentX = mx + 10;
         int contentW = MODAL_WIDTH - 20;
-        int tabW = contentW / 3;
+        boolean scriptsAvailable = PluginManager.isScriptsAvailable();
+        int numTabs = scriptsAvailable ? 3 : 2;
+        int tabW = contentW / numTabs;
 
         if (cy >= tabY && cy <= tabY + 26) {
-            // Tab 0: Plugins
-            if (cx >= contentX && cx < contentX + tabW) {
-                currentModalTab = 0;
-                scrollOffset = 0;
-                return true;
-            }
-            // Tab 1: Scripts
-            if (cx >= contentX + tabW && cx < contentX + (tabW * 2)) {
-                currentModalTab = 1;
-                scrollOffset = 0;
-                return true;
-            }
-            // Tab 2: Config
-            if (cx >= contentX + (tabW * 2) && cx <= contentX + contentW) {
-                currentModalTab = 2;
-                scrollOffset = 0;
-                return true;
+            if (scriptsAvailable) {
+                // Tab 0: Plugins
+                if (cx >= contentX && cx < contentX + tabW) {
+                    currentModalTab = 0;
+                    scrollOffset = 0;
+                    return true;
+                }
+                // Tab 1: Scripts
+                if (cx >= contentX + tabW && cx < contentX + (tabW * 2)) {
+                    currentModalTab = 1;
+                    scrollOffset = 0;
+                    return true;
+                }
+                // Tab 2: Config
+                if (cx >= contentX + (tabW * 2) && cx <= contentX + contentW) {
+                    currentModalTab = 2;
+                    scrollOffset = 0;
+                    return true;
+                }
+            } else {
+                // Tab 0: Plugins
+                if (cx >= contentX && cx < contentX + tabW) {
+                    currentModalTab = 0;
+                    scrollOffset = 0;
+                    return true;
+                }
+                // Tab 2: Config
+                if (cx >= contentX + tabW && cx <= contentX + contentW) {
+                    currentModalTab = 2;
+                    scrollOffset = 0;
+                    return true;
+                }
             }
         }
 
@@ -1101,7 +1132,7 @@ public class PluginPanelUI {
             if (cx < contentX + w1) {
                 AndroidHooks.openScriptsFolder();
                 if (pm.getContext() != null) {
-                    pm.getContext().sendClientMessage("Opened plugins & scripts directory.");
+                    pm.getContext().sendClientMessage(scriptsAvailable ? "Opened plugins & scripts directory." : "Opened plugins directory.");
                 }
                 return true;
             }
@@ -1110,7 +1141,7 @@ public class PluginPanelUI {
                 pm.reloadExternal();
                 scrollOffset = 0;
                 if (pm.getContext() != null) {
-                    pm.getContext().sendClientMessage("Reloaded external plugins and scripts.");
+                    pm.getContext().sendClientMessage(scriptsAvailable ? "Reloaded external plugins and scripts." : "Reloaded external plugins.");
                 }
                 return true;
             }
