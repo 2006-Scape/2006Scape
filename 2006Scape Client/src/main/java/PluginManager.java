@@ -75,6 +75,7 @@ public class PluginManager {
         registerPlugin(new MenuEntrySwapperPlugin());
         registerPlugin(new GroundItemsOverlayPlugin());
         registerScript(new ChickenFeatherFarmerScript());
+        registerScript(new CowKillerScript());
     }
 
     public synchronized void registerPlugin(ClientPlugin plugin) {
@@ -145,7 +146,7 @@ public class PluginManager {
 
     public synchronized void reloadExternal() {
         // Stop active external scripts/plugins first
-        if (activeScript != null && !(activeScript instanceof ChickenFeatherFarmerScript)) {
+        if (activeScript != null && !(activeScript instanceof ChickenFeatherFarmerScript) && !(activeScript instanceof CowKillerScript)) {
             stopScript(activeScript);
         }
 
@@ -215,6 +216,30 @@ public class PluginManager {
         script.stop();
         if (activeScript == script) {
             activeScript = null;
+        }
+    }
+
+    public synchronized void stopAllScripts() {
+        if (activeScript != null) {
+            stopScript(activeScript);
+        }
+        for (ClientScript s : scripts) {
+            if (s.isRunning()) {
+                s.stop();
+            }
+        }
+    }
+
+    public synchronized void onLogout() {
+        stopAllScripts();
+        for (ClientPlugin p : plugins) {
+            if (p.isEnabled()) {
+                try {
+                    p.onLogout();
+                } catch (Throwable t) {
+                    System.err.println("Plugin " + p.getName() + " onLogout error: " + t.getMessage());
+                }
+            }
         }
     }
 
@@ -347,7 +372,12 @@ public class PluginManager {
     // =========================================================================
 
     public void onGameTick() {
-        if (!context.isLoggedIn()) return;
+        if (!context.isLoggedIn()) {
+            if (activeScript != null) {
+                stopAllScripts();
+            }
+            return;
+        }
 
         // Process plugins
         for (int i = 0; i < plugins.size(); i++) {
@@ -479,9 +509,30 @@ public class PluginManager {
             return true;
         }
 
+        if ("files".equalsIgnoreCase(cmd) || "scriptsdir".equalsIgnoreCase(cmd) || "openfiles".equalsIgnoreCase(cmd)) {
+            AndroidHooks.openScriptsFolder();
+            if (context != null) {
+                context.sendClientMessage("Opened external scripts storage.");
+            }
+            return true;
+        }
+
         if ("feather".equalsIgnoreCase(cmd) || "featherfarmer".equalsIgnoreCase(cmd)) {
             for (ClientScript s : scripts) {
                 if (s instanceof ChickenFeatherFarmerScript) {
+                    if (s.isRunning()) {
+                        stopScript(s);
+                    } else {
+                        startScript(s);
+                    }
+                    return true;
+                }
+            }
+        }
+
+        if ("cow".equalsIgnoreCase(cmd) || "cows".equalsIgnoreCase(cmd) || "cowkiller".equalsIgnoreCase(cmd)) {
+            for (ClientScript s : scripts) {
+                if (s instanceof CowKillerScript) {
                     if (s.isRunning()) {
                         stopScript(s);
                     } else {

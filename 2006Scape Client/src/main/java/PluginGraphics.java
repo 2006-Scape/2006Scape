@@ -58,7 +58,7 @@ public class PluginGraphics {
     }
 
     public void drawString(String text, int x, int y, int rgb, boolean shadow) {
-        if (text == null || text.isEmpty()) return;
+        if (text == null || text.isEmpty() || game == null) return;
         TextDrawingArea font = game.aTextDrawingArea_1270 != null ? game.aTextDrawingArea_1270 : game.aTextDrawingArea_1271;
         if (font != null) {
             if (shadow) {
@@ -70,7 +70,7 @@ public class PluginGraphics {
     }
 
     public void drawStringBold(String text, int x, int y, int rgb, boolean shadow) {
-        if (text == null || text.isEmpty()) return;
+        if (text == null || text.isEmpty() || game == null) return;
         TextDrawingArea font = game.aTextDrawingArea_1271 != null ? game.aTextDrawingArea_1271 : game.aTextDrawingArea_1270;
         if (font != null) {
             if (shadow) {
@@ -82,15 +82,23 @@ public class PluginGraphics {
     }
 
     public void drawCenteredString(String text, int x, int y, int rgb) {
-        if (text == null || text.isEmpty()) return;
+        drawCenteredString(text, x, y, rgb, 255);
+    }
+
+    public void drawCenteredString(String text, int x, int y, int rgb, int alpha) {
+        if (text == null || text.isEmpty() || game == null || alpha <= 0) return;
         TextDrawingArea font = game.aTextDrawingArea_1270 != null ? game.aTextDrawingArea_1270 : game.aTextDrawingArea_1271;
         if (font != null) {
-            font.textCenter(rgb, text, y, x);
+            if (alpha >= 255) {
+                font.textCenter(rgb, text, y, x);
+            } else {
+                font.textCenterAlpha(rgb, text, y, x, alpha, false);
+            }
         }
     }
 
     public void drawRightString(String text, int rightX, int y, int rgb) {
-        if (text == null || text.isEmpty()) return;
+        if (text == null || text.isEmpty() || game == null) return;
         TextDrawingArea font = game.aTextDrawingArea_1270 != null ? game.aTextDrawingArea_1270 : game.aTextDrawingArea_1271;
         if (font != null) {
             font.textRight(rgb, text, y, rightX);
@@ -99,14 +107,56 @@ public class PluginGraphics {
 
     public int getTextWidth(String text) {
         if (text == null || text.isEmpty()) return 0;
+        if (game == null) return text.length() * 6;
         TextDrawingArea font = game.aTextDrawingArea_1270 != null ? game.aTextDrawingArea_1270 : game.aTextDrawingArea_1271;
         return font != null ? font.getTextWidth(text) : text.length() * 6;
     }
 
     public int getTextWidthBold(String text) {
         if (text == null || text.isEmpty()) return 0;
+        if (game == null) return text.length() * 7;
         TextDrawingArea font = game.aTextDrawingArea_1271 != null ? game.aTextDrawingArea_1271 : game.aTextDrawingArea_1270;
         return font != null ? font.getTextWidth(text) : text.length() * 7;
+    }
+
+    public void drawStringTruncated(String text, int x, int y, int maxWidth, int rgb, boolean shadow) {
+        if (text == null || text.isEmpty() || maxWidth <= 0) return;
+        if (getTextWidth(text) <= maxWidth) {
+            drawString(text, x, y, rgb, shadow);
+            return;
+        }
+        String ellipsis = "...";
+        int ellipsisW = getTextWidth(ellipsis);
+        if (maxWidth <= ellipsisW) return;
+        int targetW = maxWidth - ellipsisW;
+
+        int len = text.length();
+        while (len > 0 && getTextWidth(text.substring(0, len)) > targetW) {
+            len--;
+        }
+        if (len > 0) {
+            drawString(text.substring(0, len).trim() + ellipsis, x, y, rgb, shadow);
+        }
+    }
+
+    public void drawStringBoldTruncated(String text, int x, int y, int maxWidth, int rgb, boolean shadow) {
+        if (text == null || text.isEmpty() || maxWidth <= 0) return;
+        if (getTextWidthBold(text) <= maxWidth) {
+            drawStringBold(text, x, y, rgb, shadow);
+            return;
+        }
+        String ellipsis = "...";
+        int ellipsisW = getTextWidthBold(ellipsis);
+        if (maxWidth <= ellipsisW) return;
+        int targetW = maxWidth - ellipsisW;
+
+        int len = text.length();
+        while (len > 0 && getTextWidthBold(text.substring(0, len)) > targetW) {
+            len--;
+        }
+        if (len > 0) {
+            drawStringBold(text.substring(0, len).trim() + ellipsis, x, y, rgb, shadow);
+        }
     }
 
     /**
@@ -146,5 +196,31 @@ public class PluginGraphics {
             fillRect(cx - (w / 2) - 3, cy - 16, w + 6, 12, 0x000000, 160);
             drawCenteredString(label, cx, cy - 7, rgb);
         }
+    }
+
+    /**
+     * Draws a vertical radiant lootbeam rising from the ground tile into the sky.
+     */
+    public void drawLootbeam(int worldX, int worldY, int rgb) {
+        int[] ground = worldToScreen(worldX, worldY, 0);
+        int[] sky = worldToScreen(worldX, worldY, 160);
+        if (ground == null || sky == null) return;
+
+        int gx = ground[0];
+        int gy = ground[1];
+        int sy = sky[1];
+        if (gy <= sy) return;
+
+        int height = gy - sy;
+        // Outer radiant glow
+        fillRect(gx - 2, sy, 5, height, rgb, 90);
+        // Inner intense beam
+        fillRect(gx - 1, sy, 3, height, rgb, 180);
+        fillRect(gx, sy, 1, height, 0xffffff, 240);
+
+        // Ground target highlight
+        drawHorizontalLine(gx - 6, gy, 13, rgb);
+        drawVerticalLine(gx, gy - 6, 13, rgb);
+        drawHorizontalLine(gx - 3, gy + 1, 7, rgb);
     }
 }

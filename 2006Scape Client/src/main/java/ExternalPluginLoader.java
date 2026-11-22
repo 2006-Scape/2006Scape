@@ -30,8 +30,6 @@ public class ExternalPluginLoader {
         if (!pluginsDir.exists()) pluginsDir.mkdirs();
         if (!scriptsDir.exists()) scriptsDir.mkdirs();
 
-        writeSampleTemplatesIfEmpty(pluginsDir, scriptsDir);
-
         // Load plugins directory
         loadDirectory(pluginsDir, "plugin", container);
 
@@ -76,6 +74,12 @@ public class ExternalPluginLoader {
 
         String source = sb.toString();
         ScriptInterpreter.ScriptMetadata meta = ScriptInterpreter.parseMetadata(source);
+        if ("Example Feather Farmer".equalsIgnoreCase(meta.name)) {
+            try {
+                file.delete();
+            } catch (Throwable ignored) {}
+            return;
+        }
         if ("Unnamed Script".equals(meta.name)) {
             String cleanName = file.getName();
             int dot = cleanName.lastIndexOf('.');
@@ -133,62 +137,6 @@ public class ExternalPluginLoader {
             }
         } catch (Throwable t) {
             System.err.println("Error loading JAR: " + file.getName() + " - " + t.getMessage());
-        }
-    }
-
-    private static void writeSampleTemplatesIfEmpty(File pluginsDir, File scriptsDir) {
-        File samplePlugin = new File(pluginsDir, "example_custom_swapper.bsh");
-        if (!samplePlugin.exists()) {
-            String content = "// @name Custom Swapper Rule\n" +
-                    "// @author 2006Scape\n" +
-                    "// @description Promotes configured actions to left-click\n" +
-                    "// @type plugin\n\n" +
-                    "void onPreMenuRender(ctx, entries) {\n" +
-                    "    // Promote 'Bank' to default left click on Banker\n" +
-                    "    ctx.promoteMenuEntry(\"Bank\", \"Banker\");\n" +
-                    "}\n";
-            writeFileQuietly(samplePlugin, content);
-        }
-
-        File sampleScript = new File(scriptsDir, "example_chicken_farmer.bsh");
-        if (!sampleScript.exists()) {
-            String content = "// @name Example Feather Farmer\n" +
-                    "// @author 2006Scape\n" +
-                    "// @description Simple demonstration feather looting script\n" +
-                    "// @type script\n\n" +
-                    "int feathersCount = 0;\n\n" +
-                    "void onStart(ctx) {\n" +
-                    "    ctx.sendClientMessage(\"Example Feather Farmer loaded!\");\n" +
-                    "}\n\n" +
-                    "int loop(ctx) {\n" +
-                    "    if (!ctx.isLoggedIn()) return 1000;\n" +
-                    "    var feather = ctx.findNearestGroundItem(\"Feather\");\n" +
-                    "    if (feather != null && feather.getDistance() <= 12) {\n" +
-                    "        ctx.takeGroundItem(feather);\n" +
-                    "        feathersCount = feathersCount + feather.amount;\n" +
-                    "        return 1200;\n" +
-                    "    }\n" +
-                    "    if (ctx.isPlayerIdle()) {\n" +
-                    "        var chicken = ctx.findNearestAttackableNpc(\"Chicken\");\n" +
-                    "        if (chicken != null && chicken.getDistance() <= 8) {\n" +
-                    "            ctx.interactNpc(chicken, \"Attack\");\n" +
-                    "            return 1800;\n" +
-                    "        }\n" +
-                    "    }\n" +
-                    "    return 600;\n" +
-                    "}\n\n" +
-                    "void onRenderOverlay(ctx, g) {\n" +
-                    "    g.drawPanel(8, 25, 140, 40, \"Feather Farmer\");\n" +
-                    "    g.drawString(\"Looted: \" + feathersCount, 14, 50, 0xffff00, true);\n" +
-                    "}\n";
-            writeFileQuietly(sampleScript, content);
-        }
-    }
-
-    private static void writeFileQuietly(File f, String text) {
-        try (FileWriter fw = new FileWriter(f)) {
-            fw.write(text);
-        } catch (IOException ignored) {
         }
     }
 }

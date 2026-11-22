@@ -72,6 +72,9 @@ public abstract class ClientPlugin {
     public void onGroundItemSpawn(int itemId, int amount, int worldX, int worldY, int plane) {
     }
 
+    public void onLogout() {
+    }
+
     public void onRenderOverlay(PluginGraphics g) {
     }
 

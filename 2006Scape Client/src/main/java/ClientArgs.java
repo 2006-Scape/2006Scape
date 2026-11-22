@@ -49,13 +49,19 @@ public final class ClientArgs {
                     break;
                 case "-qol":
                 case "-fixes":
+                case "-enable-qol":
                     ClientSettings.CUSTOM_SETTINGS_TAB = true;
+                    ClientSettings.ENABLE_QOL = true;
                     ClientSettings.BILINEAR_MINIMAP_FILTERING = true;
                     ClientSettings.FIX_TRANSPARENCY_OVERFLOW = true;
                     ClientSettings.FULL_512PX_VIEWPORT = true;
                     if (!ClientSettings.ANDROID) {
                         ClientSettings.CONTROL_KEY_ZOOMING = true;
                     }
+                    break;
+                case "-no-qol":
+                case "-disable-qol":
+                    ClientSettings.ENABLE_QOL = false;
                     break;
                 case "-no-nav":
                 case "-disable-nav":

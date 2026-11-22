@@ -865,7 +865,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 	private boolean shouldClearScreen;
 	boolean awtFocus;
 	int idleTime;
-	int clickMode2;
+	public int clickMode2;
 	public int mouseX;
 	public int mouseY;
 	private int clickMode1;

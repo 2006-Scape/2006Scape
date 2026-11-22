@@ -150,6 +150,11 @@ public class ClientSettings {
     public static boolean CUSTOM_SETTINGS_TAB = true;
     /**
      * @QoL
+     * Enables QoL Settings (Player Names, Item Drops, Draw Distance, Exp Tracker, etc.)
+     */
+    public static boolean ENABLE_QOL = false;
+    /**
+     * @QoL
      * Enables Bilinear Minimap Filtering Which Smooths Out Lines And Sprites On The Minimap
      */
     public static boolean BILINEAR_MINIMAP_FILTERING = false;

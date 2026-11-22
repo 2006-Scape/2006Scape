@@ -23,7 +23,7 @@ public class PluginContext {
     // =========================================================================
 
     public boolean isLoggedIn() {
-        return game.loggedIn && game.myPlayer != null;
+        return game != null && game.loggedIn && game.myPlayer != null;
     }
 
     public int getPlane() {
@@ -207,7 +207,7 @@ public class PluginContext {
 
         public boolean isDead() {
             if (maxHealth > 0 && currentHealth <= 0) return true;
-            if (anim == 5389 || anim == 57) return true; // Chicken & Rooster death emote
+            if (anim == 5389 || anim == 57 || anim == 58) return true; // Chicken, Rooster, and Cow death emotes
             return false;
         }
 
@@ -221,6 +221,8 @@ public class PluginContext {
         public final int id;
         public final String name;
         public final int amount;
+        public final int value;
+        public final long totalValue;
         public final int worldX;
         public final int worldY;
         public final int localX;
@@ -233,6 +235,8 @@ public class PluginContext {
             ItemDef def = ItemDef.forID(item.ID);
             this.name = def != null && def.name != null ? MenuEntry.stripColorTags(def.name) : "Item " + item.ID;
             this.amount = item.amount;
+            this.value = def != null ? Math.max(1, def.value) : 1;
+            this.totalValue = (long) this.value * Math.max(1, item.amount);
             this.localX = lx;
             this.localY = ly;
             this.worldX = lx + baseX;
@@ -276,10 +280,16 @@ public class PluginContext {
             this.plane = plane;
             this.category = category;
 
-            ObjectDef def = ObjectDef.forID(this.id);
-            if (def != null && def.childrenIDs != null) {
-                def = def.method580();
-            }
+            ObjectDef def = null;
+            try {
+                def = ObjectDef.forID(this.id);
+                if (def != null && def.childrenIDs != null) {
+                    ObjectDef morphed = def.method580();
+                    if (morphed != null) {
+                        def = morphed;
+                    }
+                }
+            } catch (Throwable ignored) {}
             this.name = def != null && def.name != null ? MenuEntry.stripColorTags(def.name) : "Object " + this.id;
             this.actions = def != null && def.actions != null ? def.actions.clone() : new String[0];
 
@@ -492,6 +502,50 @@ public class PluginContext {
         return null;
     }
 
+    public SceneObjectWrapper findNearestObjectWithAction(String action, String... names) {
+        if (action == null) return null;
+        List<SceneObjectWrapper> objs = getSceneObjects(25);
+        for (SceneObjectWrapper obj : objs) {
+            if (!hasAction(obj, action)) continue;
+            for (String n : names) {
+                if (obj.name.equalsIgnoreCase(n) || obj.name.toLowerCase().contains(n.toLowerCase())) {
+                    return obj;
+                }
+            }
+        }
+        return null;
+    }
+
+    public boolean hasAction(SceneObjectWrapper obj, String action) {
+        if (obj == null || obj.actions == null || action == null) return false;
+        for (String act : obj.actions) {
+            if (act != null && act.trim().equalsIgnoreCase(action.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean isOpenGateOrDoor(SceneObjectWrapper obj) {
+        if (obj == null) return false;
+        int id = obj.id;
+        // Known open gate IDs in Revision 377 / 2006Scape GateHandler
+        if (id == StaticObjectList.GATE_1552 || id == StaticObjectList.GATE_1556 || id == StaticObjectList.GATE_1560
+                || id == StaticObjectList.GATE_1561 || id == StaticObjectList.GATE_7051 || id == StaticObjectList.GATE_7052
+                || id == StaticObjectList.GATE_12988 || id == StaticObjectList.GATE_12989 || id == StaticObjectList.GATE_3727
+                || id == StaticObjectList.GATE_3728 || id == StaticObjectList.GATE_8812 || id == StaticObjectList.GATE_8813) {
+            return true;
+        }
+        if (obj.actions != null) {
+            for (String act : obj.actions) {
+                if (act != null && "Close".equalsIgnoreCase(act.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public SceneObjectWrapper findNearestObjectById(int... ids) {
         List<SceneObjectWrapper> objs = getSceneObjects(25);
         for (SceneObjectWrapper obj : objs) {
@@ -594,12 +648,15 @@ public class PluginContext {
         } else if ("Examine".equalsIgnoreCase(action)) {
             actionId = 1025;
         } else {
-            int optIndex = 0;
+            int optIndex = -1;
             for (int i = 0; i < npc.actions.length; i++) {
                 if (npc.actions[i] != null && npc.actions[i].equalsIgnoreCase(action)) {
                     optIndex = i;
                     break;
                 }
+            }
+            if (optIndex == -1) {
+                return false;
             }
             switch (optIndex) {
                 case 0: actionId = 20; break;  // First click / Talk-to (packet 155)
@@ -626,13 +683,16 @@ public class PluginContext {
      * Interacts with a scene object (e.g. "Open" door, "Climb-up" ladder, "Bank" booth).
      */
     public boolean interactObject(SceneObjectWrapper obj, String action) {
-        if (obj == null || !isLoggedIn()) return false;
-        int optIndex = 0;
+        if (obj == null || !isLoggedIn() || action == null) return false;
+        int optIndex = -1;
         for (int i = 0; i < obj.actions.length; i++) {
             if (obj.actions[i] != null && obj.actions[i].equalsIgnoreCase(action)) {
                 optIndex = i;
                 break;
             }
+        }
+        if (optIndex == -1) {
+            return false;
         }
         int actionId;
         switch (optIndex) {
