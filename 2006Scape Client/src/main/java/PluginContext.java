@@ -93,7 +93,7 @@ public class PluginContext {
         if (idx >= 0 && idx < 32768 && idx < game.npcArray.length) {
             NPC npc = game.npcArray[idx];
             if (npc != null && npc.desc != null && npc.isVisible()) {
-                return new NpcWrapper(idx, npc, game.baseX, game.baseY, getPlayerX(), getPlayerY());
+                return new NpcWrapper(idx, npc, game.baseX, game.baseY, getPlayerX(), getPlayerY(), game.unknownInt10, game.myPlayerIndex);
             }
         }
         return null;
@@ -101,12 +101,14 @@ public class PluginContext {
 
     public NpcWrapper getNpcAttackingPlayer() {
         if (game.myPlayer == null) return null;
-        int targetId = game.myPlayerIndex + 32768;
         for (int i = 0; i < game.npcCount; i++) {
             int idx = game.npcIndices[i];
             NPC npc = game.npcArray[idx];
-            if (npc != null && npc.desc != null && npc.isVisible() && npc.interactingEntity == targetId) {
-                return new NpcWrapper(idx, npc, game.baseX, game.baseY, getPlayerX(), getPlayerY());
+            if (npc != null && npc.desc != null && npc.isVisible()) {
+                NpcWrapper wrapper = new NpcWrapper(idx, npc, game.baseX, game.baseY, getPlayerX(), getPlayerY(), game.unknownInt10, game.myPlayerIndex);
+                if (wrapper.isAttackingPlayer && !wrapper.isDead()) {
+                    return wrapper;
+                }
             }
         }
         return null;
@@ -166,9 +168,10 @@ public class PluginContext {
         public final int currentHealth;
         public final int maxHealth;
         public final String[] actions;
+        public final boolean isAttackingPlayer;
         private final int playerDist;
 
-        public NpcWrapper(int index, NPC npc, int baseX, int baseY, int px, int py) {
+        public NpcWrapper(int index, NPC npc, int baseX, int baseY, int px, int py, int myPlayerId, int myPlayerIdx) {
             this.index = index;
             this.id = npc.desc != null ? (int) npc.desc.type : -1;
             this.name = npc.desc != null && npc.desc.name != null ? MenuEntry.stripColorTags(npc.desc.name) : "";
@@ -185,6 +188,9 @@ public class PluginContext {
             int dx = worldX - px;
             int dy = worldY - py;
             this.playerDist = (int) Math.sqrt(dx * dx + dy * dy);
+
+            int target = (interactingEntity >= 32768) ? (interactingEntity - 32768) : interactingEntity;
+            this.isAttackingPlayer = (interactingEntity != -1) && (target == myPlayerId || target == myPlayerIdx);
         }
 
         public int getDistance() {
@@ -195,9 +201,13 @@ public class PluginContext {
             return interactingEntity != -1;
         }
 
+        public boolean isUnderAttackByOther() {
+            return interactingEntity != -1 && !isAttackingPlayer;
+        }
+
         public boolean isDead() {
             if (maxHealth > 0 && currentHealth <= 0) return true;
-            if (anim == 5389) return true; // Chicken death emote
+            if (anim == 5389 || anim == 57) return true; // Chicken & Rooster death emote
             return false;
         }
 
@@ -323,11 +333,18 @@ public class PluginContext {
             int idx = game.npcIndices[i];
             NPC npc = game.npcArray[idx];
             if (npc != null && npc.isVisible()) {
-                list.add(new NpcWrapper(idx, npc, game.baseX, game.baseY, px, py));
+                list.add(new NpcWrapper(idx, npc, game.baseX, game.baseY, px, py, game.unknownInt10, game.myPlayerIndex));
             }
         }
         list.sort(Comparator.comparingInt(NpcWrapper::getDistance));
         return list;
+    }
+
+    public NpcWrapper getNpcByIndex(int index) {
+        if (!isLoggedIn() || index < 0 || index >= game.npcArray.length) return null;
+        NPC npc = game.npcArray[index];
+        if (npc == null || npc.desc == null || !npc.isVisible()) return null;
+        return new NpcWrapper(index, npc, game.baseX, game.baseY, getPlayerX(), getPlayerY(), game.unknownInt10, game.myPlayerIndex);
     }
 
     public NpcWrapper findNearestNpc(String... names) {
@@ -359,7 +376,7 @@ public class PluginContext {
         for (NpcWrapper npc : npcs) {
             if (npc.isDead()) continue;
             // Skip NPCs in combat with someone else
-            if (npc.interactingEntity != -1 && npc.interactingEntity != (game.myPlayerIndex + 32768)) {
+            if (npc.isUnderAttackByOther()) {
                 continue;
             }
             for (String n : names) {
