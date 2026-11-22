@@ -76,12 +76,45 @@ public class PluginContext {
 
     public boolean isPlayerInCombat() {
         if (game.myPlayer == null) return false;
-        return game.myPlayer.interactingEntity != -1 || game.loopCycle < game.myPlayer.loopCycleStatus;
+        NpcWrapper interactingNpc = getPlayerInteractingNpc();
+        if (interactingNpc != null && !interactingNpc.isDead() && interactingNpc.combatLevel > 0) {
+            return true;
+        }
+        NpcWrapper attacker = getNpcAttackingPlayer();
+        if (attacker != null && !attacker.isDead()) {
+            return true;
+        }
+        return false;
+    }
+
+    public NpcWrapper getPlayerInteractingNpc() {
+        if (game.myPlayer == null) return null;
+        int idx = game.myPlayer.interactingEntity;
+        if (idx >= 0 && idx < 32768 && idx < game.npcArray.length) {
+            NPC npc = game.npcArray[idx];
+            if (npc != null && npc.desc != null && npc.isVisible()) {
+                return new NpcWrapper(idx, npc, game.baseX, game.baseY, getPlayerX(), getPlayerY());
+            }
+        }
+        return null;
+    }
+
+    public NpcWrapper getNpcAttackingPlayer() {
+        if (game.myPlayer == null) return null;
+        int targetId = game.myPlayerIndex + 32768;
+        for (int i = 0; i < game.npcCount; i++) {
+            int idx = game.npcIndices[i];
+            NPC npc = game.npcArray[idx];
+            if (npc != null && npc.desc != null && npc.isVisible() && npc.interactingEntity == targetId) {
+                return new NpcWrapper(idx, npc, game.baseX, game.baseY, getPlayerX(), getPlayerY());
+            }
+        }
+        return null;
     }
 
     public boolean isPlayerIdle() {
         if (game.myPlayer == null) return false;
-        return game.myPlayer.anim == -1 && !isPlayerMoving() && game.myPlayer.interactingEntity == -1;
+        return game.myPlayer.anim == -1 && !isPlayerMoving() && !isPlayerInCombat();
     }
 
     public int getSkillLevel(int skillId) {
@@ -163,7 +196,9 @@ public class PluginContext {
         }
 
         public boolean isDead() {
-            return currentHealth <= 0 && maxHealth > 0;
+            if (maxHealth > 0 && currentHealth <= 0) return true;
+            if (anim == 5389) return true; // Chicken death emote
+            return false;
         }
 
         @Override
@@ -536,21 +571,26 @@ public class PluginContext {
      */
     public boolean interactNpc(NpcWrapper npc, String action) {
         if (npc == null || !isLoggedIn()) return false;
-        int optIndex = 0;
-        for (int i = 0; i < npc.actions.length; i++) {
-            if (npc.actions[i] != null && npc.actions[i].equalsIgnoreCase(action)) {
-                optIndex = i;
-                break;
-            }
-        }
         int actionId;
-        switch (optIndex) {
-            case 0: actionId = 20; break;
-            case 1: actionId = 412; break;
-            case 2: actionId = 225; break;
-            case 3: actionId = 965; break;
-            case 4: actionId = 478; break;
-            default: actionId = 20; break;
+        if ("Attack".equalsIgnoreCase(action)) {
+            actionId = 412; // Hardcoded in 317 Game.java for Attack NPC (packet 72)
+        } else if ("Examine".equalsIgnoreCase(action)) {
+            actionId = 1025;
+        } else {
+            int optIndex = 0;
+            for (int i = 0; i < npc.actions.length; i++) {
+                if (npc.actions[i] != null && npc.actions[i].equalsIgnoreCase(action)) {
+                    optIndex = i;
+                    break;
+                }
+            }
+            switch (optIndex) {
+                case 0: actionId = 20; break;  // First click / Talk-to (packet 155)
+                case 1: actionId = 225; break; // Second click (packet 17)
+                case 2: actionId = 965; break; // Third click (packet 21)
+                case 3: actionId = 478; break; // Fourth click (packet 18)
+                default: actionId = 20; break;
+            }
         }
         invokeMenuAction(action + " " + npc.name, actionId, npc.index, npc.localX, npc.localY);
         return true;

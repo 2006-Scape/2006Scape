@@ -157,19 +157,31 @@ public class ChickenFeatherFarmerScript extends ClientScript {
 
         // 6. Combat / Attacking chickens
         if (attackChickens) {
-            if (ctx.isPlayerInCombat()) {
+            PluginContext.NpcWrapper currentTarget = ctx.getPlayerInteractingNpc();
+            if (currentTarget != null && currentTarget.name.toLowerCase().contains("chicken") && !currentTarget.isDead()) {
                 status = "Fighting chicken";
                 return 600;
             }
 
-            if (ctx.isPlayerIdle()) {
-                PluginContext.NpcWrapper chicken = ctx.findNearestAttackableNpc("Chicken");
-                if (chicken != null && chicken.getDistance() <= maxRadius) {
-                    status = "Attacking chicken";
-                    ctx.interactNpc(chicken, "Attack");
-                    chickensAttacked++;
-                    return 1800;
+            PluginContext.NpcWrapper attacker = ctx.getNpcAttackingPlayer();
+            if (attacker != null && attacker.name.toLowerCase().contains("chicken") && !attacker.isDead()) {
+                if (currentTarget == null || currentTarget.index != attacker.index) {
+                    status = "Retaliating against chicken";
+                    ctx.interactNpc(attacker, "Attack");
+                    return 1200;
+                } else {
+                    status = "Fighting chicken";
+                    return 600;
                 }
+            }
+
+            // Not currently fighting a living chicken. Attack the nearest idle chicken.
+            PluginContext.NpcWrapper chicken = ctx.findNearestAttackableNpc("Chicken");
+            if (chicken != null && chicken.getDistance() <= maxRadius) {
+                status = "Attacking chicken";
+                ctx.interactNpc(chicken, "Attack");
+                chickensAttacked++;
+                return 1800;
             }
         }
 
