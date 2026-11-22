@@ -36,63 +36,48 @@ public class PluginPanelUI {
 
         try {
             int centerX = 95;
-            int currentY = 8;
-            int textTop = 14;
-            int textBottom = 29;
+            int currentY = 6;
+            int stepY = 36;
+            int textTop = 13;
+            int textBottom = 27;
+            int textMiddle = 20;
 
-            // 1. "PLUGINS & SCRIPTS" (Opens Viewport Modal)
+            // 1. "PLUGIN HUB" (Opens Viewport Modal)
             game.drawButton(modalOpen, centerX - 73, currentY, 146);
             game.aTextDrawingArea_1271.textCenterShadow(0x00ffff, centerX, "PLUGIN HUB", currentY + textTop, true);
             game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "[Open Modal]", currentY + textBottom, true);
-            currentY += 38;
+            currentY += stepY;
 
-            // 2. Menu Entry Swapper Quick Toggle
-            ClientPlugin swapper = null;
-            for (ClientPlugin p : pm.getPlugins()) {
-                if (p instanceof MenuEntrySwapperPlugin) {
-                    swapper = p;
-                    break;
-                }
-            }
-            boolean swapperOn = swapper != null && swapper.isEnabled();
-            game.drawButton(swapperOn, centerX - 73, currentY, 146);
-            game.aTextDrawingArea_1271.textCenterShadow(RSColors.WHITE, centerX, "Menu Swapper", currentY + textTop, true);
-            game.aTextDrawingArea_1271.textCenterShadow(swapperOn ? RSColors.GREEN : RSColors.RED, centerX, swapperOn ? "ENABLED" : "DISABLED", currentY + textBottom, true);
-            currentY += 38;
-
-            // 3. Feather Farmer Quick Toggle
-            ClientScript farmer = null;
-            for (ClientScript s : pm.getScripts()) {
-                if (s instanceof ChickenFeatherFarmerScript) {
-                    farmer = s;
-                    break;
-                }
-            }
-            boolean farmerRunning = farmer != null && farmer.isRunning();
-            game.drawButton(farmerRunning, centerX - 73, currentY, 146);
-            game.aTextDrawingArea_1271.textCenterShadow(RSColors.WHITE, centerX, "Feather Farmer", currentY + textTop, true);
-            game.aTextDrawingArea_1271.textCenterShadow(farmerRunning ? RSColors.GREEN : RSColors.RED, centerX, farmerRunning ? "RUNNING" : "STOPPED", currentY + textBottom, true);
-            currentY += 38;
-
-            // 4. Always Visible Player Names
+            // 2. Always Visible Player Names
             game.drawButton(game.customSettingVisiblePlayerNames, centerX - 73, currentY, 146);
-            game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "player names", currentY + 22, true);
-            currentY += 38;
+            game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "player names", currentY + textMiddle, true);
+            currentY += stepY;
 
-            // 5. Draw Distance
+            // 3. Item Drops Visible
+            game.drawButton(true, centerX - 73, currentY, 146);
+            game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "item drops visible", currentY + textTop, true);
+            game.aTextDrawingArea_1271.textCenterShadow(RSColors.WHITE, centerX, game.intToKOrMil(game.customSettingMinItemValue) + " gp", currentY + textBottom, true);
+            currentY += stepY;
+
+            // 4. Draw Distance
             game.drawButton(true, centerX - 73, currentY, 146);
             game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "draw distance", currentY + textTop, true);
             game.aTextDrawingArea_1271.textCenterShadow(RSColors.WHITE, centerX, WorldController.drawDistance + " tiles", currentY + textBottom, true);
-            currentY += 38;
+            currentY += stepY;
 
-            // 6. Experience Tracker Info
+            // 5. Experience Tracker Info
             game.drawButton(game.customSettingShowExperiencePerHour, centerX - 73, currentY, 146);
-            game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "show exp info", currentY + 22, true);
-            currentY += 38;
+            game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "show exp info", currentY + textMiddle, true);
+            currentY += stepY;
+
+            // 6. Debug Info
+            game.drawButton(game.showInfo, centerX - 73, currentY, 146);
+            game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "show debug info", currentY + textMiddle, true);
+            currentY += stepY;
 
             // 7. Visual Fixes
             game.drawButton(game.customSettingVisualFixes, centerX - 73, currentY, 146);
-            game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "visual fixes", currentY + 22, true);
+            game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "visual fixes", currentY + textMiddle, true);
 
         } catch (Throwable ignored) {
         }
@@ -103,51 +88,38 @@ public class PluginPanelUI {
         if (pm == null) return false;
 
         // In fixed layout, tab body X is 575..720, Y is 210..465
-        int startY = 210 + 8;
+        int startY = 210 + 6;
+        int stepY = 36;
 
         // 1. Plugin Hub Open Modal
-        if (clickY >= startY && clickY <= startY + 32) {
+        if (clickY >= startY && clickY <= startY + 30) {
             modalOpen = !modalOpen;
             if (modalOpen) currentModalTab = 0;
             return true;
         }
-        startY += 38;
+        startY += stepY;
 
-        // 2. Menu Swapper Toggle
-        if (clickY >= startY && clickY <= startY + 32) {
-            for (ClientPlugin p : pm.getPlugins()) {
-                if (p instanceof MenuEntrySwapperPlugin) {
-                    pm.togglePlugin(p);
-                    return true;
-                }
-            }
-        }
-        startY += 38;
-
-        // 3. Feather Farmer Script Toggle
-        if (clickY >= startY && clickY <= startY + 32) {
-            for (ClientScript s : pm.getScripts()) {
-                if (s instanceof ChickenFeatherFarmerScript) {
-                    if (s.isRunning()) {
-                        pm.stopScript(s);
-                    } else {
-                        pm.startScript(s);
-                    }
-                    return true;
-                }
-            }
-        }
-        startY += 38;
-
-        // 4. Player Names
-        if (clickY >= startY && clickY <= startY + 32) {
+        // 2. Player Names
+        if (clickY >= startY && clickY <= startY + 30) {
             game.customSettingVisiblePlayerNames = !game.customSettingVisiblePlayerNames;
             return true;
         }
-        startY += 38;
+        startY += stepY;
 
-        // 5. Draw Distance Prompt
-        if (clickY >= startY && clickY <= startY + 32) {
+        // 3. Item Drops Visible Prompt
+        if (clickY >= startY && clickY <= startY + 30) {
+            game.inputTaken = true;
+            game.inputDialogState = 0;
+            game.messagePromptRaised = true;
+            game.promptInput = "";
+            game.aString1121 = "Enter minimum item value";
+            game.customTabAction = 1;
+            return true;
+        }
+        startY += stepY;
+
+        // 4. Draw Distance Prompt
+        if (clickY >= startY && clickY <= startY + 30) {
             game.inputTaken = true;
             game.inputDialogState = 0;
             game.messagePromptRaised = true;
@@ -156,20 +128,27 @@ public class PluginPanelUI {
             game.customTabAction = 2;
             return true;
         }
-        startY += 38;
+        startY += stepY;
 
-        // 6. Exp Tracker
-        if (clickY >= startY && clickY <= startY + 32) {
+        // 5. Exp Tracker
+        if (clickY >= startY && clickY <= startY + 30) {
             game.customSettingShowExperiencePerHour = !game.customSettingShowExperiencePerHour;
             game.customSettingShowExperiencePerHourStart = System.currentTimeMillis();
             game.customSettingShowExperiencePerHourStartExp = game.calculateTotalExp();
             game.customSettingShowExperiencePerHourStartLevels = game.calculateTotalLevels();
             return true;
         }
-        startY += 38;
+        startY += stepY;
+
+        // 6. Debug Info
+        if (clickY >= startY && clickY <= startY + 30) {
+            game.showInfo = !game.showInfo;
+            return true;
+        }
+        startY += stepY;
 
         // 7. Visual Fixes
-        if (clickY >= startY && clickY <= startY + 32) {
+        if (clickY >= startY && clickY <= startY + 30) {
             game.customSettingVisualFixes = !game.customSettingVisualFixes;
             ClientSettings.BILINEAR_MINIMAP_FILTERING = !ClientSettings.BILINEAR_MINIMAP_FILTERING;
             ClientSettings.FIX_TRANSPARENCY_OVERFLOW = !ClientSettings.FIX_TRANSPARENCY_OVERFLOW;
@@ -333,23 +312,29 @@ public class PluginPanelUI {
             g.drawString(item.getLabel(), x + 8, rowY + 18, 0xffffff, false);
 
             if (item.getType() == PluginConfigItem.Type.BOOLEAN) {
-                // Read current value via reflection or property check
-                boolean currentVal = Boolean.parseBoolean(String.valueOf(item.getDefaultValue()));
-                int btnX = x + w - 60;
+                boolean currentVal = pm.getConfigBoolean(configTarget, item);
+                int btnX = x + w - 62;
                 int btnY = rowY + 4;
-                g.fillRect(btnX, btnY, 50, 20, 0x2b271f, 220);
-                g.drawRect(btnX, btnY, 50, 20, 0x5a5243);
-                g.drawCenteredString("TOGGLE", btnX + 25, btnY + 15, 0xffffff);
+                g.fillRect(btnX, btnY, 52, 20, currentVal ? 0x1e6828 : 0x6e2222, 220);
+                g.drawRect(btnX, btnY, 52, 20, currentVal ? 0x3cd04f : 0xd03c3c);
+                g.drawCenteredString(currentVal ? "ON" : "OFF", btnX + 26, btnY + 15, currentVal ? 0x50c878 : 0xff7070);
             } else if (item.getType() == PluginConfigItem.Type.INTEGER) {
-                int btnX = x + w - 80;
+                int currentVal = pm.getConfigInt(configTarget, item);
+                int btnX = x + w - 90;
                 int btnY = rowY + 4;
-                g.fillRect(btnX, btnY, 24, 20, 0x2b271f, 220);
-                g.drawRect(btnX, btnY, 24, 20, 0x5a5243);
-                g.drawCenteredString("-", btnX + 12, btnY + 15, 0xffffff);
 
-                g.fillRect(btnX + 50, btnY, 24, 20, 0x2b271f, 220);
-                g.drawRect(btnX + 50, btnY, 24, 20, 0x5a5243);
-                g.drawCenteredString("+", btnX + 62, btnY + 15, 0xffffff);
+                // Minus button [-]
+                g.fillRect(btnX, btnY, 22, 20, 0x2b271f, 220);
+                g.drawRect(btnX, btnY, 22, 20, 0x5a5243);
+                g.drawCenteredString("-", btnX + 11, btnY + 15, 0xffffff);
+
+                // Current value display
+                g.drawCenteredString(String.valueOf(currentVal), btnX + 41, btnY + 15, 0xffd700);
+
+                // Plus button [+]
+                g.fillRect(btnX + 60, btnY, 22, 20, 0x2b271f, 220);
+                g.drawRect(btnX + 60, btnY, 22, 20, 0x5a5243);
+                g.drawCenteredString("+", btnX + 71, btnY + 15, 0xffffff);
             } else {
                 g.drawString("(Edit in .properties or chat)", x + w - 160, rowY + 18, 0x888888, false);
             }
@@ -450,6 +435,43 @@ public class PluginPanelUI {
                     return true;
                 }
                 rowY += 42;
+            }
+        } else if (currentModalTab == 2) {
+            if (configTarget == null) return true;
+            List<PluginConfigItem> items = (configTarget instanceof ClientPlugin) ? ((ClientPlugin) configTarget).getConfigItems()
+                    : (configTarget instanceof ClientScript) ? ((ClientScript) configTarget).getConfigItems() : null;
+            if (items == null) return true;
+
+            int rowY = contentY + 26;
+            for (PluginConfigItem item : items) {
+                if (item.getType() == PluginConfigItem.Type.BOOLEAN) {
+                    int btnX = x + w - 62;
+                    int btnY = rowY + 4;
+                    if (clickX >= btnX - 10 && clickX <= btnX + 55 && clickY >= btnY - 2 && clickY <= btnY + 22) {
+                        boolean currentVal = pm.getConfigBoolean(configTarget, item);
+                        pm.setConfigValue(configTarget, item, !currentVal);
+                        return true;
+                    }
+                } else if (item.getType() == PluginConfigItem.Type.INTEGER) {
+                    int currentVal = pm.getConfigInt(configTarget, item);
+                    int btnX = x + w - 90;
+                    int btnY = rowY + 4;
+                    // Minus button [-]
+                    if (clickX >= btnX - 5 && clickX <= btnX + 26 && clickY >= btnY - 2 && clickY <= btnY + 22) {
+                        if (currentVal > item.getMinValue()) {
+                            pm.setConfigValue(configTarget, item, currentVal - 1);
+                        }
+                        return true;
+                    }
+                    // Plus button [+]
+                    if (clickX >= btnX + 55 && clickX <= btnX + 86 && clickY >= btnY - 2 && clickY <= btnY + 22) {
+                        if (currentVal < item.getMaxValue()) {
+                            pm.setConfigValue(configTarget, item, currentVal + 1);
+                        }
+                        return true;
+                    }
+                }
+                rowY += 32;
             }
         }
 

@@ -262,6 +262,52 @@ public class PluginManager {
         saveConfig();
     }
 
+    public synchronized Object getConfigValue(Object target, PluginConfigItem item) {
+        if (target == null || item == null) return null;
+        String name = (target instanceof ClientPlugin) ? ((ClientPlugin) target).getName()
+                : (target instanceof ClientScript) ? ((ClientScript) target).getName() : "";
+        String propKey = "config." + name.replace(' ', '_') + "." + item.getKey();
+        if (configProps.containsKey(propKey)) {
+            String valStr = configProps.getProperty(propKey);
+            try {
+                switch (item.getType()) {
+                    case BOOLEAN:
+                        return Boolean.parseBoolean(valStr);
+                    case INTEGER:
+                        return Integer.parseInt(valStr);
+                    case STRING:
+                    case CHOICE:
+                        return valStr;
+                }
+            } catch (Throwable ignored) {}
+        }
+        return item.getDefaultValue();
+    }
+
+    public synchronized boolean getConfigBoolean(Object target, PluginConfigItem item) {
+        Object val = getConfigValue(target, item);
+        if (val instanceof Boolean) return (Boolean) val;
+        return Boolean.parseBoolean(String.valueOf(val));
+    }
+
+    public synchronized int getConfigInt(Object target, PluginConfigItem item) {
+        Object val = getConfigValue(target, item);
+        if (val instanceof Number) return ((Number) val).intValue();
+        try {
+            return Integer.parseInt(String.valueOf(val));
+        } catch (Throwable ignored) {
+            return item.getMinValue();
+        }
+    }
+
+    public synchronized void setConfigValue(Object target, PluginConfigItem item, Object value) {
+        if (target instanceof ClientPlugin) {
+            setPluginConfig((ClientPlugin) target, item.getKey(), value);
+        } else if (target instanceof ClientScript) {
+            setScriptConfig((ClientScript) target, item.getKey(), value);
+        }
+    }
+
     private void applyConfigValue(ClientPlugin plugin, PluginConfigItem item, String valStr) {
         try {
             switch (item.getType()) {
