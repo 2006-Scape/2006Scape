@@ -55,4 +55,8 @@ public final class AndroidHooks {
     }
 
     public static void flip(Object screenGraphics) {}
+
+    public static void loadExternalDexPlugins(java.io.File file, java.util.List<ClientPlugin> plugins, java.util.List<ClientScript> scripts) {}
+
+    public static void showPluginManagerDialog(Game game) {}
 }

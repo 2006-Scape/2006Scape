@@ -145,9 +145,9 @@ public class ClientSettings {
 
     /**
      * @QoL
-     * Enables A Custom Tab With Various QoL Changes
+     * Enables A Custom Tab With Various QoL Changes & Plugin System
      */
-    public static boolean CUSTOM_SETTINGS_TAB = false;
+    public static boolean CUSTOM_SETTINGS_TAB = true;
     /**
      * @QoL
      * Enables Bilinear Minimap Filtering Which Smooths Out Lines And Sprites On The Minimap

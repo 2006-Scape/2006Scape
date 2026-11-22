@@ -542,6 +542,15 @@ public class Game extends RSApplet {
 	}
 
 	public boolean processMenuClick() {
+		if (PluginPanelUI.isModalOpen()) {
+			if (super.clickMode3 == 1 || super.clickMode3 == 2) {
+				PluginPanelUI.handleModalClick(super.saveClickX, super.saveClickY);
+				super.clickMode3 = 0;
+				super.saveClickX = -1;
+				super.saveClickY = -1;
+			}
+			return true;
+		}
 		if (activeInterfaceType != 0) {
 			return false;
 		}
@@ -969,6 +978,11 @@ public class Game extends RSApplet {
 				l *= item.amount + 1;
 				// notifyItemSpawn(item, i + baseX, j + baseY);
 			}
+			try {
+				if (PluginManager.get() != null) {
+					PluginManager.get().onGroundItemSpawn(item.ID, item.amount, i + baseX, j + baseY, plane);
+				}
+			} catch (Throwable ignored) {}
 
 			if (l > k) {
 				k = l;
@@ -1826,35 +1840,7 @@ public class Game extends RSApplet {
 		if (invOverlayInterfaceID == -1) {
 			if (tabInterfaceIDs[tabID] != -1 || (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB)) {
 				if (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB) {
-					try {
-						int centerX = 95;
-						int currentY = 10;
-						int textMiddle = 22;
-						int textTop = 14;
-						int textBottom = 29;
-
-						drawButton(customSettingVisiblePlayerNames, centerX - 73, currentY, 146);
-						// buttonLeftDisabled.drawSprite(centerX - 73, currentY);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "always visible", currentY + textTop, true);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "player names", currentY + textBottom, true);
-						
-						drawButton(true, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "item drops visible", currentY + textTop, true);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.WHITE, centerX, intToKOrMil(customSettingMinItemValue) + " gp", currentY + textBottom, true);
-						
-						drawButton(true, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "draw distance", currentY + textTop, true);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.WHITE, centerX, WorldController.drawDistance + " tiles", currentY + textBottom, true);
-
-						drawButton(customSettingShowExperiencePerHour, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "show exp info", currentY + textMiddle, true);
-						
-						drawButton(showInfo, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "show debug info", currentY + textMiddle, true);
-
-						drawButton(customSettingVisualFixes, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "visual fixes", currentY + textMiddle, true);
-					} catch (Exception e) { }
+					PluginPanelUI.drawTab7(this);
 				}
 			}
 		}
@@ -3064,6 +3050,11 @@ public class Game extends RSApplet {
 		if (!loggedIn) {
 			return;
 		}
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onGameTick();
+			} catch (Throwable ignored) {}
+		}
 		synchronized (mouseDetection.syncObject) {
 			if (flagged) {
 				if (super.clickMode3 != 0 || mouseDetection.coordsIndex >= 40) {
@@ -3714,6 +3705,13 @@ public class Game extends RSApplet {
 	public void doAction(int i) {
 		if (i < 0) {
 			return;
+		}
+		if (PluginManager.get() != null) {
+			try {
+				if (!PluginManager.get().onMenuAction(i)) {
+					return;
+				}
+			} catch (Throwable ignored) {}
 		}
 		if (inputDialogState != 0) {
 			if (!ClientSettings.ANDROID || (super.saveClickX > 516 || super.saveClickY < 357 || super.saveClickY > 467)) {
@@ -5125,6 +5123,11 @@ public class Game extends RSApplet {
 				}
 				// submitted string
 				if ((j == 13 || j == 10) && inputString.length() > 0) {
+					if (PluginManager.get() != null && PluginManager.get().onCommand(inputString)) {
+						inputString = "";
+						inputTaken = true;
+						return;
+					}
 					if (inputString.equals("::gfxtgl") || inputString.equals("::tglgfx") || inputString.equals("::togglerender") || inputString.equals("::togglegfx")) {
 						graphicsEnabled = !graphicsEnabled;
 					}
@@ -5708,6 +5711,11 @@ public class Game extends RSApplet {
 		chatTypes[0] = i;
 		chatNames[0] = s1;
 		chatMessages[0] = s;
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onChatMessage(i, s1, s);
+			} catch (Throwable ignored) {}
+		}
 	}
 	
 	public void processMinimapActions() {
@@ -5829,46 +5837,7 @@ public class Game extends RSApplet {
 				if (tabInterfaceIDs[tabID] != -1 || (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB)) {
 					// Handle our custom tab
 					if (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB && ((!ClientSettings.isModernLayout()) || touchTargetArea == TARGET_TAB) && super.saveClickX >= 575 && super.saveClickX <= 720 && super.saveClickY >= 210 && super.saveClickY <= 465) {
-						int startY = 217 + 3;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							customSettingVisiblePlayerNames = !customSettingVisiblePlayerNames;
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							inputTaken = true;
-							inputDialogState = 0;
-							messagePromptRaised = true;
-							promptInput = "";
-							aString1121 = "Enter minimum item value";
-							customTabAction = 1;
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							inputTaken = true;
-							inputDialogState = 0;
-							messagePromptRaised = true;
-							promptInput = "";
-							aString1121 = "Enter new draw distance";
-							customTabAction = 2;
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							customSettingShowExperiencePerHour= !customSettingShowExperiencePerHour;
-							customSettingShowExperiencePerHourStart = System.currentTimeMillis();
-							customSettingShowExperiencePerHourStartExp = calculateTotalExp();
-							customSettingShowExperiencePerHourStartLevels = calculateTotalLevels();
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							showInfo= !showInfo;
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							customSettingVisualFixes = !customSettingVisualFixes;
-							ClientSettings.BILINEAR_MINIMAP_FILTERING = !ClientSettings.BILINEAR_MINIMAP_FILTERING;
-							ClientSettings.FIX_TRANSPARENCY_OVERFLOW = !ClientSettings.FIX_TRANSPARENCY_OVERFLOW;
-							ClientSettings.FULL_512PX_VIEWPORT = !ClientSettings.FULL_512PX_VIEWPORT;
-						}
+						PluginPanelUI.handleTab7Click(this, super.saveClickX, super.saveClickY);
 					}
 				}
 			}
@@ -6139,6 +6108,11 @@ public class Game extends RSApplet {
 				}
 			}
 
+		}
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onPostBuildMenu();
+			} catch (Throwable ignored) {}
 		}
 	}
 
@@ -7515,6 +7489,7 @@ public class Game extends RSApplet {
 			Animable_Sub5.clientInstance = this;
 			ObjectDef.clientInstance = this;
 			EntityDef.clientInstance = this;
+			PluginManager.init(this);
 			
 			if (myUsername != null && !myUsername.isEmpty()) {
 				loginScreenState = 2;
@@ -12374,6 +12349,14 @@ public class Game extends RSApplet {
 			chatTextDrawingArea.textRightShadow(true, debugX + debugWidth - 4, RSColors.YELLOW, "" + (calculateTotalLevels() - customSettingShowExperiencePerHourStartLevels), debugY);
 		}
 
+		// Plugin overlays and modal
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onRenderOverlays();
+				PluginPanelUI.drawViewportModal(this);
+			} catch (Throwable ignored) {}
+		}
+
 		// Draw main screen
 		if (aRSImageProducer_1165 != null) {
 			aRSImageProducer_1165.drawGraphics(4, DesktopHooks.getRenderGraphics(super.graphics), 4);
@@ -12411,6 +12394,7 @@ public class Game extends RSApplet {
 		if (!ClientSettings.ANDROID) {
 			DesktopHooks.checkJavaVersion();
 		}
+		PluginManager.init(this);
 		server = ClientSettings.SERVER_IP;
 		anIntArrayArray825 = new int[104][104];
 		friendsNodeIDs = new int[200];
