@@ -59,6 +59,9 @@ public class DrawingArea extends NodeSub {
 	}
 
 	public static void fillArea(int _color, int _y, int _width, int _height, int _opacity, int _x) {
+		if (_color == 0) {
+			_color = 1;
+		}
 		if (_x < topX) {
 			_width -= topX - _x;
 			_x = topX;
@@ -93,6 +96,9 @@ public class DrawingArea extends NodeSub {
 	}
 
 	public static void fillArea(int _height, int _y, int _color, int _width, int _x) {
+		if (_color == 0) {
+			_color = 1;
+		}
 		if (_x < topX) {
 			_width -= topX - _x;
 			_x = topX;
@@ -136,6 +142,9 @@ public class DrawingArea extends NodeSub {
 	}
 
 	public static void drawHorizontalLine(int i, int j, int k, int l) {
+		if (j == 0) {
+			j = 1;
+		}
 		if (i < topY || i >= bottomY) {
 			return;
 		}
@@ -180,6 +189,9 @@ public class DrawingArea extends NodeSub {
 	}
 
 	public static void drawVerticalLine(int _y, int _color, int _height, int _x) {
+		if (_color == 0) {
+			_color = 1;
+		}
 		if (_x < topX || _x >= bottomX) {
 			return;
 		}

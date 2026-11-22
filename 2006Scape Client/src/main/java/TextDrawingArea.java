@@ -309,6 +309,9 @@ public final class TextDrawingArea extends DrawingArea {
 	}
 
 	private void method392(byte abyte0[], int i, int j, int k, int l, int i1) {
+		if (i1 == 0) {
+			i1 = 1;
+		}
 		int j1 = i + j * DrawingArea.width;
 		int k1 = DrawingArea.width - k;
 		int l1 = 0;
@@ -385,6 +388,9 @@ public final class TextDrawingArea extends DrawingArea {
 	}
 
 	private void method394(int i, int j, byte abyte0[], int k, int l, int i1, int j1) {
+		if (j1 == 0) {
+			j1 = 1;
+		}
 		int k1 = j + l * DrawingArea.width;
 		int l1 = DrawingArea.width - k;
 		int i2 = 0;
