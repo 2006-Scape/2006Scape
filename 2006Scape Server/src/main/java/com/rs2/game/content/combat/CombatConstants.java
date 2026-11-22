@@ -32,4 +32,19 @@ public class CombatConstants {
 	
 	public final static boolean COMBAT_SOUNDS = true;
 
+	public final static int MELEE_ATTACK_DISTANCE = 1;
+	public final static int HALBERD_ATTACK_DISTANCE = 2;
+	public final static int MAGIC_ATTACK_DISTANCE = 8;
+	public final static int BOW_DEFAULT_DISTANCE = 8;
+	public final static int OTHER_RANGE_DEFAULT_DISTANCE = 4;
+	public final static int DART_DEFAULT_DISTANCE = 3;
+	public final static int DART_LONGRANGE_DISTANCE = 5;
+	public final static int THROWN_DEFAULT_DISTANCE = 4;
+	public final static int THROWN_LONGRANGE_DISTANCE = 6;
+	public final static int SHORTBOW_DEFAULT_DISTANCE = 7;
+	public final static int SHORTBOW_LONGRANGE_DISTANCE = 9;
+	public final static int LONGBOW_DEFAULT_DISTANCE = 8;
+	public final static int LONGBOW_LONGRANGE_DISTANCE = 10;
+	public final static int CRYSTAL_BOW_DISTANCE = 10;
+
 }

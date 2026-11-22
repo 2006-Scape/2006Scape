@@ -89,6 +89,7 @@ public class ClickingButtons implements PacketType {
 		}
 		if (player.isAutoButton(actionButtonId)) {
 			player.assignAutocast(actionButtonId);
+			return;
 		}
 
 		switch (actionButtonId) {
@@ -917,31 +918,43 @@ public class ClickingButtons implements PacketType {
 			player.getPacketSender().closeAllWindows();
 			break;
 
-		case 1093:
+		case 1097: // "Choose Spell"
+			if (player.playerMagicBook == 1) {
+				if (player.playerEquipment[player.playerWeapon] == 4675) {
+					player.getPacketSender().setSidebarInterface(0, 1689);
+				} else {
+					player.getPacketSender().sendMessage("You can't autocast ancients without an ancient staff.");
+				}
+			} else if (player.playerMagicBook == 0) {
+				if (player.playerEquipment[player.playerWeapon] == 4170) {
+					player.getPacketSender().setSidebarInterface(0, 12050);
+				} else {
+					player.getPacketSender().setSidebarInterface(0, 1829);
+				}
+			}
+			break;
+
+		case 1093: // "Attack with"
 		case 1094:
-		case 1097:
-			if (player.autocastId > 0) {
-				player.getPlayerAssistant().resetAutocast();
+			if (player.autocastId >= 0) {
+				player.autocasting = true;
+				player.getPacketSender().sendConfig(108, 3);
+				player.getPacketSender().sendConfig(43, -1);
+				player.getPacketSender().sendString(MagicData.getSpellName(player.autocastId), 352, true);
 			} else {
 				if (player.playerMagicBook == 1) {
 					if (player.playerEquipment[player.playerWeapon] == 4675) {
-						player.getPacketSender().setSidebarInterface(0,
-								1689);
+						player.getPacketSender().setSidebarInterface(0, 1689);
 					} else {
-						player.getPacketSender()
-								.sendMessage(
-										"You can't autocast ancients without an ancient staff.");
+						player.getPacketSender().sendMessage("You can't autocast ancients without an ancient staff.");
 					}
 				} else if (player.playerMagicBook == 0) {
 					if (player.playerEquipment[player.playerWeapon] == 4170) {
-						player.getPacketSender().setSidebarInterface(0,
-								12050);
+						player.getPacketSender().setSidebarInterface(0, 12050);
 					} else {
-						player.getPacketSender().setSidebarInterface(0,
-								1829);
+						player.getPacketSender().setSidebarInterface(0, 1829);
 					}
 				}
-
 			}
 			break;
 
@@ -1537,6 +1550,9 @@ public class ClickingButtons implements PacketType {
 			player.getPacketSender().sendConfig(512, 1);
 			break;
 
+		case 2004: // Interface 1829 cancel
+		case 6161: // Interface 1689 cancel
+		case 12101: // Interface 12050 cancel
 		case 24017:
 			player.getPlayerAssistant().resetAutocast();
 			player.getItemAssistant().sendWeapon(player.playerEquipment[player.playerWeapon], DeprecatedItems.getItemName(player.playerEquipment[player.playerWeapon]));

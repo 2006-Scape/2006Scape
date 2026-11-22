@@ -40,7 +40,7 @@ public class AttackPlayer implements PacketType {
 				break;
 			}
 
-			if (player.autocastId > 0) {
+			if (player.autocastId >= 0) {
 				player.autocasting = true;
 			}
 
@@ -97,13 +97,12 @@ public class AttackPlayer implements PacketType {
 				}
 			}
 
-			if ((usingBow || player.autocasting) && player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[player.playerIndex].getX(), PlayerHandler.players[player.playerIndex].getY(), 6)) {
-				player.usingBow = true;
-				player.stopMovement();
-			}
-
-			if (usingOtherRangeWeapons && player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[player.playerIndex].getX(), PlayerHandler.players[player.playerIndex].getY(), 3)) {
-				player.usingRangeWeapon = true;
+			if (player.isUsingProjectileCombat() && player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[player.playerIndex].getX(), PlayerHandler.players[player.playerIndex].getY(), player.getAttackDistance())) {
+				if (usingBow) {
+					player.usingBow = true;
+				} else if (usingOtherRangeWeapons) {
+					player.usingRangeWeapon = true;
+				}
 				player.stopMovement();
 			}
 			if (!usingBow) {
@@ -135,10 +134,8 @@ public class AttackPlayer implements PacketType {
 			}
 			if (player.getCombatAssistant().checkReqs()) {
 				player.followPlayerId = player.playerIndex;
-				if (!player.usingMagic && !usingBow && !usingOtherRangeWeapons) {
-					player.followDistance = 1;
-					player.getPlayerAssistant().followPlayer();
-				}
+				player.followDistance = player.getAttackDistance();
+				player.getPlayerAssistant().followPlayer();
 			}
 			break;
 

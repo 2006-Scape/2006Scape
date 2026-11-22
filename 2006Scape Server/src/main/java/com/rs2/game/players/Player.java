@@ -9,6 +9,7 @@ import com.rs2.game.content.combat.CombatAssistant;
 import com.rs2.game.content.combat.CombatConstants;
 import com.rs2.game.content.combat.Specials;
 import com.rs2.game.content.combat.magic.Enchanting;
+import com.rs2.game.content.combat.magic.MagicData;
 import com.rs2.game.content.combat.prayer.PrayerData;
 import com.rs2.game.content.combat.prayer.PrayerDrain;
 import com.rs2.game.content.combat.range.DwarfCannon;
@@ -1408,7 +1409,7 @@ public abstract class Player {
 			specBarId, attackLevelReq, defenceLevelReq, strengthLevelReq,
 			rangeLevelReq, magicLevelReq, slayerLevelReq, agilityLevelReq,
 			followPlayerId, skullTimer, nextChat = 0, talkingNpc = -1,
-			dialogueAction = 0, autocastId, followDistance, followNpcId,
+			dialogueAction = 0, autocastId = -1, followDistance, followNpcId,
 			barrageCount = 0, delayedDamage = 0, delayedDamage2 = 0,
 			pcPoints = 0, magePoints = 0, desertTreasure = 0, skillAmount,
 			lastArrowUsed = -1, autoRet = 1, pcDamage = 0, xInterfaceId = 0,
@@ -1586,23 +1587,74 @@ public abstract class Player {
 		return false;
 	}
 
-	public int[] autocastIds = { 51133, 32, 51185, 33, 51091, 34, 24018, 35,
-			51159, 36, 51211, 37, 51111, 38, 51069, 39, 51146, 40, 51198, 41,
-			51102, 42, 51058, 43, 51172, 44, 51224, 45, 51122, 46, 51080, 47,
-			7038, 0, 7039, 1, 7040, 2, 7041, 3, 7042, 4, 7043, 5, 7044, 6,
-			7045, 7, 7046, 8, 7047, 9, 7048, 10, 7049, 11, 7050, 12, 7051, 13,
-			7052, 14, 7053, 15, 47019, 27, 47020, 25, 47021, 12, 47022, 13,
-			47023, 14, 47024, 15 };
+	public int[] autocastIds = {
+			// Interface 1829 (Modern Combat Spells)
+			1830, 0,  // Wind Strike
+			1831, 1,  // Water Strike
+			1832, 2,  // Earth Strike
+			1833, 3,  // Fire Strike
+			1834, 4,  // Wind Bolt
+			1835, 5,  // Water Bolt
+			1836, 6,  // Earth Bolt
+			1837, 7,  // Fire Bolt
+			1838, 8,  // Wind Blast
+			1839, 9,  // Water Blast
+			1840, 10, // Earth Blast
+			1841, 11, // Fire Blast
+			1842, 12, // Wind Wave
+			1843, 13, // Water Wave
+			1844, 14, // Earth Wave
+			1845, 15, // Fire Wave
 
-	// public String spellName = "Select Spell";
+			// Interface 1689 (Ancient Magicks)
+			13189, 32, // Smoke Rush
+			13241, 33, // Shadow Rush
+			13147, 34, // Blood Rush
+			6162, 35,  // Ice Rush
+			13215, 36, // Smoke Burst
+			13267, 37, // Shadow Burst
+			13167, 38, // Blood Burst
+			13125, 39, // Ice Burst
+			13202, 40, // Smoke Blitz
+			13254, 41, // Shadow Blitz
+			13158, 42, // Blood Blitz
+			13114, 43, // Ice Blitz
+			13228, 44, // Smoke Barrage
+			13280, 45, // Shadow Barrage
+			13178, 46, // Blood Barrage
+			13136, 47, // Ice Barrage
+
+			// Interface 12050 (Slayer Staff)
+			12052, 27, // Magic Dart
+			12056, 25, // Crumble Undead
+			12051, 12, // Wind Wave
+			12053, 13, // Water Wave
+			12054, 14, // Earth Wave
+			12055, 15, // Fire Wave
+
+			// Legacy / Custom Interface Fallback IDs
+			7038, 0, 7039, 1, 7040, 2, 7041, 3,
+			7042, 4, 7043, 5, 7044, 6, 7045, 7,
+			7046, 8, 7047, 9, 7048, 10, 7049, 11,
+			7050, 12, 7051, 13, 7052, 14, 7053, 15,
+			51133, 32, 51185, 33, 51091, 34, 24018, 35,
+			51159, 36, 51211, 37, 51111, 38, 51069, 39,
+			51146, 40, 51198, 41, 51102, 42, 51058, 43,
+			51172, 44, 51224, 45, 51122, 46, 51080, 47,
+			47019, 27, 47020, 25, 47021, 12, 47022, 13,
+			47023, 14, 47024, 15
+	};
+
 	public void assignAutocast(int button) {
-		for (int j = 0; j < autocastIds.length; j++) {
+		for (int j = 0; j < autocastIds.length; j += 2) {
 			if (autocastIds[j] == button) {
 				Client c = (Client) PlayerHandler.players[playerId];
 				autocasting = true;
 				autocastId = autocastIds[j + 1];
-				c.getPacketSender().sendConfig(108, 1);
+				c.getPacketSender().sendConfig(108, 3);
+				c.getPacketSender().sendConfig(43, -1);
 				c.getPacketSender().setSidebarInterface(0, 328);
+				c.getPacketSender().sendString(MagicData.getSpellName(autocastId), 352, true);
 				c = null;
 				break;
 			}
@@ -2096,26 +2148,84 @@ public abstract class Player {
 		wQueueWritePtr = next;
 	}
 
+	public boolean isUsingMagic() {
+		return usingMagic || castingMagic || autocasting || autocastId >= 0 || spellId > 0;
+	}
+
+	public boolean isUsingBow() {
+		if (usingBow || RangeData.usingCrystalBow(this)) {
+			return true;
+		}
+		int weapon = playerEquipment[playerWeapon];
+		for (int bowId : RangeData.BOWS) {
+			if (weapon == bowId) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public boolean isUsingOtherRange() {
+		if (usingRangeWeapon) {
+			return true;
+		}
+		int weapon = playerEquipment[playerWeapon];
+		for (int otherRangeId : RangeData.OTHER_RANGE_WEAPONS) {
+			if (weapon == otherRangeId) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public boolean isUsingHally() {
+		return RangeData.usingHally(this);
+	}
+
+	public boolean isUsingProjectileCombat() {
+		return isUsingMagic() || isUsingBow() || isUsingOtherRange();
+	}
+
+	public boolean isMeleeCombat() {
+		return !isUsingProjectileCombat();
+	}
+
+	public int getAttackDistance() {
+		if (isUsingMagic()) {
+			return CombatConstants.MAGIC_ATTACK_DISTANCE;
+		}
+		if (isUsingBow()) {
+			return gatherRangeDistance(CombatConstants.BOW_DEFAULT_DISTANCE);
+		}
+		if (isUsingOtherRange()) {
+			return gatherRangeDistance(CombatConstants.OTHER_RANGE_DEFAULT_DISTANCE);
+		}
+		if (isUsingHally()) {
+			return CombatConstants.HALBERD_ATTACK_DISTANCE;
+		}
+		return CombatConstants.MELEE_ATTACK_DISTANCE;
+	}
+
 	public boolean checkRangeDistance() {
-		return (usingRangeWeapon || usingBow);
+		return isUsingOtherRange() || isUsingBow();
 	}
 
 	public int gatherRangeDistance(int distance) {
 		//dart (non long range)
-		if (usingRangeWeapon && RangeData.usingDart(this) && fightMode != 3) {
-			distance = 3;
+		if (isUsingOtherRange() && RangeData.usingDart(this) && fightMode != 3) {
+			distance = CombatConstants.DART_DEFAULT_DISTANCE;
 			//longbow (long range)
-		} else if (usingBow && fightMode == 3 && RangeData.usingLongbow(this)) {
-			distance = 10;
+		} else if (isUsingBow() && fightMode == 3 && RangeData.usingLongbow(this)) {
+			distance = CombatConstants.LONGBOW_LONGRANGE_DISTANCE;
 			//longbow (non long range)
-		} else if (usingBow && fightMode != 3 && RangeData.usingLongbow(this)) {
-			distance = RangeData.usingCrystalBow(this) ? 10 : 8;
+		} else if (isUsingBow() && fightMode != 3 && RangeData.usingLongbow(this)) {
+			distance = RangeData.usingCrystalBow(this) ? CombatConstants.CRYSTAL_BOW_DISTANCE : CombatConstants.LONGBOW_DEFAULT_DISTANCE;
 			//dart, knife, throwing axe (long range)
-		} else if (usingRangeWeapon && fightMode == 3) {
-			distance = RangeData.usingDart(this) ? 5 : 6;
+		} else if (isUsingOtherRange() && fightMode == 3) {
+			distance = RangeData.usingDart(this) ? CombatConstants.DART_LONGRANGE_DISTANCE : CombatConstants.THROWN_LONGRANGE_DISTANCE;
 			//short bow
-		} else if (usingBow && !RangeData.usingLongbow(this)) {
-			distance = fightMode == 3 ? 7 : 9;
+		} else if (isUsingBow() && !RangeData.usingLongbow(this)) {
+			distance = fightMode == 3 ? CombatConstants.SHORTBOW_LONGRANGE_DISTANCE : CombatConstants.SHORTBOW_DEFAULT_DISTANCE;
 		}
 		return distance;
 	}
@@ -2154,8 +2264,7 @@ public abstract class Player {
 
 		int targetNpc = npcIndex > 0 ? npcIndex : (followNpcId > 0 ? followNpcId : (clickNpcType > 0 ? npcClickIndex : 0));
 		if (targetNpc > 0 && targetNpc < NpcHandler.npcs.length && NpcHandler.npcs[targetNpc] != null) {
-			boolean isMelee = !usingBow && !usingRangeWeapon && !usingMagic && !RangeData.usingHally(this);
-			if (isMelee) {
+			if (isMeleeCombat()) {
 				int nextX = absX + Misc.directionDeltaX[dir];
 				int nextY = absY + Misc.directionDeltaY[dir];
 				if (!NpcData.inNpc(targetNpc, absX, absY) && NpcData.inNpc(targetNpc, nextX, nextY)) {

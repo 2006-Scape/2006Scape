@@ -1,6 +1,7 @@
 package com.rs2.game.items;
 
 import com.rs2.Constants;
+import com.rs2.game.content.combat.magic.MagicData;
 import org.apollo.cache.def.ItemDefinition;
 
 import com.rs2.GameEngine;
@@ -605,6 +606,16 @@ public class ItemAssistant {
 			player.getPacketSender().setSidebarInterface(0, 328); // spike, impale, smash, block
 			player.getPacketSender().sendFrame246(329, 200, weapon);
 			player.getPacketSender().sendString(weaponName, 331);
+			if (player.autocastId >= 0) {
+				player.getPacketSender().sendConfig(108, player.autocasting ? 3 : 2);
+				if (player.autocasting) {
+					player.getPacketSender().sendConfig(43, -1);
+				}
+				player.getPacketSender().sendString(MagicData.getSpellName(player.autocastId), 352, true);
+			} else {
+				player.getPacketSender().sendConfig(108, 0);
+				player.getPacketSender().sendString("(none set)", 352, true);
+			}
 		} else if (newWeapon.startsWith("dart")
 				|| newWeapon.startsWith("knife")
 				|| newWeapon.startsWith("javelin")
@@ -655,7 +666,7 @@ public class ItemAssistant {
 			player.getPacketSender().sendFrame246(2424, 200, weapon);
 			player.getPacketSender().sendString(weaponName, 2426);
 		}
-
+		player.getPlayerAssistant().handleWeaponStyle();
 	}
 
 	/**
@@ -1433,7 +1444,7 @@ public class ItemAssistant {
 
 			if (targetSlot == ItemConstants.WEAPON) {
 				player.autocasting = false;
-				player.autocastId = 0;
+				player.autocastId = -1;
 				player.getPacketSender().sendConfig(108, 0);
 			}
 

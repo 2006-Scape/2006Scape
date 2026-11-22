@@ -17,6 +17,7 @@ import com.rs2.game.players.Player;
 import com.rs2.game.players.PlayerHandler;
 import com.rs2.util.Misc;
 import com.rs2.world.Boundary;
+import com.rs2.world.clip.PathFinder;
 
 import static com.rs2.game.content.StaticNpcList.*;
 
@@ -31,7 +32,8 @@ public class NpcCombat {
 					continue;
 				}
 				if (player.goodDistance(c.absX, c.absY,
-						NpcHandler.npcs[i].absX, NpcHandler.npcs[i].absY, 15)) {
+						NpcHandler.npcs[i].absX, NpcHandler.npcs[i].absY, 15)
+						&& PathFinder.isProjectilePathClear(NpcHandler.npcs[i].absX, NpcHandler.npcs[i].absY, NpcHandler.npcs[i].heightLevel, c.absX, c.absY)) {
 					if (NpcHandler.npcs[i].attackType == AttackType.MAGIC.getValue()) {
 						if (!c.getPrayer().prayerActive[16]) {
 							if (Misc.random(500) + 200 > Misc.random(c.getCombatAssistant().mageDef())) {
@@ -83,7 +85,8 @@ public class NpcCombat {
 					continue;
 				}
 				if (player.goodDistance(c.absX, c.absY,
-						NpcHandler.npcs[i].absX, NpcHandler.npcs[i].absY, 15)) {
+						NpcHandler.npcs[i].absX, NpcHandler.npcs[i].absY, 15)
+						&& PathFinder.isProjectilePathClear(NpcHandler.npcs[i].absX, NpcHandler.npcs[i].absY, NpcHandler.npcs[i].heightLevel, c.absX, c.absY)) {
 					int nX = NpcHandler.npcs[i].getX() + NpcHandler.offset(i);
 					int nY = NpcHandler.npcs[i].getY() + NpcHandler.offset(i);
 					int pX = c.getX();

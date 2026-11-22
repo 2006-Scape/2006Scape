@@ -2,6 +2,7 @@ package com.rs2.world.clip;
 
 import java.util.ArrayList;
 
+import com.rs2.util.Misc;
 import org.apollo.cache.def.ObjectDefinition;
 
 import com.rs2.game.objects.Objects;
@@ -679,40 +680,13 @@ public class Region {
 			if (height > 3) {
 				height = 0;
 			}
-			int checkX = x + moveTypeX;
-			int checkY = y + moveTypeY;
-			if (moveTypeX == -1 && moveTypeY == 0) {
-				return (getClipping(x, y, height) & 0x1280108) == 0;
-			} else if (moveTypeX == 1 && moveTypeY == 0) {
-				return (getClipping(x, y, height) & 0x1280180) == 0;
-			} else if (moveTypeX == 0 && moveTypeY == -1) {
-				return (getClipping(x, y, height) & 0x1280102) == 0;
-			} else if (moveTypeX == 0 && moveTypeY == 1) {
-				return (getClipping(x, y, height) & 0x1280120) == 0;
-			} else if (moveTypeX == -1 && moveTypeY == -1) {
-				return (getClipping(x, y, height) & 0x128010e) == 0
-						&& (getClipping(checkX - 1, checkY, height) & 0x1280108) == 0
-						&& (getClipping(checkX - 1, checkY, height) & 0x1280102) == 0;
-			} else if (moveTypeX == 1 && moveTypeY == -1) {
-				return (getClipping(x, y, height) & 0x1280183) == 0
-						&& (getClipping(checkX + 1, checkY, height) & 0x1280180) == 0
-						&& (getClipping(checkX, checkY - 1, height) & 0x1280102) == 0;
-			} else if (moveTypeX == -1 && moveTypeY == 1) {
-				return (getClipping(x, y, height) & 0x1280138) == 0
-						&& (getClipping(checkX - 1, checkY, height) & 0x1280108) == 0
-						&& (getClipping(checkX, checkY + 1, height) & 0x1280120) == 0;
-			} else if (moveTypeX == 1 && moveTypeY == 1) {
-				return (getClipping(x, y, height) & 0x12801e0) == 0
-						&& (getClipping(checkX + 1, checkY, height) & 0x1280180) == 0
-						&& (getClipping(checkX, checkY + 1, height) & 0x1280120) == 0;
-			} else {
-				System.out.println("[FATAL ERROR]: At getClipping: " + x + ", "
-						+ y + ", " + height + ", " + moveTypeX + ", "
-						+ moveTypeY);
-				return false;
+			if (moveTypeX == 0 && moveTypeY == 0) {
+				return true;
 			}
+			int dir = Misc.directionFromDelta(moveTypeX, moveTypeY);
+			return canMove(x, y, height, dir);
 		} catch (Exception e) {
-			return true;
+			return false;
 		}
 	}
 
@@ -1017,29 +991,25 @@ public class Region {
 		int npcMaxY = npcY + npcSize - 1;
 
 		if (playerX == npcX - 2 && playerY >= npcY && playerY <= npcMaxY) {
-			if ((getClipping(npcX - 1, playerY, height) & 0x1280100) != 0
-					&& (getClipping(playerX, playerY, height) & 8) == 0
+			if ((getClipping(playerX, playerY, height) & 8) == 0
 					&& PathFinder.isProjectilePathClear(playerX, playerY, height, npcX, playerY)) {
 				return true;
 			}
 		}
 		if (playerX == npcMaxX + 2 && playerY >= npcY && playerY <= npcMaxY) {
-			if ((getClipping(npcMaxX + 1, playerY, height) & 0x1280100) != 0
-					&& (getClipping(playerX, playerY, height) & 0x80) == 0
+			if ((getClipping(playerX, playerY, height) & 0x80) == 0
 					&& PathFinder.isProjectilePathClear(playerX, playerY, height, npcMaxX, playerY)) {
 				return true;
 			}
 		}
 		if (playerY == npcY - 2 && playerX >= npcX && playerX <= npcMaxX) {
-			if ((getClipping(playerX, npcY - 1, height) & 0x1280100) != 0
-					&& (getClipping(playerX, playerY, height) & 2) == 0
+			if ((getClipping(playerX, playerY, height) & 2) == 0
 					&& PathFinder.isProjectilePathClear(playerX, playerY, height, playerX, npcY)) {
 				return true;
 			}
 		}
 		if (playerY == npcMaxY + 2 && playerX >= npcX && playerX <= npcMaxX) {
-			if ((getClipping(playerX, npcMaxY + 1, height) & 0x1280100) != 0
-					&& (getClipping(playerX, playerY, height) & 0x20) == 0
+			if ((getClipping(playerX, playerY, height) & 0x20) == 0
 					&& PathFinder.isProjectilePathClear(playerX, playerY, height, playerX, npcMaxY)) {
 				return true;
 			}

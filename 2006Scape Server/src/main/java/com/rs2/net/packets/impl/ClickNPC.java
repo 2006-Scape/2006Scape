@@ -78,7 +78,7 @@ public class ClickNPC implements PacketType {
 				player.npcIndex = 0;
 				break;
 			}
-			if (player.autocastId > 0) {
+			if (player.autocastId >= 0) {
 				player.autocasting = true;
 			}
 			if (!player.autocasting && player.spellId > 0) {
@@ -90,8 +90,7 @@ public class ClickNPC implements PacketType {
 			boolean usingOtherRangeWeapons = false;
 			boolean usingArrows = false;
 			boolean usingCross = player.playerEquipment[player.playerWeapon] == 9185;
-			if (player.playerEquipment[player.playerWeapon] >= 4214
-					&& player.playerEquipment[player.playerWeapon] <= 4223) {
+			if (RangeData.usingCrystalBow(player)) {
 				usingBow = true;
 			}
 			for (int bowId : RangeData.BOWS) {
@@ -109,13 +108,8 @@ public class ClickNPC implements PacketType {
 					usingOtherRangeWeapons = true;
 				}
 			}
-			if ((usingBow || player.autocasting)
-					&& NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), 7)) {
-				player.stopMovement();
-			}
-
-			if (usingOtherRangeWeapons
-					&& NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), 4)) {
+			if (player.isUsingProjectileCombat()
+					&& NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), player.getAttackDistance())) {
 				player.stopMovement();
 			}
 			if (!usingCross && !usingArrows && usingBow && !RangeData.usingCrystalBow(player)) {
@@ -157,9 +151,7 @@ public class ClickNPC implements PacketType {
 				int npcX = NpcHandler.npcs[player.npcIndex].getX();
 				int npcY = NpcHandler.npcs[player.npcIndex].getY();
 				int npcSize = NpcHandler.npcs[player.npcIndex].getSize();
-				int targetX = Math.max(npcX, Math.min(player.getX(), npcX + npcSize - 1));
-				int targetY = Math.max(npcY, Math.min(player.getY(), npcY + npcSize - 1));
-				if (!PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, targetX, targetY)) {
+				if (!Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
 					player.getPacketSender().sendMessage("I can't reach that.");
 					player.stopMovement();
 					player.getCombatAssistant().resetPlayerAttack();
@@ -167,7 +159,7 @@ public class ClickNPC implements PacketType {
 					break;
 				}
 				player.stopMovement();
-			} else if (!player.usingRangeWeapon && !player.usingBow && !player.usingMagic
+			} else if (player.isMeleeCombat()
 					&& NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), 1)) {
 				int npcX = NpcHandler.npcs[player.npcIndex].getX();
 				int npcY = NpcHandler.npcs[player.npcIndex].getY();
@@ -245,7 +237,7 @@ public class ClickNPC implements PacketType {
 			}
 
 			if (player.usingMagic) {
-				if (NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), 6)) {
+				if (NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), player.getAttackDistance())) {
 					player.stopMovement();
 				}
 				if (player.attackTimer <= 0) {

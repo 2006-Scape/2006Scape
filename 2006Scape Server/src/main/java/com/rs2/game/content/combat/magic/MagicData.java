@@ -158,7 +158,7 @@ public class MagicData {
 	public static String getSpellName(int id) {
 		switch (id) {
 		case 0:
-			return "Air Strike";
+			return "Wind Strike";
 		case 1:
 			return "Water Strike";
 		case 2:
@@ -166,7 +166,7 @@ public class MagicData {
 		case 3:
 			return "Fire Strike";
 		case 4:
-			return "Air Bolt";
+			return "Wind Bolt";
 		case 5:
 			return "Water Bolt";
 		case 6:
@@ -174,7 +174,7 @@ public class MagicData {
 		case 7:
 			return "Fire Bolt";
 		case 8:
-			return "Air Blast";
+			return "Wind Blast";
 		case 9:
 			return "Water Blast";
 		case 10:
@@ -182,41 +182,47 @@ public class MagicData {
 		case 11:
 			return "Fire Blast";
 		case 12:
-			return "Air Wave";
+			return "Wind Wave";
 		case 13:
 			return "Water Wave";
 		case 14:
 			return "Earth Wave";
 		case 15:
 			return "Fire Wave";
+		case 25:
+			return "Crumble Undead";
+		case 26:
+			return "Iban Blast";
+		case 27:
+			return "Magic Dart";
 		case 32:
-			return "Shadow Rush";
-		case 33:
 			return "Smoke Rush";
+		case 33:
+			return "Shadow Rush";
 		case 34:
 			return "Blood Rush";
 		case 35:
 			return "Ice Rush";
 		case 36:
-			return "Shadow Burst";
-		case 37:
 			return "Smoke Burst";
+		case 37:
+			return "Shadow Burst";
 		case 38:
 			return "Blood Burst";
 		case 39:
 			return "Ice Burst";
 		case 40:
-			return "Shadow Blitz";
-		case 41:
 			return "Smoke Blitz";
+		case 41:
+			return "Shadow Blitz";
 		case 42:
 			return "Blood Blitz";
 		case 43:
 			return "Ice Blitz";
 		case 44:
-			return "Shadow Barrage";
-		case 45:
 			return "Smoke Barrage";
+		case 45:
+			return "Shadow Barrage";
 		case 46:
 			return "Blood Barrage";
 		case 47:

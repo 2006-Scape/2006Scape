@@ -217,8 +217,13 @@ public class Npc {
     }
 
     public int getNextWalkingDirection2() {
-        int dir;
-        dir = Misc.direction(absX, absY, absX + moveX, absY + moveY);
+        if (moveX == 0 && moveY == 0) {
+            return -1;
+        }
+        int dir = Misc.direction(absX, absY, absX + moveX, absY + moveY);
+        if (dir == -1) {
+            return -1;
+        }
         dir >>= 1;
         absX += moveX;
         absY += moveY;
@@ -343,12 +348,15 @@ public class Npc {
     }
 
     public int getNextWalkingDirection() {
+        if (moveX == 0 && moveY == 0) {
+            return -1;
+        }
         int nextX = absX + moveX;
         int nextY = absY + moveY;
         int dir;
         dir = Misc.direction(absX, absY, absX + moveX, absY + moveY);
         for (Npc npc : NpcHandler.npcs) {
-            if (npc == null) {
+            if (npc == null || npc == this) {
                 continue;
             }
             if (npc.absX == nextX && npc.absY == nextY
