@@ -32,17 +32,19 @@ public class ItemOnNpc implements PacketType {
 			player.getPacketSender().sendMessage("Your inventory is full.");
 			return;
 		}
-		if (player == null || player.disconnected || !player.getItemAssistant().playerHasItem(itemId, 1, slot) || NpcHandler.npcs[i].isDead || player.isDead || player.isTeleporting) {
-			return;
-		}
-		if (!Region.canReachNpc(player.getX(), player.getY(), player.heightLevel,
-				NpcHandler.npcs[i].getX(), NpcHandler.npcs[i].getY(), NpcHandler.npcs[i].getSize())) {
-			player.getPacketSender().sendMessage("I can't reach that.");
-			return;
-		}
-		player.stopMovement();
-		player.faceNpc(i);
-		player.post(new ItemOnNpcEvent(itemId,npcId, i));
+		player.npcClickIndex = i;
+		ClickNPC.handleNpcInteraction(player, 4, npc -> {
+			if (player.disconnected || !player.getItemAssistant().playerHasItem(itemId, 1, slot) || npc.isDead || player.isDead || player.isTeleporting) {
+				return;
+			}
+			player.stopMovement();
+			player.faceNpc(i);
+			player.post(new ItemOnNpcEvent(itemId, npcId, i));
+			handleItemOnNpc(player, itemId, npcId, i, slot);
+		});
+	}
+
+	private void handleItemOnNpc(Player player, int itemId, int npcId, int i, int slot) {
 		switch(npcId) {
 		case TOOL_LEPRECHAUN:
 			if (player.getFarmingTools().noteItem(itemId)) {

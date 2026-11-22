@@ -31,27 +31,23 @@ public class ItemOnObject implements PacketType {
 		player.turnPlayerTo(objectX, objectY);
 		player.objectX = objectX;
 		player.objectY = objectY;
+		player.objectId = objectId;
 		player.endCurrentTask();
 		if (!player.getItemAssistant().playerHasItem(itemId, 1)) {
 			return;
 		}
-		if (objectId != Ectofuntus.ECTOFUNTUS) {
-			Objects object = Region.getObject(objectId, objectX, objectY, player.heightLevel);
-			if (object == null) {
-				object = GameEngine.objectHandler.objectExists(objectX, objectY, player.heightLevel);
-			}
-			if (object == null) {
-				object = new Objects(objectId, objectX, objectY, player.heightLevel, 0, 10, 0);
-			}
-			int[] size = object.getObjectSize();
-			if (!ClickObject.isObjectReached(player, objectId, objectX, objectY, size, object.getObjectType(), object.getObjectFace(), object.getWalkToMask())) {
+		if (objectId == Ectofuntus.ECTOFUNTUS) {
+			if (!player.goodDistance(player.objectX, player.objectY, player.absX, player.absY, 5)) {
 				player.getPacketSender().sendMessage("I can't reach that.");
 				return;
 			}
-		} else if (!player.goodDistance(player.objectX, player.objectY, player.absX, player.absY, 5)) {
-			player.getPacketSender().sendMessage("I can't reach that.");
-			return;
+			handleItemOnObject(player, itemId, objectId, objectX, objectY);
+		} else {
+			ClickObject.onObjectReached(player, p -> handleItemOnObject(p, itemId, objectId, objectX, objectY));
 		}
+	}
+
+	private void handleItemOnObject(Player player, int itemId, int objectId, int objectX, int objectY) {
 		if (player.playerRights == 3) {
 			player.getPacketSender().sendMessage(
 					"Object Id:" + objectId + " ObjectX: " + objectX

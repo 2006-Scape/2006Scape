@@ -75,7 +75,7 @@ public class ClickObject implements PacketType {
 		return false;
 	}
 
-	public void onObjectReached(Player player, Consumer<Player> consumer) {
+	public static void onObjectReached(Player player, Consumer<Player> consumer) {
 		if (System.currentTimeMillis() - player.clickDelay < 300)
 			return;
 		player.clickDelay = System.currentTimeMillis();

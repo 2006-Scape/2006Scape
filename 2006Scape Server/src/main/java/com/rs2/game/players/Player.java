@@ -63,6 +63,7 @@ import com.rs2.util.Misc;
 import com.rs2.util.Stream;
 import com.rs2.world.Boundary;
 import com.rs2.world.ObjectManager;
+import com.rs2.world.clip.Region;
 
 import io.netty.buffer.Unpooled;
 
@@ -2274,10 +2275,15 @@ public abstract class Player {
 			}
 		}
 
+		int nextStepX = absX + Misc.directionDeltaX[dir];
+		int nextStepY = absY + Misc.directionDeltaY[dir];
+		if (!Region.canMove(absX, absY, nextStepX, nextStepY, heightLevel, 1, 1)) {
+			resetWalkingQueue();
+			return -1;
+		}
+
 		currentX += Misc.directionDeltaX[dir];
 		currentY += Misc.directionDeltaY[dir];
-		/*if (!Region.canMove(absX, absY, (absX + Misc.directionDeltaX[dir]), (absY + Misc.directionDeltaY[dir]), heightLevel, 1, 1))
-			return -1;*/
 		absX += Misc.directionDeltaX[dir];
 		absY += Misc.directionDeltaY[dir];
 		updateWalkEntities();

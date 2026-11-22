@@ -264,7 +264,7 @@ public class ClickNPC implements PacketType {
 
 	}
 
-	private void handleNpcInteraction(Player player, int clickType, Consumer<Npc> onReached) {
+	public static void handleNpcInteraction(Player player, int clickType, Consumer<Npc> onReached) {
 		if (player.npcClickIndex < 0 || player.npcClickIndex >= NpcHandler.npcs.length || NpcHandler.npcs[player.npcClickIndex] == null) {
 			return;
 		}

@@ -17,6 +17,7 @@ import com.rs2.util.GameLogger;
 import com.rs2.world.Boundary;
 import com.rs2.world.GlobalDropsHandler;
 import com.rs2.world.clip.PathFinder;
+import com.rs2.world.clip.Region;
 
 /**
  * Pickup Item
@@ -86,8 +87,33 @@ public class PickupItem implements PacketType {
 			public void execute(CycleEventContainer container) {
 				if (!player.walkingToItem) {
 					container.stop();
+					return;
 				}
-				if (player.goodDistance(player.getX(), player.getY(), player.pItemX, player.pItemY, 1) && player.walkingToItem) {
+				boolean isWalkable = (Region.getClipping(player.pItemX, player.pItemY, player.heightLevel) & 0x1280100) == 0;
+				boolean canPickup;
+				if (isWalkable) {
+					canPickup = player.getX() == player.pItemX && player.getY() == player.pItemY;
+				} else {
+					canPickup = player.goodDistance(player.getX(), player.getY(), player.pItemX, player.pItemY, 1)
+							&& (player.getX() == player.pItemX || player.getY() == player.pItemY)
+							&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, player.pItemX, player.pItemY, 1);
+				}
+				if (canPickup) {
+					player.walkingToItem = false;
+					if (GameEngine.itemHandler.itemExists(player.pItemId, player.pItemX, player.pItemY)) {
+						GameEngine.itemHandler.removeGroundItem(player, player.pItemId, player.pItemX, player.pItemY, true);
+						GlobalDropsHandler.pickup(player, player.pItemId, player.pItemX, player.pItemY);
+						if (!player.soundDone) {
+							player.soundDone = true;
+							player.getPacketSender().sendSound(SoundList.ITEM_PICKUP, 100, 0);
+						}
+					}
+					container.stop();
+					return;
+				}
+				if (!player.isMoving && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
+					player.getPacketSender().sendMessage("I can't reach that.");
+					player.walkingToItem = false;
 					container.stop();
 				}
 			}
@@ -95,13 +121,6 @@ public class PickupItem implements PacketType {
 			@Override
 			public void stop() {
 				player.walkingToItem = false;
-				GameEngine.itemHandler.removeGroundItem(player, player.pItemId, player.pItemX, player.pItemY, true);
-				GlobalDropsHandler.pickup(player, player.pItemId, player.pItemX, player.pItemY);
-				if (!player.soundDone)
-				{
-					player.soundDone = true;
-					player.getPacketSender().sendSound(SoundList.ITEM_PICKUP, 100, 0);
-				}
 			}
 		}, 1);
 	}

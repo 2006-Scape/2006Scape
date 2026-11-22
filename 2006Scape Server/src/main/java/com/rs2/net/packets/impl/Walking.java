@@ -94,6 +94,7 @@ public class Walking implements PacketType {
 			player.faceUpdate(0);
 			player.npcIndex = 0;
 			player.playerIndex = 0;
+			player.walkingToItem = false;
 			if (player.clickObjectType > 0) {
 				player.clickObjectType = 0;
 			} else if (player.clickNpcType > 0) {
