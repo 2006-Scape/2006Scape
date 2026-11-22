@@ -13468,22 +13468,10 @@ public class Game extends RSApplet {
 	}
 
 	public int getOpenInterfaceWidth() {
-		if (openInterfaceID >= 0 && openInterfaceID < RSInterface.interfaceCache.length) {
-			RSInterface openInt = RSInterface.interfaceCache[openInterfaceID];
-			if (openInt != null && openInt.width > 0) {
-				return openInt.width;
-			}
-		}
 		return 512;
 	}
 
 	public int getOpenInterfaceHeight() {
-		if (openInterfaceID >= 0 && openInterfaceID < RSInterface.interfaceCache.length) {
-			RSInterface openInt = RSInterface.interfaceCache[openInterfaceID];
-			if (openInt != null && openInt.height > 0) {
-				return openInt.height;
-			}
-		}
 		return 334;
 	}
 }
