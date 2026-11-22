@@ -936,19 +936,23 @@ public class Region {
 		}
 
 		if (playerX == npcX - 1 && playerY >= npcY && playerY <= npcMaxY
-				&& (getClipping(playerX, playerY, height) & 8) == 0) {
+				&& (getClipping(playerX, playerY, height) & 8) == 0
+				&& (getClipping(npcX, playerY, height) & 0x80) == 0) {
 			return true;
 		}
 		if (playerX == npcMaxX + 1 && playerY >= npcY && playerY <= npcMaxY
-				&& (getClipping(playerX, playerY, height) & 0x80) == 0) {
+				&& (getClipping(playerX, playerY, height) & 0x80) == 0
+				&& (getClipping(npcMaxX, playerY, height) & 8) == 0) {
 			return true;
 		}
 		if (playerY == npcY - 1 && playerX >= npcX && playerX <= npcMaxX
-				&& (getClipping(playerX, playerY, height) & 2) == 0) {
+				&& (getClipping(playerX, playerY, height) & 2) == 0
+				&& (getClipping(playerX, npcY, height) & 0x20) == 0) {
 			return true;
 		}
 		if (playerY == npcMaxY + 1 && playerX >= npcX && playerX <= npcMaxX
-				&& (getClipping(playerX, playerY, height) & 0x20) == 0) {
+				&& (getClipping(playerX, playerY, height) & 0x20) == 0
+				&& (getClipping(playerX, npcMaxY, height) & 2) == 0) {
 			return true;
 		}
 

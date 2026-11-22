@@ -267,7 +267,7 @@ public class NpcData {
 	
 	
 	public static boolean checkClip(Npc n) {
-		int x2 = 0, y2 = 0, x3 = 0, y3 = 0;
+		int x2 = 0, y2 = 0;
 		if (n.killerId > 0) {
 			if (PlayerHandler.players[n.killerId] == null) {
 				return false;
@@ -284,90 +284,17 @@ public class NpcData {
 			return false;
 		}
 		int size = n.getSize();
-		int x = Math.max(n.getX(), Math.min(x2, n.getX() + size - 1));
-		int y = Math.max(n.getY(), Math.min(y2, n.getY() + size - 1));
-		if (x == x2 && y == y2) {
+		if (inNpc(n.getX(), n.getY(), size, x2, y2)) {
 			return false;
 		}
 		final int dis = distanceRequired(n.npcId);
-		int dis2 = 0;
 		final boolean melee = dis < 2;
-		if (!melee) {
-			return PathFinder.isProjectilePathClear(x, y, n.heightLevel, x2, y2);
+		if (melee) {
+			return Region.canReachNpcMelee(x2, y2, n.heightLevel, n.getX(), n.getY(), size);
 		}
-		if (size == 1 && x != x2 && y != y2) {
-			return false;
-		}
-		// Algorithm starts here
-		int w = x2 - x;
-		int h = y2 - y;
-		int dx1 = 0, dy1 = 0, dx2 = 0, dy2 = 0;
-		if (w < 0) {
-			dx1 = -1;
-		} else if (w > 0) {
-			dx1 = 1;
-		}
-		if (h < 0) {
-			dy1 = -1;
-		} else if (h > 0) {
-			dy1 = 1;
-		}
-		if (w < 0) {
-			dx2 = -1;
-		} else if (w > 0) {
-			dx2 = 1;
-		}
-		int longest = Math.abs(w);
-		int shortest = Math.abs(h);
-		if (!(longest > shortest)) {
-			longest = Math.abs(h);
-			shortest = Math.abs(w);
-			if (h < 0) {
-				dy2 = -1;
-			} else if (h > 0) {
-				dy2 = 1;
-			}
-			dx2 = 0;
-		}
-		int numerator = longest >> 1;
-		boolean firstCheck = false;
-		for (int i = 0; i <= longest; i++) {
-			if (dis2 > dis) {
-				return false;
-			}
-			dis2++;
-			x3 = x;
-			y3 = y;
-			numerator += shortest;
-			if (!(numerator < longest)) {
-				numerator -= longest;
-				x += dx1;
-				y += dy1;
-			} else {
-				x += dx2;
-				y += dy2;
-			}
-			if (!firstCheck) {
-				if (melee) {
-					if (!Region.getClipping(x, y, n.heightLevel, x - x3, y - y3)) {
-						return false;
-					}
-				}
-				if (x == x2 && y == y2) {
-					break;
-				}
-				firstCheck = true;
-			}
-			if (melee) {
-				if (!Region.getClipping(x, y, n.heightLevel, x - x3, y - y3)) {
-					return false;
-				}
-			}
-			if (x == x2 && y == y2) {
-				return true;
-			}
-		}
-		return true;
+		int x = Math.max(n.getX(), Math.min(x2, n.getX() + size - 1));
+		int y = Math.max(n.getY(), Math.min(y2, n.getY() + size - 1));
+		return PathFinder.isProjectilePathClear(x, y, n.heightLevel, x2, y2);
 	}
 
 	public static boolean inNpc(int npcX, int npcY, int size, int x2, int y2) {

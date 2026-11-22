@@ -355,22 +355,28 @@ public class Npc {
         int nextY = absY + moveY;
         int dir;
         dir = Misc.direction(absX, absY, absX + moveX, absY + moveY);
+        int mySize = getSize();
         for (Npc npc : NpcHandler.npcs) {
             if (npc == null || npc == this) {
                 continue;
             }
-            if (npc.absX == nextX && npc.absY == nextY
-                    && npc.heightLevel == heightLevel) {
-                return -1;
+            if (npc.heightLevel == heightLevel) {
+                int otherSize = npc.getSize();
+                if (nextX < npc.absX + otherSize && nextX + mySize > npc.absX
+                        && nextY < npc.absY + otherSize && nextY + mySize > npc.absY) {
+                    return -1;
+                }
             }
         }
         for (Player p : PlayerHandler.players) {
             if (p == null) {
                 continue;
             }
-            if (p.absX == nextX && p.absY == nextY
-                    && p.heightLevel == heightLevel) {
-                return -1;
+            if (p.heightLevel == heightLevel) {
+                if (p.absX >= nextX && p.absX < nextX + mySize
+                        && p.absY >= nextY && p.absY < nextY + mySize) {
+                    return -1;
+                }
             }
         }
         if (dir == -1) {

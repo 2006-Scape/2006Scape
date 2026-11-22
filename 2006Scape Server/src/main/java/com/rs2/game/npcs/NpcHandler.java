@@ -599,12 +599,16 @@ public class NpcHandler {
                         int p = npcs[i].killerId;
                         if (PlayerHandler.players[p] != null) {
                             Player c = (Client) PlayerHandler.players[p];
-                            followPlayer(i, c);
+                            boolean playerInside = NpcData.inNpc(npcs[i].absX, npcs[i].absY, npcs[i].getSize(), c.getX(), c.getY());
+                            if (playerInside) {
+                                stepAway(c, i);
+                            } else {
+                                followPlayer(i, c);
+                            }
                             if (npcs[i] == null) {
                                 continue;
                             }
-                            stepAway(c, i);
-                            if (npcs[i].attackTimer == 0) {
+                            if (npcs[i].attackTimer == 0 && !NpcData.inNpc(npcs[i].absX, npcs[i].absY, npcs[i].getSize(), c.getX(), c.getY())) {
                                 NpcCombat.attackPlayer(c, i);
                             }
                         } else {
@@ -1265,7 +1269,7 @@ public class NpcHandler {
                         npc.moveX = 0;
                         npc.moveY = 0;
                     }
-                    npc.getRandomAndHomeNPCWalking(i);
+                    npc.getNextNPCMovement(i);
                     npc.updateRequired = true;
                 }
             }
