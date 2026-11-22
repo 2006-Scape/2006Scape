@@ -6071,8 +6071,8 @@ public class Game extends RSApplet {
 		}
 		if (inViewportArea) {
 			if (openInterfaceID != -1) {
-				int ifX = Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
-				int ifY = Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
+				int ifX = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
+				int ifY = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
 				RSInterface openInt = RSInterface.interfaceCache[openInterfaceID];
 				int ifW = openInt != null ? openInt.width : 512;
 				int ifH = openInt != null ? openInt.height : 334;
@@ -9126,9 +9126,30 @@ public class Game extends RSApplet {
 		}
 		if (openInterfaceID != -1) {
 			method119(anInt945, openInterfaceID);
-			int ifX = Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
-			int ifY = Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
-			drawInterface(0, ifX, RSInterface.interfaceCache[openInterfaceID], ifY);
+			if (ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
+				if (openInterfaceOffsets == null) {
+					openInterfaceOffsets = new int[334];
+					for (int l = 0; l < 334; l++) {
+						openInterfaceOffsets[l] = 512 * l;
+					}
+				}
+				if (openInterfaceProducer == null) {
+					openInterfaceProducer = new RSImageProducer(512, 334, getGameComponent());
+				}
+				openInterfaceProducer.initDrawingArea();
+				Texture.lineOffsets = openInterfaceOffsets;
+				DrawingArea.setAllPixelsToZero();
+				drawInterface(0, 0, RSInterface.interfaceCache[openInterfaceID], 0);
+				openInterfaceProducer.drawGraphics(0, super.graphics, 0);
+				if (aRSImageProducer_1165 != null) {
+					aRSImageProducer_1165.initDrawingArea();
+					Texture.lineOffsets = chatBoxAreaOffsets;
+				}
+			} else {
+				int ifX = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
+				int ifY = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
+				drawInterface(0, ifX, RSInterface.interfaceCache[openInterfaceID], ifY);
+			}
 		}
 		method70();
 		if (!menuOpen) {
@@ -12875,6 +12896,8 @@ public class Game extends RSApplet {
 	public int[] chatAreaOffsets;
 	public int[] tabAreaOffsets;
 	public int[] chatBoxAreaOffsets;
+	public int[] openInterfaceOffsets;
+	public RSImageProducer openInterfaceProducer;
 	public byte[][] aByteArrayArray1183;
 	public int anInt1184;
 	public int minimapInt1;
@@ -13300,8 +13323,8 @@ public class Game extends RSApplet {
 					}
 				}
 				if (openInterfaceID != -1) {
-					int ifX = Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
-					int ifY = Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
+					int ifX = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
+					int ifY = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
 					return checkInterfaceScrollBar(openInterfaceID, ifX + 4, ifY + 4, x, y);
 				}
 				return false;
@@ -13442,5 +13465,25 @@ public class Game extends RSApplet {
 			Texture.method372(0.8D);
 		} catch (Throwable ignored) {
 		}
+	}
+
+	public int getOpenInterfaceWidth() {
+		if (openInterfaceID >= 0 && openInterfaceID < RSInterface.interfaceCache.length) {
+			RSInterface openInt = RSInterface.interfaceCache[openInterfaceID];
+			if (openInt != null && openInt.width > 0) {
+				return openInt.width;
+			}
+		}
+		return 512;
+	}
+
+	public int getOpenInterfaceHeight() {
+		if (openInterfaceID >= 0 && openInterfaceID < RSInterface.interfaceCache.length) {
+			RSInterface openInt = RSInterface.interfaceCache[openInterfaceID];
+			if (openInt != null && openInt.height > 0) {
+				return openInt.height;
+			}
+		}
+		return 334;
 	}
 }
