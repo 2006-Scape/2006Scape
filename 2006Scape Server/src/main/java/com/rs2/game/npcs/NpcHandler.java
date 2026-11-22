@@ -718,15 +718,13 @@ public class NpcHandler {
                                 }
 
                                 if (MoveX == 1) {
-                                    if (npcs[i].absX + MoveX < npcs[i].makeX + 1) {
+                                    if (npcs[i].absX + MoveX <= npcs[i].makeX + 1) {
                                         npcs[i].moveX = MoveX;
                                     } else {
                                         npcs[i].moveX = 0;
                                     }
-                                }
-
-                                if (MoveX == -1) {
-                                    if (npcs[i].absX - MoveX > npcs[i].makeX - 1) {
+                                } else if (MoveX == -1) {
+                                    if (npcs[i].absX + MoveX >= npcs[i].makeX - 1) {
                                         npcs[i].moveX = MoveX;
                                     } else {
                                         npcs[i].moveX = 0;
@@ -734,15 +732,13 @@ public class NpcHandler {
                                 }
 
                                 if (MoveY == 1) {
-                                    if (npcs[i].absY + MoveY < npcs[i].makeY + 1) {
+                                    if (npcs[i].absY + MoveY <= npcs[i].makeY + 1) {
                                         npcs[i].moveY = MoveY;
                                     } else {
                                         npcs[i].moveY = 0;
                                     }
-                                }
-
-                                if (MoveY == -1) {
-                                    if (npcs[i].absY - MoveY > npcs[i].makeY - 1) {
+                                } else if (MoveY == -1) {
+                                    if (npcs[i].absY + MoveY >= npcs[i].makeY - 1) {
                                         npcs[i].moveY = MoveY;
                                     } else {
                                         npcs[i].moveY = 0;
