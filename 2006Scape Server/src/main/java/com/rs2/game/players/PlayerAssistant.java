@@ -1714,10 +1714,16 @@ public class PlayerAssistant {
 				if (!hally && size == 1 && x != npcX && y != npcY) {
 					continue;
 				}
+				if ((Region.getClipping(x, y, player.heightLevel) & 0x1280100) != 0) {
+					continue;
+				}
 				boolean canReach = hally
 						? Region.canReachNpc(x, y, player.heightLevel, npcX, npcY, size)
 						: Region.canReachNpcMelee(x, y, player.heightLevel, npcX, npcY, size);
 				if (!canReach) {
+					continue;
+				}
+				if (!PathFinder.getPathFinder().accessible(player.absX, player.absY, player.heightLevel, x, y)) {
 					continue;
 				}
 				double dist = Misc.distance(player.absX, player.absY, x, y);
