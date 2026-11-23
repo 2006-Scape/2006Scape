@@ -271,8 +271,7 @@ public class ClickNPC implements PacketType {
 		Npc npc = NpcHandler.npcs[player.npcClickIndex];
 		player.npcType = npc.npcType;
 
-		if (Region.canReachNpc(player.getX(), player.getY(), player.heightLevel,
-				npc.getX(), npc.getY(), npc.getSize())) {
+		if (canReachInteraction(player, npc, clickType)) {
 			player.stopMovement();
 			player.turnPlayerTo(npc.getX(), npc.getY());
 			npc.facePlayer(player);
@@ -289,8 +288,7 @@ public class ClickNPC implements PacketType {
 							&& player.npcClickIndex < NpcHandler.npcs.length
 							&& NpcHandler.npcs[player.npcClickIndex] != null) {
 						Npc targetNpc = NpcHandler.npcs[player.npcClickIndex];
-						if (Region.canReachNpc(player.getX(), player.getY(), player.heightLevel,
-								targetNpc.getX(), targetNpc.getY(), targetNpc.getSize())) {
+						if (canReachInteraction(player, targetNpc, clickType)) {
 							player.stopMovement();
 							player.turnPlayerTo(targetNpc.getX(), targetNpc.getY());
 							targetNpc.facePlayer(player);
@@ -315,5 +313,19 @@ public class ClickNPC implements PacketType {
 				}
 			}, 1);
 		}
+	}
+
+	/**
+	 * First-click interactions are talk-to actions and require the player to
+	 * reach an adjacent tile. Other NPC click actions retain their existing
+	 * line-of-sight reach behavior.
+	 */
+	private static boolean canReachInteraction(Player player, Npc npc, int clickType) {
+		if (clickType == 1) {
+			return Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel,
+					npc.getX(), npc.getY(), npc.getSize());
+		}
+		return Region.canReachNpc(player.getX(), player.getY(), player.heightLevel,
+				npc.getX(), npc.getY(), npc.getSize());
 	}
 }

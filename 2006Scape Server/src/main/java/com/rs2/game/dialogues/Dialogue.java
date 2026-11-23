@@ -4,18 +4,18 @@ import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
 
-/**
- * Dialogue
- **/
-
+/** Continues either a legacy dialogue or an active factory dialogue. */
 public class Dialogue implements PacketType {
-
 	@Override
-	public void processPacket(Player c, Packet packet) {
-		if (c.nextChat > 0) {
-			c.getDialogueHandler().sendDialogues(c.nextChat, c.talkingNpc);
+	public void processPacket(Player player, Packet packet) {
+		if (player.getDialogueFactory().isActive()) {
+			player.getDialogueFactory().execute();
+			return;
+		}
+		if (player.nextChat > 0) {
+			player.getDialogueHandler().sendDialogues(player.nextChat, player.talkingNpc);
 		} else {
-			c.getDialogueHandler().sendDialogues(0, -1);
+			player.getDialogueHandler().sendDialogues(0, -1);
 		}
 	}
 }

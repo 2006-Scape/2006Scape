@@ -38,6 +38,9 @@ import com.rs2.game.content.skills.smithing.SmithingInterface;
 import com.rs2.game.content.traveling.DesertCactus;
 import com.rs2.game.content.traveling.DesertHeat;
 import com.rs2.game.dialogues.DialogueHandler;
+import com.rs2.game.dialogues.factory.DialogueFactory;
+import com.rs2.game.dialogues.factory.Dialogue;
+import com.rs2.game.dialogues.factory.OptionDialogue;
 import com.rs2.game.globalworldobjects.DoubleGates;
 import com.rs2.game.globalworldobjects.GateHandler;
 import com.rs2.game.globalworldobjects.SingleGates;
@@ -125,6 +128,9 @@ public abstract class Player {
 	private final Slayer slayer = new Slayer(this);
 	private final PacketSender packetSender = new PacketSender(this);
 	private final DialogueHandler dialogues = new DialogueHandler(this);
+	private final DialogueFactory dialogueFactory = new DialogueFactory(this);
+	private Optional<Dialogue> dialogue = Optional.empty();
+	private Optional<OptionDialogue> optionDialogue = Optional.empty();
 	private final GnomeAgility gnomeStrongHold = new GnomeAgility(this);
 	private final WildernessAgility wildernessAgility = new WildernessAgility(this);
 	private final BarbarianAgility barbarianAgility = new BarbarianAgility(this);
@@ -320,6 +326,26 @@ public abstract class Player {
 
 	public DialogueHandler getDialogueHandler() {
 		return dialogues;
+	}
+
+	public DialogueFactory getDialogueFactory() {
+		return dialogueFactory;
+	}
+
+	public Optional<Dialogue> getDialogue() {
+		return dialogue;
+	}
+
+	public void setDialogue(Optional<Dialogue> dialogue) {
+		this.dialogue = dialogue;
+	}
+
+	public Optional<OptionDialogue> getOptionDialogue() {
+		return optionDialogue;
+	}
+
+	public void setOptionDialogue(Optional<OptionDialogue> optionDialogue) {
+		this.optionDialogue = optionDialogue;
 	}
 
 	public PacketSender getPacketSender() {

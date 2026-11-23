@@ -48,6 +48,9 @@ public class ClickingButtons implements PacketType {
 		if (player.playerRights == 3) {
 			player.getPacketSender().sendMessage(player.playerName + " - actionbutton: " + actionButtonId);
 		}
+		if (player.getDialogueFactory().handleButton(actionButtonId)) {
+			return;
+		}
 
 		int prevDialogue = player.dialogueAction;
 		player.post(new ButtonActionEvent(actionButtonId));

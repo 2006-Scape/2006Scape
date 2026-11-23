@@ -3,11 +3,15 @@ package plugin.area.alkharid
 import com.rs2.event.CycleEvent
 import com.rs2.event.CycleEventContainer
 import com.rs2.event.CycleEventHandler
+import com.rs2.GameEngine
 import com.rs2.game.content.StaticItemList
 import com.rs2.game.content.StaticNpcList
 import com.rs2.game.content.StaticObjectList
 import com.rs2.game.content.music.sound.SoundList
+import com.rs2.game.objects.Objects
 import com.rs2.game.players.Player
+import com.rs2.world.clip.PathFinder
+import com.rs2.world.clip.Region
 
 object AlKharidGateUtil {
 
@@ -17,8 +21,6 @@ object AlKharidGateUtil {
     const val BORDER_GUARD_2 = StaticNpcList.BORDER_GUARD_926
     const val TOLL_COINS = 10
     const val COINS_ID = StaticItemList.COINS_995
-    const val DIALOGUE_ACTION_TOLL = 502
-    const val DIALOGUE_ACTION_SUB_TOLL = 508
 
     fun Player.hasCompletedPrinceAli(): Boolean = this.princeAli >= 1
 
@@ -82,38 +84,52 @@ object AlKharidGateUtil {
         // Play gate opening sound
         player.packetSender.sendSound(SoundList.OPEN_GATE, 100, 0)
 
-        // Temporarily open gates visually
-        // South gate (2882) at (3268, 3227) swings to face 3 (south)
-        // North gate (2883) at (3268, 3228) swings to face 1 (north)
-        player.packetSender.`object`(GATE_SOUTH, 3268, 3227, 3, 0)
-        player.packetSender.`object`(GATE_NORTH, 3268, 3228, 1, 0)
+        // Open both gates for this player's scene and remove their server-side
+        // clipping too, so the route can actually cross the gate line.
+        Region.removeObject(GATE_SOUTH, 3268, 3227, player.heightLevel, 0, 0)
+        Region.removeObject(GATE_NORTH, 3268, 3228, player.heightLevel, 0, 0)
+        Region.addObject(GATE_SOUTH, 3268, 3227, player.heightLevel, 0, 3, false)
+        Region.addObject(GATE_NORTH, 3268, 3228, player.heightLevel, 0, 1, false)
+        GameEngine.objectHandler.placeObject(Objects(GATE_SOUTH, 3268, 3227, player.heightLevel, 3, 0, 0))
+        GameEngine.objectHandler.placeObject(Objects(GATE_NORTH, 3268, 3228, player.heightLevel, 1, 0, 0))
 
-        // Prevent client click packets from disrupting the transit
+        // Prevent client click packets from disrupting the transit.
         player.stopPlayer = true
 
-        // Clear walking queue history (prevents travelBack backwards step)
-        player.resetWalkingQueue()
-
-        // Populate newWalkCmd steps
-        player.newWalkCmdSteps = steps.size
-        for (i in steps.indices) {
-            val (stepX, stepY) = steps[i]
-            player.newWalkCmdX[i] = stepX - player.mapRegionX * 8
-            player.newWalkCmdY[i] = stepY - player.mapRegionY * 8
+        val targetX = steps.last().first
+        val targetY = steps.last().second
+        val routeFound = PathFinder.getPathFinder().findRoute(player, targetX, targetY, false, 1, 1)
+        if (!routeFound) {
+            closeGateForPlayer(player)
+            player.stopPlayer = false
+            return
         }
 
-        val durationTicks = steps.size + 1
+        var ticks = 0
         CycleEventHandler.getSingleton().addEvent(player, object : CycleEvent() {
             override fun execute(container: CycleEventContainer) {
-                // Restore closed gates (both face 0)
-                player.packetSender.`object`(GATE_SOUTH, 3268, 3227, 0, 0)
-                player.packetSender.`object`(GATE_NORTH, 3268, 3228, 0, 0)
-                container.stop()
+                ticks++
+                val crossedGate = player.absX == targetX && player.absY == targetY
+                // Keep the open state visible long enough for the client to
+                // render the swing, even when the player is already at the exit tile.
+                if ((crossedGate && ticks >= 3) || ticks >= 8) {
+                    closeGateForPlayer(player)
+                    container.stop()
+                }
             }
 
             override fun stop() {
                 player.stopPlayer = false
             }
-        }, durationTicks)
+        }, 1)
+    }
+
+    private fun closeGateForPlayer(player: Player) {
+        Region.removeObject(GATE_SOUTH, 3268, 3227, player.heightLevel, 0, 3)
+        Region.removeObject(GATE_NORTH, 3268, 3228, player.heightLevel, 0, 1)
+        Region.addObject(GATE_SOUTH, 3268, 3227, player.heightLevel, 0, 0, false)
+        Region.addObject(GATE_NORTH, 3268, 3228, player.heightLevel, 0, 0, false)
+        GameEngine.objectHandler.placeObject(Objects(GATE_SOUTH, 3268, 3227, player.heightLevel, 0, 0, 0))
+        GameEngine.objectHandler.placeObject(Objects(GATE_NORTH, 3268, 3228, player.heightLevel, 0, 0, 0))
     }
 }

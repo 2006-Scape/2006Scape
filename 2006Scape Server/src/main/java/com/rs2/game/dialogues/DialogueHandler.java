@@ -31,6 +31,7 @@ public class DialogueHandler {
 	}
 	
 	public void endDialogue() {
+		player.getDialogueFactory().clear();
 		player.nextChat = 0;
 		player.dialogueAction = 0;
 		player.talkingNpc = -1;
@@ -3977,49 +3978,6 @@ public class DialogueHandler {
 			/** I don't know option for Bank Pin **/
 			case 1017:
 				sendStartInfo("Since you don't know your P I N, it will be deleted in @red@3 days@bla@. If you", "wish to cancel this change, you may do so by entering your P I N", "correctly next time you attempt to use your bank.", "", "", false);
-				player.nextChat = 0;
-				break;
-
-			case 1018:
-				sendPlayerChat("Can I come through this gate?");
-				player.nextChat = 1019;
-				break;
-			case 1019:
-				sendNpcChat1("You must pay a toll of 10 gold coins to pass.",
-						player.talkingNpc, "Border Guard");
-				player.nextChat = 1020;
-				break;
-			case 1020:
-				sendOption("Okay, I'll pay.", "Who does my money go to?",
-						"No thanks, I'll walk around.");
-				player.dialogueAction = 502;
-				break;
-			case 1022:
-				sendPlayerChat("Who does my money go to?");
-				player.nextChat = 1023;
-				break;
-			case 1023:
-				sendNpcChat2("The money goes to the city of Al-Kharid.",
-						"Will you pay the toll?", player.talkingNpc > 0 ? player.talkingNpc : 925, "Border Guard");
-				player.nextChat = 1024;
-				break;
-			case 1024:
-				sendOption("Okay, I'll pay.", "No thanks, I'll walk around.");
-				player.dialogueAction = 508;
-				break;
-
-			case 1028:
-				sendNpcChat1("Well, you can't come through here then.", player.talkingNpc > 0 ? player.talkingNpc : 925, "Border Guard");
-				player.nextChat = 0;
-				break;
-
-			case 1029:
-				sendNpcChat1("Ok suit yourself.", player.talkingNpc > 0 ? player.talkingNpc : 925, "Border Guard");
-				player.nextChat = 0;
-				break;
-
-			case 1030:
-				sendNpcChat1("You may pass, friend of Al-Kharid.", player.talkingNpc > 0 ? player.talkingNpc : 925, "Border Guard");
 				player.nextChat = 0;
 				break;
 
