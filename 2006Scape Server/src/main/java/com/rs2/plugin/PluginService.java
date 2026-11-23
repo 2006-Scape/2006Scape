@@ -70,6 +70,12 @@ public final class PluginService {
 
 			base = base.replace("..plugins.", "");
 
+			// Plugin sources live directly under ./plugins, while their Java and
+			// Kotlin packages all begin with "plugin.".
+			if (!base.startsWith("plugin.")) {
+				base = "plugin." + base;
+			}
+
 			base = base.replace(".kt", "");
 
 			base = base.replace(".java", "");
