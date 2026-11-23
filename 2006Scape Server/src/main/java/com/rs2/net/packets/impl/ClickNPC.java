@@ -1,8 +1,5 @@
 package com.rs2.net.packets.impl;
 
-import com.rs2.event.CycleEvent;
-import com.rs2.event.CycleEventContainer;
-import com.rs2.event.CycleEventHandler;
 import com.rs2.event.impl.NpcFirstClickEvent;
 import com.rs2.event.impl.NpcSecondClickEvent;
 import com.rs2.event.impl.NpcThirdClickEvent;
@@ -11,16 +8,13 @@ import com.rs2.game.content.combat.CombatConstants;
 import com.rs2.game.content.combat.magic.MagicData;
 import com.rs2.game.content.combat.range.RangeData;
 import com.rs2.game.items.DeprecatedItems;
-import com.rs2.game.npcs.Npc;
 import com.rs2.game.npcs.NpcData;
 import com.rs2.game.npcs.NpcHandler;
+import com.rs2.game.npcs.NpcInteraction;
 import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
-import com.rs2.world.clip.PathFinder;
 import com.rs2.world.clip.Region;
-
-import java.util.function.Consumer;
 
 /**
  * Click NPC
@@ -239,7 +233,7 @@ public class ClickNPC implements PacketType {
 
 		case FIRST_CLICK:
 			player.npcClickIndex = packet.readSignedWordBigEndian();
-			handleNpcInteraction(player, 1, npc -> {
+			NpcInteraction.handle(player, 1, npc -> {
 				player.getNpcs().firstClickNpc(player.npcType);
 				player.post(new NpcFirstClickEvent(player.npcType, player.npcClickIndex));
 			});
@@ -247,7 +241,7 @@ public class ClickNPC implements PacketType {
 
 		case SECOND_CLICK:
 			player.npcClickIndex = packet.readUnsignedWordBigEndianA();
-			handleNpcInteraction(player, 2, npc -> {
+			NpcInteraction.handle(player, 2, npc -> {
 				player.getNpcs().secondClickNpc(player.npcType);
 				player.post(new NpcSecondClickEvent(player.npcType));
 			});
@@ -255,7 +249,7 @@ public class ClickNPC implements PacketType {
 
 		case THIRD_CLICK:
 			player.npcClickIndex = packet.readSignedWord();
-			handleNpcInteraction(player, 3, npc -> {
+			NpcInteraction.handle(player, 3, npc -> {
 				player.getNpcs().thirdClickNpc(player.npcType);
 				player.post(new NpcThirdClickEvent(player.npcType));
 			});
@@ -264,68 +258,4 @@ public class ClickNPC implements PacketType {
 
 	}
 
-	public static void handleNpcInteraction(Player player, int clickType, Consumer<Npc> onReached) {
-		if (player.npcClickIndex < 0 || player.npcClickIndex >= NpcHandler.npcs.length || NpcHandler.npcs[player.npcClickIndex] == null) {
-			return;
-		}
-		Npc npc = NpcHandler.npcs[player.npcClickIndex];
-		player.npcType = npc.npcType;
-
-		if (canReachInteraction(player, npc, clickType)) {
-			player.stopMovement();
-			player.turnPlayerTo(npc.getX(), npc.getY());
-			npc.facePlayer(player);
-			onReached.accept(npc);
-		} else {
-			if (!player.isMoving && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
-				PathFinder.getPathFinder().findRoute(player, npc.getX(), npc.getY(), true, npc.getSize(), npc.getSize());
-			}
-			player.clickNpcType = clickType;
-			CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
-				@Override
-				public void execute(CycleEventContainer container) {
-					if (player.clickNpcType == clickType && player.npcClickIndex >= 0
-							&& player.npcClickIndex < NpcHandler.npcs.length
-							&& NpcHandler.npcs[player.npcClickIndex] != null) {
-						Npc targetNpc = NpcHandler.npcs[player.npcClickIndex];
-						if (canReachInteraction(player, targetNpc, clickType)) {
-							player.stopMovement();
-							player.turnPlayerTo(targetNpc.getX(), targetNpc.getY());
-							targetNpc.facePlayer(player);
-							onReached.accept(targetNpc);
-							container.stop();
-							return;
-						}
-					}
-					if (player.clickNpcType != clickType) {
-						container.stop();
-						return;
-					}
-					if (!player.isMoving && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
-						player.getPacketSender().sendMessage("I can't reach that.");
-						container.stop();
-					}
-				}
-
-				@Override
-				public void stop() {
-					player.clickNpcType = 0;
-				}
-			}, 1);
-		}
-	}
-
-	/**
-	 * First-click interactions are talk-to actions and require the player to
-	 * reach an adjacent tile. Other NPC click actions retain their existing
-	 * line-of-sight reach behavior.
-	 */
-	private static boolean canReachInteraction(Player player, Npc npc, int clickType) {
-		if (clickType == 1) {
-			return Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel,
-					npc.getX(), npc.getY(), npc.getSize());
-		}
-		return Region.canReachNpc(player.getX(), player.getY(), player.heightLevel,
-				npc.getX(), npc.getY(), npc.getSize());
-	}
 }

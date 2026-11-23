@@ -4,6 +4,7 @@ import com.rs2.event.impl.ItemOnNpcEvent;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.items.UseItem;
 import com.rs2.game.npcs.NpcHandler;
+import com.rs2.game.npcs.NpcInteraction;
 import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
@@ -33,7 +34,7 @@ public class ItemOnNpc implements PacketType {
 			return;
 		}
 		player.npcClickIndex = i;
-		ClickNPC.handleNpcInteraction(player, 4, npc -> {
+		NpcInteraction.handle(player, 4, npc -> {
 			if (player.disconnected || !player.getItemAssistant().playerHasItem(itemId, 1, slot) || npc.isDead || player.isDead || player.isTeleporting) {
 				return;
 			}
