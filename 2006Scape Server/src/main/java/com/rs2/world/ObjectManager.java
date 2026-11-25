@@ -39,11 +39,11 @@ public class ObjectManager {
 		}, ticks);
 	}
 	
-	public static void singleGateTicks(final Player player, final int closedId, final int openId, final int closedX, final int closedY, final int openX, final int openY, final int objectH, final int closedFace, final int openFace, int ticks) {
-		CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
+	public static void singleGateTicks(final java.lang.Object timerOwner, final int closedId, final int openId, final int closedX, final int closedY, final int openX, final int openY, final int objectH, final int closedFace, final int openFace, int ticks) {
+		CycleEventHandler.getSingleton().addEvent(timerOwner, new CycleEvent() {
 			@Override
 			public void execute(CycleEventContainer container) {
-				if (player.getGateHandler().gateStatus == player.getGateHandler().CLOSED || player.disconnected) {
+				if (!com.rs2.game.globalworldobjects.GateHandler.isGateOpenAt(closedX, closedY, objectH)) {
 					container.stop();
 					return;
 				}
@@ -53,22 +53,21 @@ public class ObjectManager {
 				GameEngine.objectHandler.placeObject(new Objects(closedId, closedX, closedY, objectH, closedFace, 0, 0));
 				Region.addObject(closedId, closedX, closedY, objectH, 0, closedFace, false);
 
-				player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
+				com.rs2.game.globalworldobjects.GateHandler.markGateClosed(closedX, closedY, objectH);
 				container.stop();
 			}
 
 			@Override
 			public void stop() {
-				player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
 			}
 		}, ticks);
 	}
 
-	public static void doubleGateTicks(final Player player, final int closedId1, final int closedId2, final int openId1, final int openId2, final int closedX1, final int closedY1, final int closedX2, final int closedY2, final int openX1, final int openY1, final int openX2, final int openY2, final int objectH, final int closedFace, final int openFace1, final int openFace2, int ticks) {
-		CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
+	public static void doubleGateTicks(final java.lang.Object timerOwner, final int closedId1, final int closedId2, final int openId1, final int openId2, final int closedX1, final int closedY1, final int closedX2, final int closedY2, final int openX1, final int openY1, final int openX2, final int openY2, final int objectH, final int closedFace, final int openFace1, final int openFace2, int ticks) {
+		CycleEventHandler.getSingleton().addEvent(timerOwner, new CycleEvent() {
 			@Override
 			public void execute(CycleEventContainer container) {
-				if (player.getGateHandler().gateStatus == player.getGateHandler().CLOSED || player.disconnected) {
+				if (!com.rs2.game.globalworldobjects.GateHandler.isGateOpenAt(closedX1, closedY1, objectH)) {
 					container.stop();
 					return;
 				}
