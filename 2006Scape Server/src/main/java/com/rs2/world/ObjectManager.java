@@ -81,13 +81,12 @@ public class ObjectManager {
 				Region.addObject(closedId1, closedX1, closedY1, objectH, 0, closedFace, false);
 				Region.addObject(closedId2, closedX2, closedY2, objectH, 0, closedFace, false);
 
-				player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
+				com.rs2.game.globalworldobjects.GateHandler.markGateClosed(closedX1, closedY1, objectH);
 				container.stop();
 			}
 
 			@Override
 			public void stop() {
-				player.getGateHandler().gateStatus = player.getGateHandler().CLOSED;
 			}
 		}, ticks);
 	}
