@@ -1,5 +1,8 @@
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
  * Base class for tick-safe automation scripts.
@@ -12,6 +15,14 @@ public abstract class ClientScript {
     private volatile boolean paused;
     private long nextExecutionTimeMs;
     private long startTimeMs;
+    private long lastProgressTimeMs;
+    private int lastProgressX = Integer.MIN_VALUE;
+    private int lastProgressY = Integer.MIN_VALUE;
+    private BooleanSupplier pendingWaitCondition;
+    private long pendingWaitDeadlineMs;
+    private int pendingWaitPollMs = 100;
+    private boolean lastWaitTimedOut;
+    private final Map<String, Long> timers = new HashMap<>();
     protected String status = "Idle";
 
     public abstract String getName();
@@ -28,6 +39,18 @@ public abstract class ClientScript {
         return "Automation";
     }
 
+    public String getVersion() {
+        return "1.0.0";
+    }
+
+    public String getMinApiVersion() {
+        return "1.0.0";
+    }
+
+    public final SemVer getSemVer() {
+        return SemVer.parse(getVersion());
+    }
+
     public List<PluginConfigItem> getConfigItems() {
         return Collections.emptyList();
     }
@@ -41,6 +64,12 @@ public abstract class ClientScript {
         this.paused = false;
         this.startTimeMs = System.currentTimeMillis();
         this.nextExecutionTimeMs = 0;
+        this.lastProgressTimeMs = this.startTimeMs;
+        this.lastProgressX = Integer.MIN_VALUE;
+        this.lastProgressY = Integer.MIN_VALUE;
+        this.pendingWaitCondition = null;
+        this.lastWaitTimedOut = false;
+        this.timers.clear();
         this.status = "Starting";
         onStart(ctx);
     }
@@ -49,6 +78,8 @@ public abstract class ClientScript {
         if (!running) return;
         this.running = false;
         this.paused = false;
+        this.pendingWaitCondition = null;
+        this.timers.clear();
         this.status = "Stopped";
         onStop();
     }
@@ -75,6 +106,10 @@ public abstract class ClientScript {
         return status;
     }
 
+    public void setStatus(String status) {
+        this.status = status != null ? status : "Idle";
+    }
+
     public long getRuntimeMs() {
         if (!running) return 0;
         return System.currentTimeMillis() - startTimeMs;
@@ -88,12 +123,37 @@ public abstract class ClientScript {
         return String.format("%02d:%02d:%02d", h, m, s);
     }
 
+    /** Formats counts/XP >= 1,000 in compact K/M notation (e.g. 10000 -> 10K, 1500 -> 1.5K). */
+    protected static String formatCompactNumber(long value) {
+        if (value < 1000) {
+            return String.valueOf(value);
+        }
+        if (value < 1_000_000) {
+            long whole = value / 1000;
+            long tenths = (value % 1000) / 100;
+            return (tenths > 0 && value < 100_000) ? (whole + "." + tenths + "K") : (whole + "K");
+        }
+        long whole = value / 1_000_000;
+        long tenths = (value % 1_000_000) / 100_000;
+        return tenths > 0 ? (whole + "." + tenths + "M") : (whole + "M");
+    }
+
     public final void processTick() {
         if (!running || paused) return;
         long now = System.currentTimeMillis();
+        updateWatchdog(now);
         if (now < nextExecutionTimeMs) return;
 
         try {
+            if (pendingWaitCondition != null) {
+                boolean satisfied = pendingWaitCondition.getAsBoolean();
+                if (!satisfied && now < pendingWaitDeadlineMs) {
+                    nextExecutionTimeMs = now + pendingWaitPollMs;
+                    return;
+                }
+                lastWaitTimedOut = !satisfied;
+                pendingWaitCondition = null;
+            }
             int delayMs = loop();
             if (delayMs < 0) {
                 stop();
@@ -106,6 +166,74 @@ public abstract class ClientScript {
             status = "Error: " + t.getMessage();
             stop();
         }
+    }
+
+    private void updateWatchdog(long now) {
+        if (ctx == null || !ctx.isLoggedIn()) return;
+        int px = ctx.getPlayerX();
+        int py = ctx.getPlayerY();
+        if (px != lastProgressX || py != lastProgressY || ctx.getPlayerAnim() > 0) {
+            lastProgressX = px;
+            lastProgressY = py;
+            lastProgressTimeMs = now;
+        }
+    }
+
+    /** Resets the idle/stuck watchdog timer to the current time. */
+    public final void resetWatchdog() {
+        lastProgressTimeMs = System.currentTimeMillis();
+        if (ctx != null && ctx.isLoggedIn()) {
+            lastProgressX = ctx.getPlayerX();
+            lastProgressY = ctx.getPlayerY();
+        }
+    }
+
+    /** Returns milliseconds elapsed since the player last moved, animated, or reset the watchdog. */
+    public final long getTimeSinceProgressMs() {
+        return Math.max(0L, System.currentTimeMillis() - lastProgressTimeMs);
+    }
+
+    /** Returns true if no progress has been observed for at least thresholdMs. */
+    public final boolean isStuck(long thresholdMs) {
+        return getTimeSinceProgressMs() >= thresholdMs;
+    }
+
+    /** Starts a non-blocking condition wait; returns the poll delay for loop(). */
+    protected final int waitUntil(BooleanSupplier condition, int timeoutMs) {
+        return waitUntil(condition, timeoutMs, 100);
+    }
+
+    /** Starts a non-blocking condition wait with custom poll interval; returns pollMs for loop(). */
+    protected final int waitUntil(BooleanSupplier condition, int timeoutMs, int pollMs) {
+        this.pendingWaitCondition = condition;
+        this.pendingWaitDeadlineMs = System.currentTimeMillis() + Math.max(50, timeoutMs);
+        this.pendingWaitPollMs = Math.max(50, pollMs);
+        this.lastWaitTimedOut = false;
+        return this.pendingWaitPollMs;
+    }
+
+    /** Returns true if the most recent waitUntil() exited due to timeout rather than condition success. */
+    protected final boolean didWaitTimeout() {
+        return lastWaitTimedOut;
+    }
+
+    protected final void clearWait() {
+        this.pendingWaitCondition = null;
+    }
+
+    /** Records the current timestamp under a named timer key. */
+    public final void markTimer(String key) {
+        timers.put(key, System.currentTimeMillis());
+    }
+
+    /** Returns true if at least ms milliseconds have elapsed since markTimer(key) (or if never marked). */
+    public final boolean hasElapsed(String key, long ms) {
+        Long t = timers.get(key);
+        return t == null || (System.currentTimeMillis() - t) >= ms;
+    }
+
+    public final void clearTimer(String key) {
+        timers.remove(key);
     }
 
     /**
@@ -127,6 +255,24 @@ public abstract class ClientScript {
     }
 
     public void onChatMessage(int type, String sender, String message) {
+    }
+
+    public void onXpGained(int skillId, int deltaXp) {
+    }
+
+    public void onAnimationChanged(int animId) {
+    }
+
+    public void onGroundItemSpawned(PluginContext.GroundItemWrapper item) {
+    }
+
+    public void onLogin() {
+    }
+
+    public void onDisconnect() {
+    }
+
+    public void onPlayerDeath() {
     }
 
     public void onRenderOverlay(PluginGraphics g) {

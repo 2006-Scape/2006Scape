@@ -11171,6 +11171,11 @@ public class Game extends RSApplet {
 						maxStats[skillID] = k20 + 2;
 					}
 				}
+				if (PluginManager.get() != null) {
+					try {
+						PluginManager.get().onSkillUpdate(skillID, experience, level);
+					} catch (Throwable ignored) {}
+				}
 
 				pktType = -1;
 				return true;

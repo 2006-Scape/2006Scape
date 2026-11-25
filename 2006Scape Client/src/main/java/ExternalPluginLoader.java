@@ -15,6 +15,7 @@ public class ExternalPluginLoader {
     public static class LoadedContainer {
         public final List<ClientPlugin> plugins = new ArrayList<>();
         public final List<ClientScript> scripts = new ArrayList<>();
+        public final List<String> errors = new ArrayList<>();
     }
 
     /**
@@ -30,6 +31,8 @@ public class ExternalPluginLoader {
         if (!pluginsDir.exists()) pluginsDir.mkdirs();
         if (!scriptsDir.exists()) scriptsDir.mkdirs();
 
+        copySampleScriptsIfMissing(scriptsDir);
+
         // Load plugins directory
         loadDirectory(pluginsDir, "plugin", container);
 
@@ -37,6 +40,35 @@ public class ExternalPluginLoader {
         loadDirectory(scriptsDir, "script", container);
 
         return container;
+    }
+
+    private static void copySampleScriptsIfMissing(File scriptsDir) {
+        try (InputStream manifestStream = ExternalPluginLoader.class.getResourceAsStream("/scripts/samples.txt")) {
+            if (manifestStream == null) return;
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(manifestStream))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    String fileName = line.trim();
+                    if (fileName.isEmpty() || fileName.startsWith("#")) continue;
+                    File target = new File(scriptsDir, fileName);
+                    if (target.exists()) continue;
+                    try (InputStream src = ExternalPluginLoader.class.getResourceAsStream("/scripts/" + fileName)) {
+                        if (src == null) continue;
+                        try (FileOutputStream out = new FileOutputStream(target)) {
+                            byte[] buf = new byte[4096];
+                            int read;
+                            while ((read = src.read(buf)) != -1) {
+                                out.write(buf, 0, read);
+                            }
+                        }
+                    } catch (IOException e) {
+                        System.err.println("Failed to copy sample script " + fileName + ": " + e.getMessage());
+                    }
+                }
+            }
+        } catch (IOException e) {
+            System.err.println("Failed to read sample script manifest: " + e.getMessage());
+        }
     }
 
     private static void loadDirectory(File dir, String defaultType, LoadedContainer container) {
@@ -48,13 +80,15 @@ public class ExternalPluginLoader {
             String name = f.getName().toLowerCase();
 
             try {
-                if (name.endsWith(".bsh") || name.endsWith(".java")) {
+                if (name.endsWith(".script") || name.endsWith(".bsh") || name.endsWith(".java")) {
                     loadSourceScript(f, defaultType, container);
                 } else if (name.endsWith(".jar") || name.endsWith(".dex")) {
                     loadJarOrDex(f, container);
                 }
             } catch (Throwable t) {
-                System.err.println("Failed to load external file: " + f.getName() + " - " + t.getMessage());
+                String msg = f.getName() + ": " + (t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName());
+                container.errors.add(msg);
+                System.err.println("Failed to load external file: " + msg);
                 t.printStackTrace();
             }
         }
@@ -68,6 +102,8 @@ public class ExternalPluginLoader {
                 sb.append(line).append("\n");
             }
         } catch (IOException e) {
+            String msg = file.getName() + ": " + e.getMessage();
+            container.errors.add(msg);
             System.err.println("Could not read script file: " + file.getPath());
             return;
         }

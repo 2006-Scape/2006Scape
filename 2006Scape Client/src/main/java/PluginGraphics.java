@@ -223,4 +223,31 @@ public class PluginGraphics {
         drawVerticalLine(gx, gy - 6, 13, rgb);
         drawHorizontalLine(gx - 3, gy + 1, 7, rgb);
     }
+
+    /**
+     * Renders a list of world {x, y} path tiles as step markers on screen.
+     */
+    public void drawPathOverlay(java.util.List<int[]> path, int rgb) {
+        if (path == null || path.isEmpty()) return;
+        for (int i = 0; i < path.size(); i++) {
+            int[] tile = path.get(i);
+            if (tile == null || tile.length < 2) continue;
+            String label = (i == path.size() - 1) ? "Goal" : null;
+            drawTileOverlay(tile[0], tile[1], rgb, label);
+        }
+    }
+
+    /**
+     * Renders the four corners and center label of a WorldArea in the 3D viewport.
+     */
+    public void drawAreaOverlay(PluginContext.WorldArea area, int rgb, String label) {
+        if (area == null) return;
+        drawTileOverlay(area.minX, area.minY, rgb, null);
+        drawTileOverlay(area.maxX, area.minY, rgb, null);
+        drawTileOverlay(area.minX, area.maxY, rgb, null);
+        drawTileOverlay(area.maxX, area.maxY, rgb, null);
+        if (label != null && !label.isEmpty()) {
+            drawTileOverlay(area.centerX(), area.centerY(), rgb, label);
+        }
+    }
 }

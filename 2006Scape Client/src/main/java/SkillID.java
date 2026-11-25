@@ -39,5 +39,10 @@ public final class SkillID {
         return "Unknown";
     }
 
+    public static boolean isCombatSkill(int id) {
+        return id == ATTACK || id == DEFENCE || id == STRENGTH
+                || id == HITPOINTS || id == RANGED || id == MAGIC;
+    }
+
     private SkillID() {}
 }

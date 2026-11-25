@@ -10,6 +10,7 @@ import java.util.*;
 public class PluginManager {
 
     private static volatile PluginManager instance;
+    public static final String API_VERSION = "2.0.0";
 
     private final Game game;
     private final PluginContext context;
@@ -20,12 +21,18 @@ public class PluginManager {
 
     private final List<ClientPlugin> plugins = new ArrayList<>();
     private final List<ClientScript> scripts = new ArrayList<>();
+    private final List<String> lastLoadErrors = new ArrayList<>();
     private ClientScript activeScript = null;
+    private final int[] lastSkillXp = new int[25];
+    private int lastPlayerAnim = Integer.MIN_VALUE;
+    private boolean wasLoggedIn = false;
+    private boolean deathNotified = false;
 
     private PluginManager(Game game) {
         this.game = game;
         this.context = new PluginContext(game);
         this.graphics = new PluginGraphics(game);
+        Arrays.fill(lastSkillXp, -1);
 
         String cacheDir = Signlink.findcachedir();
         this.pluginBaseDir = new File(cacheDir);
@@ -89,14 +96,35 @@ public class PluginManager {
         registerScript(new CowKillerScript());
     }
 
+    public static boolean isApiCompatible(String minApiVersion) {
+        return SemVer.parse(API_VERSION).compareTo(SemVer.parse(minApiVersion)) >= 0;
+    }
+
     public synchronized void registerPlugin(ClientPlugin plugin) {
         if (plugin == null) return;
-        for (ClientPlugin existing : plugins) {
+        if (!isApiCompatible(plugin.getMinApiVersion())) {
+            String err = plugin.getName() + ": requires API >= " + plugin.getMinApiVersion() + " (current " + API_VERSION + ")";
+            lastLoadErrors.add(err);
+            System.err.println("Skipping plugin " + err);
+            return;
+        }
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin existing = plugins.get(i);
             if (existing.getName().equalsIgnoreCase(plugin.getName())) {
-                return; // Already registered
+                if (plugin.getSemVer().isNewerThan(existing.getSemVer())) {
+                    if (existing.isEnabled()) {
+                        try { existing.onStop(); } catch (Throwable ignored) {}
+                        existing.setEnabled(false);
+                    }
+                    plugins.set(i, plugin);
+                    break;
+                }
+                return; // Existing version is same or newer
             }
         }
-        plugins.add(plugin);
+        if (!plugins.contains(plugin)) {
+            plugins.add(plugin);
+        }
 
         // Load saved enabled state or default
         String key = "plugin." + plugin.getName().replace(' ', '_') + ".enabled";
@@ -123,12 +151,28 @@ public class PluginManager {
 
     public synchronized void registerScript(ClientScript script) {
         if (script == null) return;
-        for (ClientScript existing : scripts) {
+        if (!isApiCompatible(script.getMinApiVersion())) {
+            String err = script.getName() + ": requires API >= " + script.getMinApiVersion() + " (current " + API_VERSION + ")";
+            lastLoadErrors.add(err);
+            System.err.println("Skipping script " + err);
+            return;
+        }
+        for (int i = 0; i < scripts.size(); i++) {
+            ClientScript existing = scripts.get(i);
             if (existing.getName().equalsIgnoreCase(script.getName())) {
+                if (script.getSemVer().isNewerThan(existing.getSemVer())) {
+                    if (activeScript == existing) {
+                        stopScript(existing);
+                    }
+                    scripts.set(i, script);
+                    break;
+                }
                 return;
             }
         }
-        scripts.add(script);
+        if (!scripts.contains(script)) {
+            scripts.add(script);
+        }
 
         // Load saved config items for script
         for (PluginConfigItem item : script.getConfigItems()) {
@@ -140,9 +184,15 @@ public class PluginManager {
         }
     }
 
+    public synchronized List<String> getLastLoadErrors() {
+        return Collections.unmodifiableList(new ArrayList<>(lastLoadErrors));
+    }
+
     public synchronized void loadExternal() {
+        lastLoadErrors.clear();
         try {
             ExternalPluginLoader.LoadedContainer container = ExternalPluginLoader.loadExternal(pluginBaseDir);
+            lastLoadErrors.addAll(container.errors);
             for (ClientPlugin p : container.plugins) {
                 registerPlugin(p);
             }
@@ -150,6 +200,7 @@ public class PluginManager {
                 registerScript(s);
             }
         } catch (Throwable t) {
+            lastLoadErrors.add(t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName());
             System.err.println("Error loading external plugins: " + t.getMessage());
             t.printStackTrace();
         }
@@ -182,7 +233,11 @@ public class PluginManager {
 
         loadExternal();
         if (context != null) {
-            context.sendClientMessage("External plugins and scripts reloaded successfully.");
+            if (lastLoadErrors.isEmpty()) {
+                context.sendClientMessage("External plugins and scripts reloaded successfully.");
+            } else {
+                context.sendClientMessage("Reload finished with " + lastLoadErrors.size() + " error(s): " + lastLoadErrors.get(0));
+            }
         }
     }
 
@@ -248,6 +303,10 @@ public class PluginManager {
     }
 
     public synchronized void onLogout() {
+        if (wasLoggedIn) {
+            wasLoggedIn = false;
+            notifyDisconnect();
+        }
         stopAllScripts();
         for (ClientPlugin p : plugins) {
             if (p.isEnabled()) {
@@ -388,12 +447,83 @@ public class PluginManager {
     // Event Dispatch Hooks
     // =========================================================================
 
+    public void resetEventTracking() {
+        Arrays.fill(lastSkillXp, -1);
+        lastPlayerAnim = Integer.MIN_VALUE;
+        deathNotified = false;
+    }
+
+    private void notifyLogin() {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try { p.onLogin(); } catch (Throwable ignored) {}
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try { activeScript.onLogin(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void notifyDisconnect() {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try { p.onDisconnect(); } catch (Throwable ignored) {}
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try { activeScript.onDisconnect(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void notifyPlayerDeath() {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try { p.onPlayerDeath(); } catch (Throwable ignored) {}
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try { activeScript.onPlayerDeath(); } catch (Throwable ignored) {}
+        }
+    }
+
     public void onGameTick() {
         if (!context.isLoggedIn()) {
+            if (wasLoggedIn) {
+                wasLoggedIn = false;
+                notifyDisconnect();
+            }
+            resetEventTracking();
             if (activeScript != null) {
                 stopAllScripts();
             }
             return;
+        }
+
+        if (!wasLoggedIn) {
+            wasLoggedIn = true;
+            notifyLogin();
+        }
+
+        if (game.myPlayer != null && game.myPlayer.maxHealth > 0) {
+            if (game.myPlayer.currentHealth == 0) {
+                if (!deathNotified) {
+                    deathNotified = true;
+                    notifyPlayerDeath();
+                }
+            } else {
+                deathNotified = false;
+            }
+        }
+
+        int currentAnim = context.getPlayerAnim();
+        if (lastPlayerAnim == Integer.MIN_VALUE) {
+            lastPlayerAnim = currentAnim;
+        } else if (currentAnim != lastPlayerAnim) {
+            lastPlayerAnim = currentAnim;
+            onAnimationChanged(currentAnim);
         }
 
         // Process plugins
@@ -474,16 +604,75 @@ public class PluginManager {
                 activeScript.onChatMessage(type, sender, message);
             } catch (Throwable ignored) {}
         }
+        if (message != null && message.toLowerCase().contains("oh dear, you are dead") && !deathNotified) {
+            deathNotified = true;
+            notifyPlayerDeath();
+        }
     }
 
     public void onGroundItemSpawn(int itemId, int amount, int worldX, int worldY, int plane) {
+        int baseX = context.isLoggedIn() ? context.getBaseX() : 0;
+        int baseY = context.isLoggedIn() ? context.getBaseY() : 0;
+        int px = context.isLoggedIn() ? context.getPlayerX() : worldX;
+        int py = context.isLoggedIn() ? context.getPlayerY() : worldY;
+        PluginContext.GroundItemWrapper wrapper = new PluginContext.GroundItemWrapper(
+                itemId, amount, worldX, worldY, plane, baseX, baseY, px, py
+        );
+
         for (int i = 0; i < plugins.size(); i++) {
             ClientPlugin p = plugins.get(i);
             if (p.isEnabled()) {
                 try {
                     p.onGroundItemSpawn(itemId, amount, worldX, worldY, plane);
+                    p.onGroundItemSpawned(wrapper);
                 } catch (Throwable ignored) {}
             }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onGroundItemSpawned(wrapper);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onSkillUpdate(int skillId, int experience, int level) {
+        if (skillId < 0 || skillId >= lastSkillXp.length) return;
+        if (lastSkillXp[skillId] == -1) {
+            lastSkillXp[skillId] = experience;
+            return;
+        }
+        int deltaXp = experience - lastSkillXp[skillId];
+        lastSkillXp[skillId] = experience;
+        if (deltaXp <= 0) return;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onXpGained(skillId, deltaXp);
+                } catch (Throwable ignored) {}
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onXpGained(skillId, deltaXp);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onAnimationChanged(int animId) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onAnimationChanged(animId);
+                } catch (Throwable ignored) {}
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onAnimationChanged(animId);
+            } catch (Throwable ignored) {}
         }
     }
 

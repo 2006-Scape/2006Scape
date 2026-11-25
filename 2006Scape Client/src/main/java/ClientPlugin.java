@@ -20,7 +20,15 @@ public abstract class ClientPlugin {
     }
 
     public String getVersion() {
-        return "1.0";
+        return "1.0.0";
+    }
+
+    public String getMinApiVersion() {
+        return "1.0.0";
+    }
+
+    public final SemVer getSemVer() {
+        return SemVer.parse(getVersion());
     }
 
     public boolean isEnabledByDefault() {
@@ -70,6 +78,24 @@ public abstract class ClientPlugin {
     }
 
     public void onGroundItemSpawn(int itemId, int amount, int worldX, int worldY, int plane) {
+    }
+
+    public void onGroundItemSpawned(PluginContext.GroundItemWrapper item) {
+    }
+
+    public void onXpGained(int skillId, int deltaXp) {
+    }
+
+    public void onAnimationChanged(int animId) {
+    }
+
+    public void onLogin() {
+    }
+
+    public void onDisconnect() {
+    }
+
+    public void onPlayerDeath() {
     }
 
     public void onLogout() {

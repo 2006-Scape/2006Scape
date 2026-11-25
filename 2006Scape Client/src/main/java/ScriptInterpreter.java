@@ -16,7 +16,8 @@ public class ScriptInterpreter {
         public String name = "Unnamed Script";
         public String author = "Anonymous";
         public String description = "";
-        public String version = "1.0";
+        public String version = "1.0.0";
+        public String minApiVersion = "1.0.0";
         public String type = "script"; // "plugin" or "script"
         public List<PluginConfigItem> configItems = new ArrayList<>();
     }
@@ -36,6 +37,10 @@ public class ScriptInterpreter {
                     meta.description = comment.substring(comment.indexOf(' ')).trim();
                 } else if (comment.startsWith("@type")) {
                     meta.type = comment.substring(5).trim().toLowerCase();
+                } else if (comment.startsWith("@version")) {
+                    meta.version = comment.substring(8).trim();
+                } else if (comment.startsWith("@minApi")) {
+                    meta.minApiVersion = comment.substring(7).trim();
                 } else if (comment.startsWith("@config")) {
                     // format: @config key|label|type|defaultValue
                     String[] parts = comment.substring(7).trim().split("\\|");
@@ -631,8 +636,9 @@ public class ScriptInterpreter {
         if (target == null) return null;
         Class<?> clazz = target.getClass();
 
+        // 1. Exact fixed-arity match
         for (Method m : clazz.getMethods()) {
-            if (m.getName().equalsIgnoreCase(methodName) && m.getParameterTypes().length == args.size()) {
+            if (!m.isVarArgs() && m.getName().equalsIgnoreCase(methodName) && m.getParameterTypes().length == args.size()) {
                 try {
                     Class<?>[] pTypes = m.getParameterTypes();
                     Object[] convertedArgs = new Object[args.size()];
@@ -645,6 +651,32 @@ public class ScriptInterpreter {
                 }
             }
         }
+
+        // 2. Varargs match (e.g., depositAllExcept("Coins", "Bread"), named("Cow", "Calf"))
+        for (Method m : clazz.getMethods()) {
+            if (m.isVarArgs() && m.getName().equalsIgnoreCase(methodName)) {
+                Class<?>[] pTypes = m.getParameterTypes();
+                int fixedCount = pTypes.length - 1;
+                if (args.size() < fixedCount) continue;
+                try {
+                    Object[] convertedArgs = new Object[pTypes.length];
+                    for (int i = 0; i < fixedCount; i++) {
+                        convertedArgs[i] = convertArg(args.get(i), pTypes[i]);
+                    }
+                    Class<?> varCompType = pTypes[fixedCount].getComponentType();
+                    int varCount = args.size() - fixedCount;
+                    Object varArray = java.lang.reflect.Array.newInstance(varCompType, varCount);
+                    for (int i = 0; i < varCount; i++) {
+                        java.lang.reflect.Array.set(varArray, i, convertArg(args.get(fixedCount + i), varCompType));
+                    }
+                    convertedArgs[fixedCount] = varArray;
+                    m.setAccessible(true);
+                    return m.invoke(target, convertedArgs);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+
         System.err.println("Method not found or error invoking: " + clazz.getSimpleName() + "." + methodName + " with " + args.size() + " args");
         return null;
     }
@@ -652,6 +684,15 @@ public class ScriptInterpreter {
     private static Object convertArg(Object arg, Class<?> targetType) {
         if (arg == null) return null;
         if (targetType.isInstance(arg)) return arg;
+
+        if (targetType.isEnum()) {
+            String needle = arg.toString().trim();
+            for (Object constant : targetType.getEnumConstants()) {
+                if (((Enum<?>) constant).name().equalsIgnoreCase(needle)) {
+                    return constant;
+                }
+            }
+        }
 
         if (targetType == int.class || targetType == Integer.class) {
             return (arg instanceof Number) ? ((Number) arg).intValue() : Integer.parseInt(arg.toString());
@@ -752,6 +793,11 @@ public class ScriptInterpreter {
         }
 
         @Override
+        public String getMinApiVersion() {
+            return metadata.minApiVersion;
+        }
+
+        @Override
         public List<PluginConfigItem> getConfigItems() {
             return metadata.configItems;
         }
@@ -760,6 +806,7 @@ public class ScriptInterpreter {
         public void onStart(PluginContext ctx) {
             super.onStart(ctx);
             env.setVariable("ctx", ctx);
+            env.setVariable("script", this);
             if (env.hasFunction("onStart")) {
                 env.invoke("onStart", ctx);
             }
@@ -790,6 +837,55 @@ public class ScriptInterpreter {
         public void onChatMessage(int type, String sender, String message) {
             if (env.hasFunction("onChatMessage")) {
                 env.invoke("onChatMessage", ctx, type, sender, message);
+            }
+        }
+
+        @Override
+        public void onXpGained(int skillId, int deltaXp) {
+            if (env.hasFunction("onXpGained")) {
+                env.invoke("onXpGained", ctx, skillId, deltaXp);
+            }
+        }
+
+        @Override
+        public void onAnimationChanged(int animId) {
+            if (env.hasFunction("onAnimationChanged")) {
+                env.invoke("onAnimationChanged", ctx, animId);
+            }
+        }
+
+        @Override
+        public void onGroundItemSpawned(PluginContext.GroundItemWrapper item) {
+            if (env.hasFunction("onGroundItemSpawned")) {
+                env.invoke("onGroundItemSpawned", ctx, item);
+            }
+        }
+
+        @Override
+        public void onLogin() {
+            if (env.hasFunction("onLogin")) {
+                env.invoke("onLogin", ctx);
+            }
+        }
+
+        @Override
+        public void onDisconnect() {
+            if (env.hasFunction("onDisconnect")) {
+                env.invoke("onDisconnect", ctx);
+            }
+        }
+
+        @Override
+        public void onLogout() {
+            if (env.hasFunction("onLogout")) {
+                env.invoke("onLogout", ctx);
+            }
+        }
+
+        @Override
+        public void onPlayerDeath() {
+            if (env.hasFunction("onPlayerDeath")) {
+                env.invoke("onPlayerDeath", ctx);
             }
         }
 
@@ -826,6 +922,16 @@ public class ScriptInterpreter {
         }
 
         @Override
+        public String getVersion() {
+            return metadata.version;
+        }
+
+        @Override
+        public String getMinApiVersion() {
+            return metadata.minApiVersion;
+        }
+
+        @Override
         public List<PluginConfigItem> getConfigItems() {
             return metadata.configItems;
         }
@@ -834,6 +940,7 @@ public class ScriptInterpreter {
         public void onStart(PluginContext ctx) {
             super.onStart(ctx);
             env.setVariable("ctx", ctx);
+            env.setVariable("script", this);
             if (env.hasFunction("onStart")) {
                 env.invoke("onStart", ctx);
             }
@@ -862,6 +969,48 @@ public class ScriptInterpreter {
         public void onChatMessage(int type, String sender, String message) {
             if (env.hasFunction("onChatMessage")) {
                 env.invoke("onChatMessage", ctx, type, sender, message);
+            }
+        }
+
+        @Override
+        public void onXpGained(int skillId, int deltaXp) {
+            if (env.hasFunction("onXpGained")) {
+                env.invoke("onXpGained", ctx, skillId, deltaXp);
+            }
+        }
+
+        @Override
+        public void onAnimationChanged(int animId) {
+            if (env.hasFunction("onAnimationChanged")) {
+                env.invoke("onAnimationChanged", ctx, animId);
+            }
+        }
+
+        @Override
+        public void onGroundItemSpawned(PluginContext.GroundItemWrapper item) {
+            if (env.hasFunction("onGroundItemSpawned")) {
+                env.invoke("onGroundItemSpawned", ctx, item);
+            }
+        }
+
+        @Override
+        public void onLogin() {
+            if (env.hasFunction("onLogin")) {
+                env.invoke("onLogin", ctx);
+            }
+        }
+
+        @Override
+        public void onDisconnect() {
+            if (env.hasFunction("onDisconnect")) {
+                env.invoke("onDisconnect", ctx);
+            }
+        }
+
+        @Override
+        public void onPlayerDeath() {
+            if (env.hasFunction("onPlayerDeath")) {
+                env.invoke("onPlayerDeath", ctx);
             }
         }
 

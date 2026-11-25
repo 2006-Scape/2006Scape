@@ -862,7 +862,7 @@ public class PluginPanelUI {
                     int maxTextW = groupX - (x + 10) - 8;
 
                     // Plugin Name and Description (bounded with RuneLite-style ellipsis truncation)
-                    g.drawStringBoldTruncated(p.getName(), x + 10, rowY + 16, maxTextW, 0xffffff, true);
+                    g.drawStringBoldTruncated(p.getName() + " v" + p.getVersion(), x + 10, rowY + 16, maxTextW, 0xffffff, true);
                     g.drawStringTruncated(p.getDescription(), x + 10, rowY + 30, maxTextW, 0xa09484, false);
 
                     drawSegmentedToggleGroup(g, groupX, btnY, 50, 34, 36, p.isEnabled(), p.isEnabled() ? "ON" : "OFF");
@@ -901,7 +901,7 @@ public class PluginPanelUI {
                     int maxTextW = groupX - (x + 10) - 8;
 
                     // Script Name and status (bounded with RuneLite-style ellipsis truncation)
-                    g.drawStringBoldTruncated(s.getName(), x + 10, rowY + 16, maxTextW, 0xffffff, true);
+                    g.drawStringBoldTruncated(s.getName() + " v" + s.getVersion(), x + 10, rowY + 16, maxTextW, 0xffffff, true);
                     g.drawStringTruncated(s.getDescription() + " [" + s.getStatus() + "]", x + 10, rowY + 30, maxTextW, s.isRunning() ? 0x60e080 : 0xa09484, false);
 
                     if (s.isRunning()) {
@@ -941,7 +941,7 @@ public class PluginPanelUI {
                     int btnX = x + w - btnW;
                     int maxTextW = btnX - (x + 10) - 8;
 
-                    g.drawStringBoldTruncated(p.getName(), x + 10, rowY + 16, maxTextW, 0xffffff, true);
+                    g.drawStringBoldTruncated(p.getName() + " v" + p.getVersion(), x + 10, rowY + 16, maxTextW, 0xffffff, true);
                     g.drawStringTruncated(p.getDescription(), x + 10, rowY + 30, maxTextW, 0xa09484, false);
 
                     drawStoneButton(g, btnX, rowY + 1, btnW, 36, "Configure", 0xffd700, false);
