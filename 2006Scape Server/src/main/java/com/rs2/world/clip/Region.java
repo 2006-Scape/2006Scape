@@ -1266,32 +1266,6 @@ public class Region {
 			return true;
 		}
 
-		if (npcSize > 1) {
-			if (playerX == npcX - 1 && playerY == npcY - 1
-					&& (getClipping(playerX, playerY, height) & 0xe) == 0
-					&& (getClipping(playerX + 1, playerY, height) & 2) == 0
-					&& (getClipping(playerX, playerY + 1, height) & 8) == 0) {
-				return true;
-			}
-			if (playerX == npcMaxX + 1 && playerY == npcY - 1
-					&& (getClipping(playerX, playerY, height) & 0x86) == 0
-					&& (getClipping(playerX - 1, playerY, height) & 2) == 0
-					&& (getClipping(playerX, playerY + 1, height) & 0x80) == 0) {
-				return true;
-			}
-			if (playerX == npcX - 1 && playerY == npcMaxY + 1
-					&& (getClipping(playerX, playerY, height) & 0x38) == 0
-					&& (getClipping(playerX + 1, playerY, height) & 0x20) == 0
-					&& (getClipping(playerX, playerY - 1, height) & 8) == 0) {
-				return true;
-			}
-			if (playerX == npcMaxX + 1 && playerY == npcMaxY + 1
-					&& (getClipping(playerX, playerY, height) & 0xe0) == 0
-					&& (getClipping(playerX - 1, playerY, height) & 0x20) == 0
-					&& (getClipping(playerX, playerY - 1, height) & 0x80) == 0) {
-				return true;
-			}
-		}
 		return false;
 	}
 
@@ -1329,6 +1303,26 @@ public class Region {
 			}
 		}
 
+		return false;
+	}
+
+	public static boolean canReachHalberd(int playerX, int playerY, int height,
+										  int npcX, int npcY, int npcSize) {
+		if (canReachNpcMelee(playerX, playerY, height, npcX, npcY, npcSize)) {
+			return true;
+		}
+		int npcMaxX = npcX + npcSize - 1;
+		int npcMaxY = npcY + npcSize - 1;
+		if (playerX >= npcX && playerX <= npcMaxX && playerY >= npcY && playerY <= npcMaxY) {
+			return false;
+		}
+		int closestX = Math.max(npcX, Math.min(playerX, npcMaxX));
+		int closestY = Math.max(npcY, Math.min(playerY, npcMaxY));
+		int dx = Math.abs(playerX - closestX);
+		int dy = Math.abs(playerY - closestY);
+		if (Math.max(dx, dy) <= 2) {
+			return PathFinder.isProjectilePathClear(playerX, playerY, height, closestX, closestY);
+		}
 		return false;
 	}
 

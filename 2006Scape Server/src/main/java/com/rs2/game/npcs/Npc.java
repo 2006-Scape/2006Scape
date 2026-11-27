@@ -374,7 +374,9 @@ public class Npc {
                 continue;
             }
             if (p.heightLevel == heightLevel) {
-                if (p.absX >= nextX && p.absX < nextX + mySize
+                boolean alreadyOverlapping = p.absX >= absX && p.absX < absX + mySize
+                        && p.absY >= absY && p.absY < absY + mySize;
+                if (!alreadyOverlapping && p.absX >= nextX && p.absX < nextX + mySize
                         && p.absY >= nextY && p.absY < nextY + mySize) {
                     return -1;
                 }

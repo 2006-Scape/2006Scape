@@ -1623,7 +1623,7 @@ public class PlayerAssistant {
 						}
 					} else {
 						boolean canReach = player.isUsingHally()
-								? Region.canReachNpc(nx, ny, player.heightLevel, x, y, 1)
+								? Region.canReachHalberd(nx, ny, player.heightLevel, x, y, 1)
 								: Region.canReachNpcMelee(nx, ny, player.heightLevel, x, y, 1);
 						if (canReach) {
 							bestDist = dist;
@@ -1680,7 +1680,7 @@ public class PlayerAssistant {
 				int reachDist = player.isUsingHally() ? player.getAttackDistance() : 1;
 				if (player.goodDistance(otherX, otherY, player.getX(), player.getY(), reachDist)) {
 					boolean canReach = player.isUsingHally()
-							? Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, otherX, otherY, 1)
+							? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, otherX, otherY, 1)
 							: (player.getX() == otherX || player.getY() == otherY)
 									&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, otherX, otherY, 1);
 					if (canReach) {
@@ -1716,14 +1716,14 @@ public class PlayerAssistant {
 				if (x >= npcX && x < npcX + size && y >= npcY && y < npcY + size) {
 					continue;
 				}
-				if (!hally && size == 1 && x != npcX && y != npcY) {
+				if (!hally && (x < npcX || x >= npcX + size) && (y < npcY || y >= npcY + size)) {
 					continue;
 				}
 				if ((Region.getClipping(x, y, player.heightLevel) & 0x1280100) != 0) {
 					continue;
 				}
 				boolean canReach = hally
-						? Region.canReachNpc(x, y, player.heightLevel, npcX, npcY, size)
+						? Region.canReachHalberd(x, y, player.heightLevel, npcX, npcY, size)
 						: Region.canReachNpcMelee(x, y, player.heightLevel, npcX, npcY, size);
 				if (!canReach) {
 					continue;
@@ -1776,9 +1776,8 @@ public class PlayerAssistant {
 			int reachDist = player.isUsingHally() ? player.getAttackDistance() : 1;
 			if (NpcData.goodDistanceNpc(player.followNpcId, player.getX(), player.getY(), reachDist)) {
 				boolean canReach = player.isUsingHally()
-						? Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())
-						: (npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY())
-								&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize());
+						? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())
+						: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize());
 				if (canReach) {
 					player.stopMovement();
 					return;

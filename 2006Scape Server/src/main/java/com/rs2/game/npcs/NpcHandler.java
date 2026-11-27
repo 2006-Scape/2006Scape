@@ -1224,8 +1224,7 @@ public class NpcHandler {
                 int targetY = Math.max(npcs[i].getY(), Math.min(playerY, npcs[i].getY() + npcs[i].getSize() - 1));
                 inReach = PathFinder.isProjectilePathClear(targetX, targetY, npcs[i].heightLevel, playerX, playerY);
             } else {
-                inReach = (npcs[i].getSize() > 1 || playerX == npcs[i].getX() || playerY == npcs[i].getY())
-                        && Region.canReachNpcMelee(playerX, playerY, npcs[i].heightLevel, npcs[i].getX(), npcs[i].getY(), npcs[i].getSize());
+                inReach = Region.canReachNpcMelee(playerX, playerY, npcs[i].heightLevel, npcs[i].getX(), npcs[i].getY(), npcs[i].getSize());
             }
             if (inReach) {
                 return;
@@ -1244,33 +1243,44 @@ public class NpcHandler {
                 if (player != null && npc != null) {
                     int targetX = Math.max(x, Math.min(playerX, x + npc.getSize() - 1));
                     int targetY = Math.max(y, Math.min(playerY, y + npc.getSize() - 1));
+                    int size = npc.getSize();
                     if (targetX == playerX && targetY == playerY) {
-                        int dxToCenter = playerX * 2 - (2 * x + npc.getSize() - 1);
-                        int dyToCenter = playerY * 2 - (2 * y + npc.getSize() - 1);
+                        int dxToCenter = playerX * 2 - (2 * x + size - 1);
+                        int dyToCenter = playerY * 2 - (2 * y + size - 1);
+                        int stepX = dxToCenter >= 0 ? -1 : 1;
+                        int stepY = dyToCenter >= 0 ? -1 : 1;
                         if (Math.abs(dxToCenter) >= Math.abs(dyToCenter)) {
-                            npc.moveX = dxToCenter >= 0 ? -1 : 1;
+                            if (Region.canMove(x, y, x + stepX, y, npc.heightLevel, size, size)) {
+                                npc.moveX = stepX;
+                            } else if (Region.canMove(x, y, x, y + stepY, npc.heightLevel, size, size)) {
+                                npc.moveY = stepY;
+                            }
                         } else {
-                            npc.moveY = dyToCenter >= 0 ? -1 : 1;
+                            if (Region.canMove(x, y, x, y + stepY, npc.heightLevel, size, size)) {
+                                npc.moveY = stepY;
+                            } else if (Region.canMove(x, y, x + stepX, y, npc.heightLevel, size, size)) {
+                                npc.moveX = stepX;
+                            }
                         }
-                    } else if (playerX > targetX && playerY < targetY) {
-                        npc.moveX = GetMove(targetX, playerX); // Diagonal bottom right
-                    } else if (playerX < targetX && playerY < targetY) {
-                        npc.moveY = GetMove(targetY, playerY); // Diagonal bottom left
-                    } else if (playerX < targetX && playerY > targetY) {
-                        npc.moveX = GetMove(targetX, playerX); // Diagonal top left
-                    } else if (playerX > targetX && playerY > targetY) {
-                        npc.moveY = GetMove(targetY, playerY); // Diagonal top right
-                    } else if (playerY < targetY) {
-                        npc.moveX = GetMove(targetX, playerX); // Move South to player
-                        npc.moveY = GetMove(targetY, playerY);
-                    } else if (playerY > targetY) {
-                        npc.moveX = GetMove(targetX, playerX); // Move North to player
-                        npc.moveY = GetMove(targetY, playerY);
-                    } else if (playerX < targetX) {
-                        npc.moveX = GetMove(targetX, playerX); // Move West to player
-                        npc.moveY = GetMove(targetY, playerY);
-                    } else if (playerX > targetX) {
-                        npc.moveX = GetMove(targetX, playerX); // Move East to player
+                    } else if (Math.abs(playerX - targetX) == 1 && Math.abs(playerY - targetY) == 1) {
+                        int stepX = GetMove(targetX, playerX);
+                        int stepY = GetMove(targetY, playerY);
+                        boolean preferX = (playerX > targetX && playerY < targetY) || (playerX < targetX && playerY > targetY);
+                        if (preferX) {
+                            if (Region.canMove(x, y, x + stepX, y, npc.heightLevel, size, size)) {
+                                npc.moveX = stepX;
+                            } else if (Region.canMove(x, y, x, y + stepY, npc.heightLevel, size, size)) {
+                                npc.moveY = stepY;
+                            }
+                        } else {
+                            if (Region.canMove(x, y, x, y + stepY, npc.heightLevel, size, size)) {
+                                npc.moveY = stepY;
+                            } else if (Region.canMove(x, y, x + stepX, y, npc.heightLevel, size, size)) {
+                                npc.moveX = stepX;
+                            }
+                        }
+                    } else {
+                        npc.moveX = GetMove(targetX, playerX);
                         npc.moveY = GetMove(targetY, playerY);
                     }
                     npc.facePlayer(player);

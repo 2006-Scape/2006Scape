@@ -13,11 +13,11 @@ public class PathFinder {
 
 	public boolean findRoute(Player player, int destX, int destY, boolean moveNear,
 			int xLength, int yLength) {
+		destX = destX - 8 * player.getMapRegionX();
+		destY = destY - 8 * player.getMapRegionY();
 		if (destX == player.getLocalX() && destY == player.getLocalY() && !moveNear) {
 			return false;
 		}
-		destX = destX - 8 * player.getMapRegionX();
-		destY = destY - 8 * player.getMapRegionY();
 		int[][] via = new int[104][104];
 		int[][] cost = new int[104][104];
 		int[] tileQueueX = new int[4096];
@@ -229,6 +229,9 @@ public class PathFinder {
 	public boolean accessible(int x, int y, int heightLevel, int destX, int destY) {
 		destX = destX - 8 * getRegionCoordinate(x);
 		destY = destY - 8 * getRegionCoordinate(y);
+		if (destX < 0 || destX >= 104 || destY < 0 || destY >= 104) {
+			return false;
+		}
 		int[][] via = new int[104][104];
 		int[][] cost = new int[104][104];
 		int[] tileQueueX = new int[4096];
@@ -357,56 +360,47 @@ public class PathFinder {
 		}
 		int deltaX = x1 - x0;
 		int deltaY = y1 - y0;
-
-		double error = 0;
-		final double deltaError = Math.abs(
-				(deltaY) / (deltaX == 0
-						? ((double) deltaY)
-						: ((double) deltaX)));
+		int absDx = Math.abs(deltaX);
+		int absDy = Math.abs(deltaY);
+		int stepX = Integer.signum(deltaX);
+		int stepY = Integer.signum(deltaY);
 
 		int x = x0;
 		int y = y0;
-
 		int pX = x;
 		int pY = y;
+		double error = 0;
 
-		boolean incrX = x0 < x1;
-		boolean incrY = y0 < y1;
-
-		while (true) {
-			if (x != x1) {
-				x += (incrX ? 1 : -1);
-			}
-
-			if (y != y1) {
+		if (absDx >= absDy) {
+			double deltaError = absDy / (double) absDx;
+			for (int step = 0; step < absDx; step++) {
+				x += stepX;
 				error += deltaError;
-
 				if (error >= 0.5) {
-					y += (incrY ? 1 : -1);
-					error -= 1;
+					y += stepY;
+					error -= 1.0;
 				}
+				if (!shootable(x, y, z, pX, pY)) {
+					return false;
+				}
+				pX = x;
+				pY = y;
 			}
-
-			if (!shootable(x, y, z, pX, pY)) {
-				return false;
+		} else {
+			double deltaError = absDx / (double) absDy;
+			for (int step = 0; step < absDy; step++) {
+				y += stepY;
+				error += deltaError;
+				if (error >= 0.5) {
+					x += stepX;
+					error -= 1.0;
+				}
+				if (!shootable(x, y, z, pX, pY)) {
+					return false;
+				}
+				pX = x;
+				pY = y;
 			}
-
-			if (incrX && incrY
-					&& x >= x1 && y >= y1) {
-				break;
-			} else if (!incrX && !incrY
-					&& x <= x1 && y <= y1) {
-				break;
-			} else if (!incrX && incrY
-					&& x <= x1 && y >= y1) {
-				break;
-			} else if (incrX && !incrY
-					&& x >= x1 && y <= y1) {
-				break;
-			}
-
-			pX = x;
-			pY = y;
 		}
 
 		return true;

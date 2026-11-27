@@ -145,7 +145,7 @@ public class ClickNPC implements PacketType {
 				int npcX = NpcHandler.npcs[player.npcIndex].getX();
 				int npcY = NpcHandler.npcs[player.npcIndex].getY();
 				int npcSize = NpcHandler.npcs[player.npcIndex].getSize();
-				if (Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
+				if (Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
 					player.stopMovement();
 				}
 			} else if (player.isMeleeCombat()
@@ -153,8 +153,7 @@ public class ClickNPC implements PacketType {
 				int npcX = NpcHandler.npcs[player.npcIndex].getX();
 				int npcY = NpcHandler.npcs[player.npcIndex].getY();
 				int npcSize = NpcHandler.npcs[player.npcIndex].getSize();
-				if ((npcSize > 1 || player.getX() == npcX || player.getY() == npcY)
-						&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
+				if (Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npcX, npcY, npcSize)) {
 					player.stopMovement();
 				}
 			}

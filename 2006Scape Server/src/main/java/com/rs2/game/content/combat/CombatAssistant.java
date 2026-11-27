@@ -416,9 +416,8 @@ public class CombatAssistant {
 				int reachDist = player.isUsingHally() ? player.getAttackDistance() : 1;
 				boolean inMelee = NpcData.goodDistanceNpc(i, player.getX(), player.getY(), reachDist)
 						&& (player.isUsingHally()
-								? Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())
-								: ((npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY())
-										&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())));
+								? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())
+								: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize()));
 				if (!inMelee) {
 					return;
 				} else {
@@ -463,7 +462,7 @@ public class CombatAssistant {
 
 			if (player.isMeleeCombat()) {
 				boolean canReachMelee = player.isUsingHally()
-						? Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1)
+						? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1)
 						: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1);
 				if (!canReachMelee) {
 					return;
@@ -553,9 +552,8 @@ public class CombatAssistant {
 			int reachDist = player.isUsingHally() ? player.getAttackDistance() : 1;
 			boolean inMelee = NpcData.goodDistanceNpc(i, player.getX(), player.getY(), reachDist)
 					&& (player.isUsingHally()
-							? Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())
-							: ((npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY())
-									&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())));
+							? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())
+							: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize()));
 			if (player.isMeleeCombat()) {
 				if (inMelee) {
 					player.stopMovement();
@@ -903,13 +901,13 @@ public class CombatAssistant {
 					return;
 				}
 
-				if (!PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].absX, PlayerHandler.players[i].absY)) {
+				if (player.isUsingProjectileCombat() && !PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].absX, PlayerHandler.players[i].absY)) {
 					return;
 				}
 
 				if (player.isMeleeCombat()) {
 					boolean canReachMelee = player.isUsingHally()
-							? Region.canReachNpc(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1)
+							? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1)
 							: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1);
 					if (!canReachMelee) {
 						if (player.freezeTimer > 0) {
