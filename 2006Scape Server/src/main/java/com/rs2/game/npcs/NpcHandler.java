@@ -152,15 +152,15 @@ public class NpcHandler {
         for (int i = 0; i < maxListedNPCs; i++) {
             NpcList[i] = null;
         }
-        loadNPCList();
-        loadSpawnList();
-        NPCDropsHandler.loadItemDropData();
         try {
             NPCDefinition.init();
         } catch (Exception e) {
             System.out.println("npc def error: ");
             e.printStackTrace();
         }
+        loadNPCList();
+        loadSpawnList();
+        NPCDropsHandler.loadItemDropData();
     }
 
     public static boolean isUndead(int index) {
