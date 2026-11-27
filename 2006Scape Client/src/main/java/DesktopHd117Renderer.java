@@ -62,6 +62,9 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
     private static final int GL_TEXTURE1 = 0x84C1;
     private static final int GL_TEXTURE2 = 0x84C2;
     private static final int GL_TEXTURE_MAX_ANISOTROPY_EXT = 0x84FE;
+    private static final int GL_TEXTURE_COMPARE_MODE = 0x884C;
+    private static final int GL_TEXTURE_COMPARE_FUNC = 0x884D;
+    private static final int GL_COMPARE_REF_TO_TEXTURE = 0x884E;
     private static final int GL_ARRAY_BUFFER = 0x8892;
     private static final int GL_STREAM_DRAW = 0x88E0;
     private static final int GL_STATIC_DRAW = 0x88E4;
@@ -75,7 +78,7 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
     private static final int GL_COLOR_ATTACHMENT0 = 0x8CE0;
     private static final int GL_DEPTH_ATTACHMENT = 0x8D00;
 
-    private static final int SHADOW_MAP_SIZE = 2048;
+    private int shadowMapSize = 2048;
 
     // JNA Interfaces for EGL + GLES3 (Linux / macOS / ANGLE)
     public interface EGLLibrary extends Library {
@@ -98,6 +101,7 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         void glBindVertexArray(int array);
         void glBlendFunc(int sfactor, int dfactor);
         void glBufferData(int target, long size, Buffer data, int usage);
+        void glBufferSubData(int target, long offset, long size, Buffer data);
         void glClear(int mask);
         void glClearColor(float red, float green, float blue, float alpha);
         void glCompileShader(int shader);
@@ -245,6 +249,14 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
     private int uSceneFogMin = -1;
     private int uSceneFogMax = -1;
     private int uSceneTime = -1;
+    private int uSceneShadowTexelSize = -1;
+    private int uSceneShadowsEnabled = -1;
+    private int uSceneShadowSoftPcf = -1;
+    private int uSceneGroundTextures = -1;
+    private int uSceneNormalMapping = -1;
+    private int uSceneWaterShader = -1;
+    private int uSceneSaturation = -1;
+    private int uSceneBrightness = -1;
     private int uSceneLightCount = -1;
     private int uSceneLightPosRad = -1;
     private int uSceneLightColorInt = -1;
@@ -254,8 +266,14 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
     private int uPostTexelSize = -1;
 
     // GPU Buffers & Framebuffers
+    private final int[] terrainVbos = new int[4];
+    private final int[] terrainBucketCounts = new int[4];
+    private int uploadedTerrainGenId = -1;
     private int sceneVbo = 0;
+    private int transVbo = 0;
     private int quadVbo = 0;
+    private long sceneVboCapacity = 0;
+    private long transVboCapacity = 0;
     private int shadowFbo = 0;
     private int shadowDepthTex = 0;
     private int sceneFbo = 0;
@@ -383,31 +401,59 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             gles.glBindVertexArray(vaoId);
         }
 
+        int curTerrainGen = sceneUploader.getTerrainGenerationId();
+        if (curTerrainGen != uploadedTerrainGenId) {
+            for (int b = 0; b < 4; b++) {
+                int cnt = sceneUploader.getStaticTerrainVertexCount(b);
+                terrainBucketCounts[b] = cnt;
+                if (cnt > 0) {
+                    FloatBuffer tb = sceneUploader.prepareStaticTerrainBucket(b);
+                    if (tb != null) {
+                        gles.glBindBuffer(GL_ARRAY_BUFFER, terrainVbos[b]);
+                        gles.glBufferData(GL_ARRAY_BUFFER, (long) cnt * HdSceneUploader.BYTES_PER_VERTEX, tb, GL_STATIC_DRAW);
+                    }
+                }
+            }
+            uploadedTerrainGenId = curTerrainGen;
+        }
+
         int opaqueCount = sceneUploader.getOpaqueVertexCount();
         int transCount = sceneUploader.getTransVertexCount();
         if (opaqueCount > 0) {
             FloatBuffer vb = sceneUploader.prepareOpaqueBuffer();
-            gles.glBindBuffer(GL_ARRAY_BUFFER, sceneVbo);
-            gles.glBufferData(GL_ARRAY_BUFFER, (long) opaqueCount * HdSceneUploader.BYTES_PER_VERTEX, vb, GL_STREAM_DRAW);
+            sceneVboCapacity = uploadStreamVbo(sceneVbo, sceneVboCapacity, (long) opaqueCount * HdSceneUploader.BYTES_PER_VERTEX, vb);
+        }
+        if (transCount > 0) {
+            FloatBuffer tvb = sceneUploader.prepareTransBuffer();
+            transVboCapacity = uploadStreamVbo(transVbo, transVboCapacity, (long) transCount * HdSceneUploader.BYTES_PER_VERTEX, tvb);
         }
 
         computeCameraAndLightMatrices(width, height);
         selectActiveLights();
 
-        // =====================================================================
-        // PASS 1: 2048x2048 Directional Sun Shadow Map Depth Pass (Opaque Only)
-        // =====================================================================
-        gles.glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo);
-        gles.glViewport(0, 0, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
-        gles.glEnable(GL_DEPTH_TEST);
-        gles.glDepthFunc(GL_LEQUAL);
-        gles.glDepthMask(true);
-        gles.glDisable(GL_BLEND);
-        gles.glEnable(GL_POLYGON_OFFSET_FILL);
-        gles.glPolygonOffset(1.5f, 3.0f);
-        gles.glClear(GL_DEPTH_BUFFER_BIT);
+        boolean shadowsOn = HD117Pipeline.cfgShadowsEnabled;
+        int desiredShadowSize = HD117Pipeline.cfgShadowResolution;
+        if (shadowsOn && desiredShadowSize != shadowMapSize && (desiredShadowSize == 512 || desiredShadowSize == 1024 || desiredShadowSize == 2048)) {
+            shadowMapSize = desiredShadowSize;
+            gles.glBindTexture(GL_TEXTURE_2D, shadowDepthTex);
+            gles.glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24,
+                    shadowMapSize, shadowMapSize, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, null);
+        }
 
-        if (opaqueCount > 0) {
+        // =====================================================================
+        // PASS 1: Directional Sun Shadow Map Depth Pass (Models Only)
+        // =====================================================================
+        if (shadowsOn && opaqueCount > 0) {
+            gles.glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo);
+            gles.glViewport(0, 0, shadowMapSize, shadowMapSize);
+            gles.glEnable(GL_DEPTH_TEST);
+            gles.glDepthFunc(GL_LEQUAL);
+            gles.glDepthMask(true);
+            gles.glDisable(GL_BLEND);
+            gles.glEnable(GL_POLYGON_OFFSET_FILL);
+            gles.glPolygonOffset(1.5f, 3.0f);
+            gles.glClear(GL_DEPTH_BUFFER_BIT);
+
             gles.glUseProgram(shadowProgram);
             gles.glUniformMatrix4fv(uShadowLightViewProj, 1, false, lightViewProjMatrix);
 
@@ -428,11 +474,11 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             gles.glDisableVertexAttribArray(0);
             gles.glDisableVertexAttribArray(2);
             gles.glDisableVertexAttribArray(4);
+            gles.glDisable(GL_POLYGON_OFFSET_FILL);
         }
-        gles.glDisable(GL_POLYGON_OFFSET_FILL);
 
         // =====================================================================
-        // PASS 2: Main 117HD Scene Render Pass (Opaque + Translucent)
+        // PASS 2: Main 117HD Scene Render Pass (Terrain + Models + Translucent)
         // =====================================================================
         gles.glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
         gles.glViewport(0, 0, width, height);
@@ -442,7 +488,16 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         gles.glDepthFunc(GL_LEQUAL);
         gles.glDepthMask(true);
 
-        if (opaqueCount > 0 || transCount > 0) {
+        int maxPlane = WorldController.hdMaxPlane;
+        boolean hasTerrain = false;
+        for (int b = 0; b <= maxPlane; b++) {
+            if (terrainBucketCounts[b] > 0) {
+                hasTerrain = true;
+                break;
+            }
+        }
+
+        if (hasTerrain || opaqueCount > 0 || transCount > 0) {
             gles.glEnable(GL_BLEND);
             gles.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -455,10 +510,18 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             gles.glUniform3f(uSceneAmbientColor, ambientColor[0], ambientColor[1], ambientColor[2]);
             gles.glUniform3f(uSceneSkyColor, skyColor[0], skyColor[1], skyColor[2]);
             gles.glUniform3f(uSceneFogColor, fogColor[0], fogColor[1], fogColor[2]);
-            gles.glUniform1f(uSceneFogMin, fogMin);
-            gles.glUniform1f(uSceneFogMax, fogMax);
+            gles.glUniform1f(uSceneFogMin, HD117Pipeline.cfgAtmosphericFog ? fogMin : 999999.0f);
+            gles.glUniform1f(uSceneFogMax, HD117Pipeline.cfgAtmosphericFog ? fogMax : 1000000.0f);
             float timeSec = (System.currentTimeMillis() - startTimeMs) * 0.001f;
             gles.glUniform1f(uSceneTime, timeSec);
+            gles.glUniform1f(uSceneShadowTexelSize, 1.0f / shadowMapSize);
+            gles.glUniform1i(uSceneShadowsEnabled, shadowsOn ? 1 : 0);
+            gles.glUniform1i(uSceneShadowSoftPcf, HD117Pipeline.cfgShadowSoftPcf ? 1 : 0);
+            gles.glUniform1i(uSceneGroundTextures, HD117Pipeline.cfgGroundTextures ? 1 : 0);
+            gles.glUniform1i(uSceneNormalMapping, HD117Pipeline.cfgNormalMapping ? 1 : 0);
+            gles.glUniform1i(uSceneWaterShader, HD117Pipeline.cfgWaterShader ? 1 : 0);
+            gles.glUniform1f(uSceneSaturation, HD117Pipeline.cfgSaturation);
+            gles.glUniform1f(uSceneBrightness, HD117Pipeline.cfgBrightness);
 
             gles.glUniform1i(uSceneLightCount, activeLightCount);
             if (activeLightCount > 0) {
@@ -478,17 +541,26 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             gles.glBindTexture(GL_TEXTURE_2D, shadowDepthTex);
             gles.glUniform1i(uSceneShadowMap, 2);
 
-            gles.glBindBuffer(GL_ARRAY_BUFFER, sceneVbo);
-            bindSceneVertexAttribs();
+            gles.glDepthMask(true);
+            for (int b = 0; b <= maxPlane; b++) {
+                int cnt = terrainBucketCounts[b];
+                if (cnt > 0) {
+                    gles.glBindBuffer(GL_ARRAY_BUFFER, terrainVbos[b]);
+                    bindSceneVertexAttribs();
+                    gles.glDrawArrays(GL_TRIANGLES, 0, cnt);
+                }
+            }
 
             if (opaqueCount > 0) {
+                gles.glBindBuffer(GL_ARRAY_BUFFER, sceneVbo);
+                bindSceneVertexAttribs();
                 gles.glDepthMask(true);
                 gles.glDrawArrays(GL_TRIANGLES, 0, opaqueCount);
             }
 
             if (transCount > 0) {
-                FloatBuffer tvb = sceneUploader.prepareTransBuffer();
-                gles.glBufferData(GL_ARRAY_BUFFER, (long) transCount * HdSceneUploader.BYTES_PER_VERTEX, tvb, GL_STREAM_DRAW);
+                gles.glBindBuffer(GL_ARRAY_BUFFER, transVbo);
+                bindSceneVertexAttribs();
                 gles.glDepthMask(false);
                 gles.glDrawArrays(GL_TRIANGLES, 0, transCount);
                 gles.glDepthMask(true);
@@ -528,6 +600,17 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         if (enabled && !sceneLoaded && lastWorldController != null) {
             onSceneLoad(lastGame, lastObjectManager, lastWorldController);
         }
+    }
+
+    private long uploadStreamVbo(int vbo, long currentCapacity, long requiredBytes, FloatBuffer buf) {
+        gles.glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        if (requiredBytes > currentCapacity) {
+            long newCap = Math.max(requiredBytes, currentCapacity + (currentCapacity >> 1));
+            gles.glBufferData(GL_ARRAY_BUFFER, newCap, null, GL_STREAM_DRAW);
+            currentCapacity = newCap;
+        }
+        gles.glBufferSubData(GL_ARRAY_BUFFER, 0, requiredBytes, buf);
+        return currentCapacity;
     }
 
     private void bindSceneVertexAttribs() {
@@ -620,6 +703,7 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
 
     private void selectActiveLights() {
         activeLightCount = 0;
+        if (!HD117Pipeline.cfgDynamicLights) return;
         int total = procGen.sceneLightCount;
         if (total <= 0) return;
 
@@ -1023,6 +1107,14 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         uSceneFogMin         = gles.glGetUniformLocation(sceneProgram, "uFogMin");
         uSceneFogMax         = gles.glGetUniformLocation(sceneProgram, "uFogMax");
         uSceneTime           = gles.glGetUniformLocation(sceneProgram, "uTime");
+        uSceneShadowTexelSize = gles.glGetUniformLocation(sceneProgram, "uShadowTexelSize");
+        uSceneShadowsEnabled = gles.glGetUniformLocation(sceneProgram, "uShadowsEnabled");
+        uSceneShadowSoftPcf  = gles.glGetUniformLocation(sceneProgram, "uShadowSoftPcf");
+        uSceneGroundTextures = gles.glGetUniformLocation(sceneProgram, "uGroundTextures");
+        uSceneNormalMapping  = gles.glGetUniformLocation(sceneProgram, "uNormalMapping");
+        uSceneWaterShader    = gles.glGetUniformLocation(sceneProgram, "uWaterShader");
+        uSceneSaturation     = gles.glGetUniformLocation(sceneProgram, "uSaturation");
+        uSceneBrightness     = gles.glGetUniformLocation(sceneProgram, "uBrightness");
         uSceneLightCount     = gles.glGetUniformLocation(sceneProgram, "uLightCount");
         uSceneLightPosRad    = gles.glGetUniformLocation(sceneProgram, "uLightPosRad");
         uSceneLightColorInt  = gles.glGetUniformLocation(sceneProgram, "uLightColorInt");
@@ -1030,10 +1122,15 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         uPostSceneTex        = gles.glGetUniformLocation(postProgram, "uSceneTex");
         uPostTexelSize       = gles.glGetUniformLocation(postProgram, "uTexelSize");
 
-        int[] vbos = new int[2];
-        gles.glGenBuffers(2, vbos);
-        sceneVbo = vbos[0];
-        quadVbo = vbos[1];
+        int[] vbos = new int[7];
+        gles.glGenBuffers(7, vbos);
+        terrainVbos[0] = vbos[0];
+        terrainVbos[1] = vbos[1];
+        terrainVbos[2] = vbos[2];
+        terrainVbos[3] = vbos[3];
+        sceneVbo = vbos[4];
+        transVbo = vbos[5];
+        quadVbo = vbos[6];
 
         float[] quadVerts = {
                 -1.0f, -1.0f,
@@ -1057,11 +1154,13 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
 
         gles.glBindTexture(GL_TEXTURE_2D, shadowDepthTex);
         gles.glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24,
-                SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, null);
-        gles.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        gles.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                shadowMapSize, shadowMapSize, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, null);
+        gles.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        gles.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         gles.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         gles.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        gles.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+        gles.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
 
         gles.glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo);
         gles.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowDepthTex, 0);

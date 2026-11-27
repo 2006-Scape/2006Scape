@@ -650,6 +650,7 @@ public final class Model extends Animable {
 	}
 
 	public void method464(Model model, boolean flag) {
+		invalidateHdCache();
 		anInt1626 = model.anInt1626;
 		anInt1630 = model.anInt1630;
 		anInt1642 = model.anInt1642;
@@ -863,6 +864,7 @@ public final class Model extends Animable {
 	}
 
 	public void method470(int i) {
+		invalidateHdCache();
 		if (anIntArrayArray1657 == null) {
 			return;
 		}
@@ -885,6 +887,7 @@ public final class Model extends Animable {
 	}
 
 	public void method471(int ai[], int j, int k) {
+		invalidateHdCache();
 		if (k == -1) {
 			return;
 		}
@@ -1074,6 +1077,7 @@ public final class Model extends Animable {
 	}
 
 	public void method473() {
+		invalidateHdCache();
 		for (int j = 0; j < anInt1626; j++) {
 			int k = anIntArray1627[j];
 			anIntArray1627[j] = anIntArray1629[j];
@@ -1083,6 +1087,7 @@ public final class Model extends Animable {
 	}
 
 	public void method474(int i) {
+		invalidateHdCache();
 		int k = modelIntArray1[i];
 		int l = modelIntArray2[i];
 		for (int i1 = 0; i1 < anInt1626; i1++) {
@@ -1093,6 +1098,7 @@ public final class Model extends Animable {
 	}
 
 	public void method475(int i, int j, int l) {
+		invalidateHdCache();
 		for (int i1 = 0; i1 < anInt1626; i1++) {
 			anIntArray1627[i1] += i;
 			anIntArray1628[i1] += j;
@@ -1102,6 +1108,7 @@ public final class Model extends Animable {
 	}
 
 	public void method476(int i, int j) {
+		invalidateHdCache();
 		for (int k = 0; k < anInt1630; k++) {
 			if (anIntArray1640[k] == i) {
 				anIntArray1640[k] = j;
@@ -1111,6 +1118,7 @@ public final class Model extends Animable {
 	}
 
 	public void method477() {
+		invalidateHdCache();
 		for (int j = 0; j < anInt1626; j++) {
 			anIntArray1629[j] = -anIntArray1629[j];
 		}
@@ -1123,6 +1131,7 @@ public final class Model extends Animable {
 	}
 
 	public void method478(int i, int j, int l) {
+		invalidateHdCache();
 		for (int i1 = 0; i1 < anInt1626; i1++) {
 			anIntArray1627[i1] = anIntArray1627[i1] * i / 128;
 			anIntArray1628[i1] = anIntArray1628[i1] * l / 128;
@@ -1132,6 +1141,7 @@ public final class Model extends Animable {
 	}
 
 	public void method479(int i, int j, int k, int l, int i1, boolean flag) {
+		invalidateHdCache();
 		int j1 = (int) Math.sqrt(k * k + l * l + i1 * i1);
 		int k1 = j * j1 >> 8;
 		if (anIntArray1634 == null) {
@@ -1216,6 +1226,7 @@ public final class Model extends Animable {
 	}
 
 	public void method480(int i, int j, int k, int l, int i1) {
+		invalidateHdCache();
 		for (int j1 = 0; j1 < anInt1630; j1++) {
 			int k1 = anIntArray1631[j1];
 			int i2 = anIntArray1632[j1];
@@ -1911,6 +1922,13 @@ public final class Model extends Animable {
 	public boolean aBoolean1659;
 	public Class33 aClass33Array1660[];
 	public Class33 hdVertexNormals[];
+	public int hdCacheVersion = 0;
+	public int hdCleanFrames = 0;
+
+	public void invalidateHdCache() {
+		hdCacheVersion++;
+		hdCleanFrames = 0;
+	}
 	private static Class21[] aClass21Array1661;
 	private static OnDemandFetcherParent aOnDemandFetcherParent_1662;
 	private static boolean[] aBooleanArray1663 = new boolean[4096];

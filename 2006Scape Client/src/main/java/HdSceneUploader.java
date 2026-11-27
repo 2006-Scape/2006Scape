@@ -2,6 +2,10 @@ import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Direct port of 117HD / RLHD's SceneUploader:
@@ -28,14 +32,35 @@ public final class HdSceneUploader {
     public static final int SURF_MODEL = 1;
     public static final int SURF_WATER = 2;
     public static final int SURF_ACTOR = 3;
+    public static final int SURF_WALL = 4;
 
-    private static final int MAX_OPAQUE_VERTICES = 720000;
-    private static final int MAX_TRANS_VERTICES = 120000;
+    private static final float[] WATER_NORMAL = {0.0f, -1.0f, 0.0f};
 
+    private static final int MAX_TERRAIN_VERTICES = 120000;
+    private static final int MAX_OPAQUE_VERTICES = 400000;
+    private static final int MAX_TRANS_VERTICES = 80000;
+    private static final int MAX_CACHED_MODEL_FLOATS = 2000000; // 8 MB hard cap
+
+    private static final class CachedModel {
+        float[] opaque;
+        int opaqueVerts;
+        float[] trans;
+        int transVerts;
+        int surfType;
+        int version;
+        int totalFloats;
+    }
+
+    private final LinkedHashMap<Model, CachedModel> modelCache = new LinkedHashMap<>(256, 0.75f, true);
+    private int cachedModelFloats = 0;
+
+    private final float[] terrainStaging = new float[MAX_TERRAIN_VERTICES * FLOATS_PER_VERTEX];
     private final float[] opaqueStaging = new float[MAX_OPAQUE_VERTICES * FLOATS_PER_VERTEX];
     private final float[] transStaging = new float[MAX_TRANS_VERTICES * FLOATS_PER_VERTEX];
+    private final FloatBuffer terrainBuffer;
     private final FloatBuffer opaqueBuffer;
     private final FloatBuffer transBuffer;
+    private int terrainVertexCount = 0;
     private int opaqueVertexCount = 0;
     private int transVertexCount = 0;
 
@@ -46,20 +71,105 @@ public final class HdSceneUploader {
     private WorldController worldController;
 
     public HdSceneUploader() {
+        this.terrainBuffer = ByteBuffer.allocateDirect(MAX_TERRAIN_VERTICES * BYTES_PER_VERTEX)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer();
         this.opaqueBuffer = ByteBuffer.allocateDirect(MAX_OPAQUE_VERTICES * BYTES_PER_VERTEX)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
         this.transBuffer = ByteBuffer.allocateDirect(MAX_TRANS_VERTICES * BYTES_PER_VERTEX)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
 
+    private final float[][] staticTerrainBuckets = new float[4][];
+    private final int[] staticTerrainVertCount = new int[4];
+    private int terrainGenerationId = 0;
+    private boolean staticTerrainBuilt = false;
+
     public void setSceneContext(HdProceduralGenerator procGen, WorldController worldController) {
         this.procGen = procGen;
         this.worldController = worldController;
+        clearModelCache();
+        buildStaticTerrain();
+    }
+
+    public int getTerrainGenerationId() {
+        return terrainGenerationId;
+    }
+
+    public int getStaticTerrainVertexCount(int bucket) {
+        return (bucket >= 0 && bucket < 4) ? staticTerrainVertCount[bucket] : 0;
+    }
+
+    public FloatBuffer prepareStaticTerrainBucket(int bucket) {
+        int count = getStaticTerrainVertexCount(bucket);
+        if (count <= 0 || staticTerrainBuckets[bucket] == null) return null;
+        ((Buffer) terrainBuffer).position(0);
+        terrainBuffer.put(staticTerrainBuckets[bucket], 0, count * FLOATS_PER_VERTEX);
+        ((Buffer) terrainBuffer).position(0);
+        return terrainBuffer;
+    }
+
+    private void buildStaticTerrain() {
+        staticTerrainBuilt = false;
+        if (procGen == null || worldController == null || worldController.groundArray == null) {
+            for (int b = 0; b < 4; b++) {
+                staticTerrainBuckets[b] = null;
+                staticTerrainVertCount[b] = 0;
+            }
+            terrainGenerationId++;
+            return;
+        }
+        for (int bucket = 0; bucket < 4; bucket++) {
+            terrainVertexCount = 0;
+            for (int p = 0; p < 4; p++) {
+                Ground[][] planeGrid = worldController.groundArray[p];
+                if (planeGrid == null) continue;
+                for (int tx = 0; tx < 104; tx++) {
+                    for (int tz = 0; tz < 104; tz++) {
+                        Ground g = planeGrid[tx][tz];
+                        if (g == null) continue;
+                        int minVis = Math.max(0, Math.min(3, g.anInt1321));
+                        if (minVis != bucket) continue;
+                        if (g.aClass30_Sub3_1329 != null) {
+                            Ground bridge = g.aClass30_Sub3_1329;
+                            HD117Pipeline.drawingPlane = 0;
+                            if (bridge.aClass43_1311 != null) {
+                                appendSimpleTileInternal(bridge.aClass43_1311, 0, tx, tz);
+                            } else if (bridge.aClass40_1312 != null) {
+                                appendShapedTileInternal(bridge.aClass40_1312, 0, tx, tz);
+                            }
+                        }
+                        HD117Pipeline.drawingPlane = g.anInt1310;
+                        if (g.aClass43_1311 != null) {
+                            appendSimpleTileInternal(g.aClass43_1311, g.anInt1310, tx, tz);
+                        } else if (g.aClass40_1312 != null) {
+                            appendShapedTileInternal(g.aClass40_1312, g.anInt1310, tx, tz);
+                        }
+                    }
+                }
+            }
+            staticTerrainVertCount[bucket] = terrainVertexCount;
+            staticTerrainBuckets[bucket] = (terrainVertexCount > 0)
+                    ? Arrays.copyOf(terrainStaging, terrainVertexCount * FLOATS_PER_VERTEX)
+                    : null;
+        }
+        terrainVertexCount = 0;
+        staticTerrainBuilt = true;
+        terrainGenerationId++;
+    }
+
+    public void clearModelCache() {
+        modelCache.clear();
+        cachedModelFloats = 0;
     }
 
     public void resetFrame() {
+        terrainVertexCount = 0;
         opaqueVertexCount = 0;
         transVertexCount = 0;
+    }
+
+    public int getTerrainVertexCount() {
+        return terrainVertexCount;
     }
 
     public int getOpaqueVertexCount() {
@@ -68,6 +178,13 @@ public final class HdSceneUploader {
 
     public int getTransVertexCount() {
         return transVertexCount;
+    }
+
+    public FloatBuffer prepareTerrainBuffer() {
+        ((Buffer) terrainBuffer).position(0);
+        terrainBuffer.put(terrainStaging, 0, terrainVertexCount * FLOATS_PER_VERTEX);
+        ((Buffer) terrainBuffer).position(0);
+        return terrainBuffer;
     }
 
     public FloatBuffer prepareOpaqueBuffer() {
@@ -93,9 +210,14 @@ public final class HdSceneUploader {
     }
 
     public void appendSimpleTile(Class43 tile, int plane, int tileX, int tileZ) {
+        if (staticTerrainBuilt) return;
+        appendSimpleTileInternal(tile, plane, tileX, tileZ);
+    }
+
+    private void appendSimpleTileInternal(Class43 tile, int plane, int tileX, int tileZ) {
         if (tile == null || worldController == null || procGen == null) return;
         if (tileX < 0 || tileX >= 104 || tileZ < 0 || tileZ >= 104) return;
-        if (opaqueVertexCount + 6 > MAX_OPAQUE_VERTICES) return;
+        if (terrainVertexCount + 6 > MAX_TERRAIN_VERTICES) return;
 
         int[][][] heights = worldController.anIntArrayArrayArray440;
         float x0 = tileX * 128.0f;
@@ -118,7 +240,7 @@ public final class HdSceneUploader {
         int surfType = isWater ? SURF_WATER : SURF_TERRAIN;
 
         if (isWater) {
-            n00 = n10 = n11 = n01 = new float[]{0.0f, -1.0f, 0.0f};
+            n00 = n10 = n11 = n01 = WATER_NORMAL;
         }
 
         int m00, m10, m11, m01;
@@ -140,34 +262,41 @@ public final class HdSceneUploader {
         }
 
         float uvScale = (texId >= 0) ? 128.0f : 192.0f;
+        boolean drawTri1 = (tile.anInt718 != 0xbc614e);
+        boolean drawTri2 = (tile.anInt716 != 0xbc614e);
+        if (!drawTri1 && !drawTri2) return;
 
-        if (tile.anInt718 != 0xbc614e) {
+        int cSE = isWater ? 0x808080 : resolveGroundRgb(tile.anInt717, texId, m10);
+        int cNW = isWater ? 0x808080 : resolveGroundRgb(tile.anInt719, texId, m01);
+
+        if (drawTri1) {
             int cNE = isWater ? 0x808080 : resolveGroundRgb(tile.anInt718, texId, m11);
-            int cNW = isWater ? 0x808080 : resolveGroundRgb(tile.anInt719, texId, m01);
-            int cSE = isWater ? 0x808080 : resolveGroundRgb(tile.anInt717, texId, m10);
 
-            putOpaqueVertex(x1, y11, z1, n11[0], n11[1], n11[2], x1 / uvScale, z1 / uvScale, cNE, 1.0f, m11, m01, m10, 0, surfType);
-            putOpaqueVertex(x0, y01, z1, n01[0], n01[1], n01[2], x0 / uvScale, z1 / uvScale, cNW, 1.0f, m11, m01, m10, 1, surfType);
-            putOpaqueVertex(x1, y10, z0, n10[0], n10[1], n10[2], x1 / uvScale, z0 / uvScale, cSE, 1.0f, m11, m01, m10, 2, surfType);
+            putTerrainVertex(x1, y11, z1, n11[0], n11[1], n11[2], x1 / uvScale, z1 / uvScale, cNE, 1.0f, m11, m01, m10, 0, surfType);
+            putTerrainVertex(x0, y01, z1, n01[0], n01[1], n01[2], x0 / uvScale, z1 / uvScale, cNW, 1.0f, m11, m01, m10, 1, surfType);
+            putTerrainVertex(x1, y10, z0, n10[0], n10[1], n10[2], x1 / uvScale, z0 / uvScale, cSE, 1.0f, m11, m01, m10, 2, surfType);
         }
 
-        if (tile.anInt716 != 0xbc614e) {
+        if (drawTri2) {
             int cSW = isWater ? 0x808080 : resolveGroundRgb(tile.anInt716, texId, m00);
-            int cSE = isWater ? 0x808080 : resolveGroundRgb(tile.anInt717, texId, m10);
-            int cNW = isWater ? 0x808080 : resolveGroundRgb(tile.anInt719, texId, m01);
 
-            putOpaqueVertex(x0, y00, z0, n00[0], n00[1], n00[2], x0 / uvScale, z0 / uvScale, cSW, 1.0f, m00, m10, m01, 0, surfType);
-            putOpaqueVertex(x1, y10, z0, n10[0], n10[1], n10[2], x1 / uvScale, z0 / uvScale, cSE, 1.0f, m00, m10, m01, 1, surfType);
-            putOpaqueVertex(x0, y01, z1, n01[0], n01[1], n01[2], x0 / uvScale, z1 / uvScale, cNW, 1.0f, m00, m10, m01, 2, surfType);
+            putTerrainVertex(x0, y00, z0, n00[0], n00[1], n00[2], x0 / uvScale, z0 / uvScale, cSW, 1.0f, m00, m10, m01, 0, surfType);
+            putTerrainVertex(x1, y10, z0, n10[0], n10[1], n10[2], x1 / uvScale, z0 / uvScale, cSE, 1.0f, m00, m10, m01, 1, surfType);
+            putTerrainVertex(x0, y01, z1, n01[0], n01[1], n01[2], x0 / uvScale, z1 / uvScale, cNW, 1.0f, m00, m10, m01, 2, surfType);
         }
     }
 
     public void appendShapedTile(Class40 tile, int plane, int tileX, int tileZ) {
+        if (staticTerrainBuilt) return;
+        appendShapedTileInternal(tile, plane, tileX, tileZ);
+    }
+
+    private void appendShapedTileInternal(Class40 tile, int plane, int tileX, int tileZ) {
         if (tile == null || procGen == null) return;
         if (tileX < 0 || tileX >= 104 || tileZ < 0 || tileZ >= 104) return;
 
         int faceCount = tile.anIntArray679.length;
-        if (opaqueVertexCount + faceCount * 3 > MAX_OPAQUE_VERTICES) return;
+        if (terrainVertexCount + faceCount * 3 > MAX_TERRAIN_VERTICES) return;
 
         int vertCount = Math.min(16, tile.anIntArray673.length);
         for (int v = 0; v < vertCount; v++) {
@@ -258,7 +387,7 @@ public final class HdSceneUploader {
 
             float[] normA, normB, normC;
             if (isWater) {
-                normA = normB = normC = new float[]{0.0f, -1.0f, 0.0f};
+                normA = normB = normC = WATER_NORMAL;
             } else {
                 normA = interpolateTileNormal((xA - baseTileX) / 128.0f, (zA - baseTileZ) / 128.0f, nSW, nSE, nNE, nNW);
                 normB = interpolateTileNormal((xB - baseTileX) / 128.0f, (zB - baseTileZ) / 128.0f, nSW, nSE, nNE, nNW);
@@ -266,17 +395,17 @@ public final class HdSceneUploader {
             }
 
             float uvScale = (texId >= 0) ? 128.0f : 192.0f;
-            putOpaqueVertex(xA, yA, zA, normA[0], normA[1], normA[2], xA / uvScale, zA / uvScale, rgbA, 1.0f, mA, mB, mC, 0, surfType);
-            putOpaqueVertex(xB, yB, zB, normB[0], normB[1], normB[2], xB / uvScale, zB / uvScale, rgbB, 1.0f, mA, mB, mC, 1, surfType);
-            putOpaqueVertex(xC, yC, zC, normC[0], normC[1], normC[2], xC / uvScale, zC / uvScale, rgbC, 1.0f, mA, mB, mC, 2, surfType);
+            putTerrainVertex(xA, yA, zA, normA[0], normA[1], normA[2], xA / uvScale, zA / uvScale, rgbA, 1.0f, mA, mB, mC, 0, surfType);
+            putTerrainVertex(xB, yB, zB, normB[0], normB[1], normB[2], xB / uvScale, zB / uvScale, rgbB, 1.0f, mA, mB, mC, 1, surfType);
+            putTerrainVertex(xC, yC, zC, normC[0], normC[1], normC[2], xC / uvScale, zC / uvScale, rgbC, 1.0f, mA, mB, mC, 2, surfType);
         }
     }
 
     public void appendModel(Model model, int orientation, int relX, int relY, int relZ, int uid) {
         if (model == null || model.anInt1630 <= 0) return;
 
-        boolean isStaticScenery = (uid != -1) && (((uid >>> 29) & 3) == 2);
-        int baseSurfType = isStaticScenery ? SURF_MODEL : SURF_ACTOR;
+        boolean isStaticScenery = (uid != -1) && (uid == 0 || ((uid >>> 29) & 3) == 2);
+        int baseSurfType = HD117Pipeline.drawingWall ? SURF_WALL : (isStaticScenery ? SURF_MODEL : SURF_ACTOR);
 
         int faceCount = model.anInt1630;
         float modelWorldX = relX + WorldController.anInt455;
@@ -290,12 +419,40 @@ public final class HdSceneUploader {
             cos = Model.modelIntArray2[orientation & 2047];
         }
 
+        int plane = Math.max(0, Math.min(3, HD117Pipeline.drawingPlane));
+        int cacheTypeKey = baseSurfType + plane * 8;
+        CachedModel cached = modelCache.get(model);
+        if (cached != null && cached.version == model.hdCacheVersion && cached.surfType == cacheTypeKey) {
+            emitCachedModel(cached, orientation, sin, cos, modelWorldX, modelWorldY, modelWorldZ);
+            return;
+        }
+        if (cached != null) {
+            modelCache.remove(model);
+            cachedModelFloats -= cached.totalFloats;
+        }
+
         Class33[] normals = model.hdVertexNormals;
         if (normals == null) {
             normals = (model.aClass33Array1660 != null) ? model.aClass33Array1660 : model.aClass33Array1425;
         }
         int[] palette = Texture.anIntArray1482;
         if (palette == null) return;
+
+        boolean buildCache = false;
+        int cacheStartOpaque = opaqueVertexCount;
+        int cacheStartTrans = transVertexCount;
+        model.hdCleanFrames++;
+        if (model.hdCleanFrames >= 2
+                && faceCount * 3 * FLOATS_PER_VERTEX <= 200000
+                && opaqueVertexCount + faceCount * 3 <= MAX_OPAQUE_VERTICES
+                && transVertexCount + faceCount * 3 <= MAX_TRANS_VERTICES) {
+            buildCache = true;
+        }
+
+        int effOrientation = buildCache ? 0 : orientation;
+        float effWorldX = buildCache ? 0.0f : modelWorldX;
+        float effWorldY = buildCache ? 0.0f : modelWorldY;
+        float effWorldZ = buildCache ? 0.0f : modelWorldZ;
 
         for (int f = 0; f < faceCount; f++) {
             int drawType = (model.anIntArray1637 != null) ? model.anIntArray1637[f] : 0;
@@ -330,7 +487,7 @@ public final class HdSceneUploader {
             int vxB = model.anIntArray1627[vB], vyB = model.anIntArray1628[vB], vzB = model.anIntArray1629[vB];
             int vxC = model.anIntArray1627[vC], vyC = model.anIntArray1628[vC], vzC = model.anIntArray1629[vC];
 
-            if (orientation != 0) {
+            if (effOrientation != 0) {
                 int t = vzA * sin + vxA * cos >> 16;
                 vzA = vzA * cos - vxA * sin >> 16;
                 vxA = t;
@@ -344,9 +501,9 @@ public final class HdSceneUploader {
                 vxC = t;
             }
 
-            float wxA = vxA + modelWorldX, wyA = vyA + modelWorldY, wzA = vzA + modelWorldZ;
-            float wxB = vxB + modelWorldX, wyB = vyB + modelWorldY, wzB = vzB + modelWorldZ;
-            float wxC = vxC + modelWorldX, wyC = vyC + modelWorldY, wzC = vzC + modelWorldZ;
+            float wxA = vxA + effWorldX, wyA = vyA + effWorldY, wzA = vzA + effWorldZ;
+            float wxB = vxB + effWorldX, wyB = vyB + effWorldY, wzB = vzB + effWorldZ;
+            float wxC = vxC + effWorldX, wyC = vyC + effWorldY, wzC = vzC + effWorldZ;
 
             boolean isHorizontalFace = (vyA == vyB && vyB == vyC);
             float nxA, nyA, nzA, nxB, nyB, nzB, nxC, nyC, nzC;
@@ -361,7 +518,7 @@ public final class HdSceneUploader {
                     && normals[vA] != null && normals[vB] != null && normals[vC] != null
                     && normals[vA].anInt605 > 0 && normals[vB].anInt605 > 0 && normals[vC].anInt605 > 0) {
                 Class33 nA = normals[vA], nB = normals[vB], nC = normals[vC];
-                if (orientation != 0) {
+                if (effOrientation != 0) {
                     nxA = (nA.anInt604 * sin + nA.anInt602 * cos) >> 16;
                     nyA = nA.anInt603;
                     nzA = (nA.anInt604 * cos - nA.anInt602 * sin) >> 16;
@@ -477,6 +634,84 @@ public final class HdSceneUploader {
                 }
             }
         }
+
+        if (buildCache) {
+            int oVerts = opaqueVertexCount - cacheStartOpaque;
+            int tVerts = transVertexCount - cacheStartTrans;
+            int totalFloats = (oVerts + tVerts) * FLOATS_PER_VERTEX;
+            if (totalFloats > 0 && totalFloats <= MAX_CACHED_MODEL_FLOATS) {
+                while (cachedModelFloats + totalFloats > MAX_CACHED_MODEL_FLOATS && !modelCache.isEmpty()) {
+                    Iterator<Map.Entry<Model, CachedModel>> it = modelCache.entrySet().iterator();
+                    if (!it.hasNext()) break;
+                    CachedModel evicted = it.next().getValue();
+                    it.remove();
+                    cachedModelFloats -= evicted.totalFloats;
+                }
+                CachedModel entry = new CachedModel();
+                entry.opaqueVerts = oVerts;
+                entry.opaque = (oVerts > 0)
+                        ? Arrays.copyOfRange(opaqueStaging, cacheStartOpaque * FLOATS_PER_VERTEX, opaqueVertexCount * FLOATS_PER_VERTEX)
+                        : null;
+                entry.transVerts = tVerts;
+                entry.trans = (tVerts > 0)
+                        ? Arrays.copyOfRange(transStaging, cacheStartTrans * FLOATS_PER_VERTEX, transVertexCount * FLOATS_PER_VERTEX)
+                        : null;
+                entry.surfType = cacheTypeKey;
+                entry.version = model.hdCacheVersion;
+                entry.totalFloats = totalFloats;
+                modelCache.put(model, entry);
+                cachedModelFloats += totalFloats;
+
+                opaqueVertexCount = cacheStartOpaque;
+                transVertexCount = cacheStartTrans;
+                emitCachedModel(entry, orientation, sin, cos, modelWorldX, modelWorldY, modelWorldZ);
+            }
+        }
+    }
+
+    private void emitCachedModel(CachedModel cached, int orientation, int sin, int cos,
+                                 float worldX, float worldY, float worldZ) {
+        int oVerts = cached.opaqueVerts;
+        if (oVerts > 0 && opaqueVertexCount + oVerts <= MAX_OPAQUE_VERTICES) {
+            emitCachedArray(cached.opaque, oVerts, opaqueStaging, opaqueVertexCount, orientation, sin, cos, worldX, worldY, worldZ);
+            opaqueVertexCount += oVerts;
+        }
+        int tVerts = cached.transVerts;
+        if (tVerts > 0 && transVertexCount + tVerts <= MAX_TRANS_VERTICES) {
+            emitCachedArray(cached.trans, tVerts, transStaging, transVertexCount, orientation, sin, cos, worldX, worldY, worldZ);
+            transVertexCount += tVerts;
+        }
+    }
+
+    private static void emitCachedArray(float[] src, int vertCount, float[] dst, int dstVertOffset,
+                                        int orientation, int sin, int cos,
+                                        float worldX, float worldY, float worldZ) {
+        int floatCount = vertCount * FLOATS_PER_VERTEX;
+        int dstBase = dstVertOffset * FLOATS_PER_VERTEX;
+        System.arraycopy(src, 0, dst, dstBase, floatCount);
+        int end = dstBase + floatCount;
+        if (orientation == 0) {
+            for (int i = dstBase; i < end; i += FLOATS_PER_VERTEX) {
+                dst[i]     += worldX;
+                dst[i + 1] += worldY;
+                dst[i + 2] += worldZ;
+            }
+        } else {
+            float fSin = sin / 65536.0f;
+            float fCos = cos / 65536.0f;
+            for (int i = dstBase; i < end; i += FLOATS_PER_VERTEX) {
+                float lx = dst[i];
+                float lz = dst[i + 2];
+                dst[i]     = (lz * fSin + lx * fCos) + worldX;
+                dst[i + 1] += worldY;
+                dst[i + 2] = (lz * fCos - lx * fSin) + worldZ;
+
+                float lnx = dst[i + 3];
+                float lnz = dst[i + 5];
+                dst[i + 3] = lnz * fSin + lnx * fCos;
+                dst[i + 5] = lnz * fCos - lnx * fSin;
+            }
+        }
     }
 
     private int resolveGroundRgb(int hsl, int texId, int matId) {
@@ -531,6 +766,17 @@ public final class HdSceneUploader {
         return tempInterpNorm;
     }
 
+    private void putTerrainVertex(float x, float y, float z,
+                                  float nx, float ny, float nz,
+                                  float u, float v,
+                                  int rgb, float alpha,
+                                  int matA, int matB, int matC,
+                                  int baryIndex, int surfType) {
+        int base = terrainVertexCount * FLOATS_PER_VERTEX;
+        writeVertexTo(terrainStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, 0.0f, HD117Pipeline.drawingPlane);
+        terrainVertexCount++;
+    }
+
     private void putOpaqueVertex(float x, float y, float z,
                                  float nx, float ny, float nz,
                                  float u, float v,
@@ -547,7 +793,7 @@ public final class HdSceneUploader {
                                  int matA, int matB, int matC,
                                  int baryIndex, int surfType, float faceBias) {
         int base = opaqueVertexCount * FLOATS_PER_VERTEX;
-        writeVertexTo(opaqueStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, faceBias);
+        writeVertexTo(opaqueStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, faceBias, HD117Pipeline.drawingPlane);
         opaqueVertexCount++;
     }
 
@@ -558,7 +804,7 @@ public final class HdSceneUploader {
                                 int matA, int matB, int matC,
                                 int baryIndex, int surfType, float faceBias) {
         int base = transVertexCount * FLOATS_PER_VERTEX;
-        writeVertexTo(transStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, faceBias);
+        writeVertexTo(transStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, faceBias, HD117Pipeline.drawingPlane);
         transVertexCount++;
     }
 
@@ -568,7 +814,7 @@ public final class HdSceneUploader {
                                       float u, float v,
                                       int rgb, float alpha,
                                       int matA, int matB, int matC,
-                                      int baryIndex, int surfType, float faceBias) {
+                                      int baryIndex, int surfType, float faceBias, int plane) {
         arr[base]     = x;
         arr[base + 1] = y;
         arr[base + 2] = z;
@@ -588,6 +834,7 @@ public final class HdSceneUploader {
         arr[base + 12] = (float) matA;
         arr[base + 13] = (float) matB;
         arr[base + 14] = (float) matC;
-        arr[base + 15] = (float) (baryIndex + surfType * 4) + faceBias;
+        int p = Math.max(0, Math.min(3, plane));
+        arr[base + 15] = (float) (baryIndex + surfType * 4 + p * 32) + faceBias;
     }
 }

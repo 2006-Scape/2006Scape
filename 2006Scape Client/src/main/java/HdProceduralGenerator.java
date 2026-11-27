@@ -72,19 +72,12 @@ public final class HdProceduralGenerator {
             for (int x = 0; x < 104; x++) {
                 for (int z = 0; z < 104; z++) {
                     boolean indoor = false;
-                    if (tileFlags != null) {
-                        if ((tileFlags[p][x][z] & 4) != 0 || (tileFlags[0][x][z] & 4) != 0) {
-                            indoor = true;
-                        } else {
-                            // Doorway threshold tiles immediately adjacent to roofed interior tiles
-                            int roofNeighbors = 0;
-                            if (x > 0 && ((tileFlags[p][x - 1][z] & 4) != 0 || (tileFlags[0][x - 1][z] & 4) != 0)) roofNeighbors++;
-                            if (x < 103 && ((tileFlags[p][x + 1][z] & 4) != 0 || (tileFlags[0][x + 1][z] & 4) != 0)) roofNeighbors++;
-                            if (z > 0 && ((tileFlags[p][x][z - 1] & 4) != 0 || (tileFlags[0][x][z - 1] & 4) != 0)) roofNeighbors++;
-                            if (z < 103 && ((tileFlags[p][x][z + 1] & 4) != 0 || (tileFlags[0][x][z + 1] & 4) != 0)) roofNeighbors++;
-                            if (roofNeighbors >= 2) {
-                                indoor = true;
-                            }
+                    if (tileFlags != null && ((tileFlags[p][x][z] & 4) != 0 || (tileFlags[0][x][z] & 4) != 0)) {
+                        indoor = true;
+                        // Open-air archways / gatehouses (unroofed on both opposite sides within 4 tiles with no blocking wall)
+                        // should keep their outdoor ground/cobblestone material instead of indoor marble.
+                        if (p == 0 && (isOpenAirPassThrough(tileFlags, wc, x, z, 1, 0) || isOpenAirPassThrough(tileFlags, wc, x, z, 0, 1))) {
+                            indoor = false;
                         }
                     }
                     tileIsIndoor[p][x][z] = indoor;
@@ -223,6 +216,22 @@ public final class HdProceduralGenerator {
                 }
             }
         }
+    }
+
+    private static boolean isOpenAirPassThrough(byte[][][] tileFlags, WorldController wc, int x, int z, int dx, int dz) {
+        return reachesUnroofed(tileFlags, wc, x, z, dx, dz) && reachesUnroofed(tileFlags, wc, x, z, -dx, -dz);
+    }
+
+    private static boolean reachesUnroofed(byte[][][] tileFlags, WorldController wc, int x, int z, int dx, int dz) {
+        for (int step = 1; step <= 4; step++) {
+            int nx = x + dx * step;
+            int nz = z + dz * step;
+            if (nx < 0 || nx >= 104 || nz < 0 || nz >= 104) return false;
+            Ground g = wc.groundArray[0][nx][nz];
+            if (g != null && g.obj1 != null) return false;
+            if ((tileFlags[0][nx][nz] & 4) == 0) return true;
+        }
+        return false;
     }
 
     private void checkAndAddObjectLight(int uid, int worldX, int worldY, int worldZ) {

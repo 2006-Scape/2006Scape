@@ -907,6 +907,7 @@ public final class WorldController {
 		anInt453 = i / 128;
 		anInt454 = j / 128;
 		anInt447 = i1;
+		hdMaxPlane = Math.max(0, Math.min(3, i1));
 		boolean hdGpu = ClientSettings.HD_117 && HD117Pipeline.isGpuActive();
 		int maxDist = hdGpu ? 60 : 38;
 		effectiveDrawDist = (ClientSettings.ANDROID || hdGpu)
@@ -956,26 +957,39 @@ public final class WorldController {
 			int cx = anInt453;
 			int cz = anInt454;
 			int maxR = effectiveDrawDist;
-			for (int r = 0; r <= maxR; r++) {
+			if (cx >= anInt449 && cx < anInt450 && cz >= anInt451 && cz < anInt452) {
+				renderHdTileColumn(cx, cz);
+			}
+			for (int r = 1; r <= maxR; r++) {
 				int minX = Math.max(anInt449, cx - r);
 				int maxX = Math.min(anInt450 - 1, cx + r);
 				int minZ = Math.max(anInt451, cz - r);
 				int maxZ = Math.min(anInt452 - 1, cz + r);
 
-				for (int tx = minX; tx <= maxX; tx++) {
-					for (int tz = minZ; tz <= maxZ; tz++) {
-						if (Math.abs(tx - cx) != r && Math.abs(tz - cz) != r) {
-							continue;
-						}
-						if (!isHdTileInFrustum(tx, tz)) {
-							continue;
-						}
-						for (int plane = anInt442; plane < anInt437; plane++) {
-							Ground ground = groundArray[plane][tx][tz];
-							if (ground != null && ground.aBoolean1322) {
-								renderHdTile(ground);
-							}
-						}
+				int northZ = cz - r;
+				if (northZ >= anInt451 && northZ < anInt452) {
+					for (int tx = minX; tx <= maxX; tx++) {
+						renderHdTileColumn(tx, northZ);
+					}
+				}
+				int southZ = cz + r;
+				if (southZ >= anInt451 && southZ < anInt452) {
+					for (int tx = minX; tx <= maxX; tx++) {
+						renderHdTileColumn(tx, southZ);
+					}
+				}
+				int innerMinZ = Math.max(minZ, cz - r + 1);
+				int innerMaxZ = Math.min(maxZ, cz + r - 1);
+				int westX = cx - r;
+				if (westX >= anInt449 && westX < anInt450) {
+					for (int tz = innerMinZ; tz <= innerMaxZ; tz++) {
+						renderHdTileColumn(westX, tz);
+					}
+				}
+				int eastX = cx + r;
+				if (eastX >= anInt449 && eastX < anInt450) {
+					for (int tz = innerMinZ; tz <= innerMaxZ; tz++) {
+						renderHdTileColumn(eastX, tz);
 					}
 				}
 			}
@@ -1089,6 +1103,7 @@ public final class WorldController {
 	public static int hdPlayerTileZ = 52;
 	public static int hdCamDistToPlayer = 1200;
 	public static int effectiveDrawDist = 25;
+	public static int hdMaxPlane = 3;
 
 	private boolean isHdTileInFrustum(int tx, int tz) {
 		int wx = (tx << 7) + 64 - anInt455;
@@ -1104,7 +1119,23 @@ public final class WorldController {
 		if (cz > maxCamDepth) {
 			return false;
 		}
+		int cxCam = wz * anInt460 + wx * anInt461 >> 16;
+		if (cz > 256 && Math.abs(cxCam) > cz + 768) {
+			return false;
+		}
 		return true;
+	}
+
+	private void renderHdTileColumn(int tx, int tz) {
+		if (!isHdTileInFrustum(tx, tz)) {
+			return;
+		}
+		for (int plane = anInt442; plane < anInt437; plane++) {
+			Ground ground = groundArray[plane][tx][tz];
+			if (ground != null && ground.aBoolean1322) {
+				renderHdTile(ground);
+			}
+		}
 	}
 
 	private void renderHdTile(Ground class30_sub3_1) {
@@ -1116,6 +1147,7 @@ public final class WorldController {
 
 		if (class30_sub3_1.aClass30_Sub3_1329 != null) {
 			Ground class30_sub3_7 = class30_sub3_1.aClass30_Sub3_1329;
+			HD117Pipeline.drawingPlane = 0;
 			if (class30_sub3_7.aClass43_1311 != null) {
 				method315(class30_sub3_7.aClass43_1311, 0, anInt458, anInt459, anInt460, anInt461, i, j);
 			} else if (class30_sub3_7.aClass40_1312 != null) {
@@ -1123,12 +1155,14 @@ public final class WorldController {
 			}
 			Object1 class10 = class30_sub3_7.obj1;
 			if (class10 != null) {
+				HD117Pipeline.drawingWall = true;
 				if (class10.aClass30_Sub2_Sub4_278 != null) {
 					class10.aClass30_Sub2_Sub4_278.method443(0, anInt458, anInt459, anInt460, anInt461, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
 				}
 				if (class10.aClass30_Sub2_Sub4_279 != null) {
 					class10.aClass30_Sub2_Sub4_279.method443(0, anInt458, anInt459, anInt460, anInt461, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
 				}
+				HD117Pipeline.drawingWall = false;
 			}
 			for (int i2 = 0; i2 < class30_sub3_7.anInt1317; i2++) {
 				Object5 class28 = class30_sub3_7.obj5Array[i2];
@@ -1138,6 +1172,7 @@ public final class WorldController {
 			}
 		}
 
+		HD117Pipeline.drawingPlane = l;
 		if (class30_sub3_1.aClass43_1311 != null) {
 			method315(class30_sub3_1.aClass43_1311, l, anInt458, anInt459, anInt460, anInt461, i, j);
 		} else if (class30_sub3_1.aClass40_1312 != null) {
@@ -1146,12 +1181,14 @@ public final class WorldController {
 
 		Object1 class10_3 = class30_sub3_1.obj1;
 		if (class10_3 != null) {
+			HD117Pipeline.drawingWall = true;
 			if (class10_3.aClass30_Sub2_Sub4_278 != null) {
 				class10_3.aClass30_Sub2_Sub4_278.method443(0, anInt458, anInt459, anInt460, anInt461, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
 			}
 			if (class10_3.aClass30_Sub2_Sub4_279 != null) {
 				class10_3.aClass30_Sub2_Sub4_279.method443(0, anInt458, anInt459, anInt460, anInt461, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
 			}
+			HD117Pipeline.drawingWall = false;
 		}
 
 		Object2 class26 = class30_sub3_1.obj2;
@@ -1276,7 +1313,8 @@ public final class WorldController {
 
 				}
 				boolean flag1 = false;
-				if (class30_sub3_1.aClass43_1311 != null) {
+				HD117Pipeline.drawingPlane = l;
+		if (class30_sub3_1.aClass43_1311 != null) {
 					if (!method320(l, i, j)) {
 						flag1 = true;
 						method315(class30_sub3_1.aClass43_1311, l, anInt458, anInt459, anInt460, anInt461, i, j);

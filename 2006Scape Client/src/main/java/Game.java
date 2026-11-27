@@ -13532,6 +13532,10 @@ public class Game extends RSApplet {
 		DesktopHooks.initHdBackend();
 		ClientSettings.HD_117 = enabled;
 		HD117Pipeline.onToggle(enabled);
+		PluginManager pm = PluginManager.get();
+		if (pm != null) {
+			pm.syncPluginEnabledState("117 HD", enabled);
+		}
 		try {
 			Texture.method367();
 			Texture.method372(0.8D);

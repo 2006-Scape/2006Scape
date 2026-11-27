@@ -92,6 +92,19 @@ public class PluginManager {
     private void registerBuiltIns() {
         registerPlugin(new MenuEntrySwapperPlugin());
         registerPlugin(new GroundItemsOverlayPlugin());
+        registerPlugin(new Hd117Plugin());
+    }
+
+    public synchronized void syncPluginEnabledState(String pluginName, boolean enabled) {
+        for (ClientPlugin p : plugins) {
+            if (p.getName().equalsIgnoreCase(pluginName)) {
+                p.setEnabled(enabled);
+                String key = "plugin." + p.getName().replace(' ', '_') + ".enabled";
+                configProps.setProperty(key, String.valueOf(enabled));
+                saveConfig();
+                break;
+            }
+        }
     }
 
     public static boolean isApiCompatible(String minApiVersion) {

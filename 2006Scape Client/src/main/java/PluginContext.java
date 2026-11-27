@@ -2583,7 +2583,7 @@ public class PluginContext {
         // For long-distance or cross-river routes, follow a sticky F2P road/bridge route monotonically
         int effectiveTargetX = targetWorldX;
         int effectiveTargetY = targetWorldY;
-        if (dist > 22 && !canReach(targetWorldX, targetWorldY, 28, false)) {
+        if (dist > 35 && !canReach(targetWorldX, targetWorldY, 38, false)) {
             if (activeWebRoute.isEmpty() || activeWebTargetX != targetWorldX || activeWebTargetY != targetWorldY) {
                 activeWebRoute = WorldWebWalker.findRoute(this, getPlayerX(), getPlayerY(), targetWorldX, targetWorldY);
                 activeWebRouteIndex = 0;
