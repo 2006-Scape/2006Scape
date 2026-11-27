@@ -10,9 +10,16 @@ import java.util.List;
 public class PluginPanelUI {
 
     private static boolean modalOpen = false;
-    private static int currentModalTab = 0; // 0: Plugins, 1: Scripts, 2: Config
+    private static int currentModalTab = 0; // 0: Plugins, 1: Scripts, 2: Online Repo, 3: Config Page
+    private static int configReturnTab = 0;
     private static Object configTarget = null; // ClientPlugin or ClientScript currently being configured
     private static int scrollOffset = 0;
+    private static String openDropdownKey = null;
+    private static int dropdownScrollOffset = 0;
+    private static boolean isDraggingDropdown = false;
+    private static final int DROPDOWN_WIDTH = 172;
+    private static final int DROPDOWN_ROW_H = 22;
+    private static final int DROPDOWN_MAX_VISIBLE = 6;
 
     private static boolean isDragging = false;
     private static boolean isDraggingScrollBar = false;
@@ -31,6 +38,9 @@ public class PluginPanelUI {
     public static void openModal(int tab) {
         modalOpen = true;
         currentModalTab = (!PluginManager.isScriptsAvailable() && tab == 1) ? 0 : tab;
+        if (currentModalTab == 2) {
+            PluginRepoClient.ensureLoaded();
+        }
         scrollOffset = 0;
         isDragging = false;
         isDraggingScrollBar = false;
@@ -50,8 +60,11 @@ public class PluginPanelUI {
         modalOpen = false;
         configTarget = null;
         scrollOffset = 0;
+        openDropdownKey = null;
+        dropdownScrollOffset = 0;
         isDragging = false;
         isDraggingScrollBar = false;
+        isDraggingDropdown = false;
         lastDragY = -1;
         dragStartY = -1;
         wasDrag = false;
@@ -127,8 +140,60 @@ public class PluginPanelUI {
         if (!modalOpen) return;
         PluginManager pm = PluginManager.get();
         if (pm == null) return;
+        if (currentModalTab == 3 && openDropdownKey != null) {
+            int maxDropScroll = getOpenDropdownMaxScroll(pm);
+            if (maxDropScroll > 0) {
+                dropdownScrollOffset += notches * DROPDOWN_ROW_H;
+                if (dropdownScrollOffset < 0) dropdownScrollOffset = 0;
+                if (dropdownScrollOffset > maxDropScroll) dropdownScrollOffset = maxDropScroll;
+                return;
+            }
+        }
         scrollOffset += notches * 30;
         clampScroll(pm);
+    }
+
+    private static int[] getOpenDropdownBounds(PluginManager pm) {
+        if (openDropdownKey == null || configTarget == null || currentModalTab != 3) return null;
+        List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
+        if (items == null) return null;
+        int vw = getModalAreaWidth();
+        int vh = getModalAreaHeight();
+        int mx = Math.max(0, (vw - MODAL_WIDTH) / 2);
+        int my = Math.max(0, (vh - MODAL_HEIGHT) / 2);
+        int wellX = mx + 12;
+        int wellW = MODAL_WIDTH - 24;
+        int contentY = getContentAreaY();
+        int contentH = getContentAreaHeight();
+        int headerH = getConfigHeaderHeight();
+        int wellInnerX = wellX + 2;
+        int wellInnerW = wellW - 4 - 16;
+
+        int rowY = contentY + headerH + 2 - scrollOffset;
+        for (int i = 0; i < items.size(); i++) {
+            PluginConfigItem item = items.get(i);
+            if (openDropdownKey.equals(item.getKey())) {
+                String[] choices = item.getChoices();
+                if (choices == null || choices.length == 0) return null;
+                int visibleCount = Math.min(DROPDOWN_MAX_VISIBLE, choices.length);
+                int dropH = visibleCount * DROPDOWN_ROW_H + 2;
+                int dropX = wellInnerX + wellInnerW - DROPDOWN_WIDTH;
+                int dropY = rowY + 31;
+                if (dropY + dropH > contentY + contentH) {
+                    dropY = Math.max(contentY + 2, rowY + 1 - dropH);
+                }
+                return new int[]{dropX, dropY, DROPDOWN_WIDTH, dropH, i, choices.length};
+            }
+            rowY += 32;
+        }
+        return null;
+    }
+
+    private static int getOpenDropdownMaxScroll(PluginManager pm) {
+        int[] b = getOpenDropdownBounds(pm);
+        if (b == null) return 0;
+        int totalH = b[5] * DROPDOWN_ROW_H + 2;
+        return Math.max(0, totalH - b[3]);
     }
 
     public static int getContentHeight(PluginManager pm) {
@@ -142,16 +207,42 @@ public class PluginPanelUI {
             List<ClientScript> list = pm.getScripts();
             return (list != null ? list.size() : 0) * 38 + 8;
         } else if (currentModalTab == 2) {
+            List<PluginRepoClient.RepoEntry> entries = PluginRepoClient.getEntries();
+            return (entries != null ? entries.size() : 0) * 38 + 8;
+        } else if (currentModalTab == 3) {
             if (configTarget == null) {
-                List<ClientPlugin> list = pm.getPlugins();
-                return (list != null ? list.size() : 0) * 38 + 28;
+                return contentH;
             }
-            List<PluginConfigItem> items = (configTarget instanceof ClientPlugin) ? ((ClientPlugin) configTarget).getConfigItems()
-                    : (configTarget instanceof ClientScript) ? ((ClientScript) configTarget).getConfigItems() : null;
+            List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
             if (items == null || items.isEmpty()) return contentH;
             return (items.size() * 32) + getConfigHeaderHeight() + 4;
         }
         return contentH;
+    }
+
+    public static List<PluginConfigItem> getVisibleConfigItems(PluginManager pm, Object target) {
+        List<PluginConfigItem> rawItems = (target instanceof ClientPlugin) ? ((ClientPlugin) target).getConfigItems()
+                : (target instanceof ClientScript) ? ((ClientScript) target).getConfigItems() : null;
+        if (rawItems == null || rawItems.isEmpty()) return rawItems;
+        List<PluginConfigItem> visible = new java.util.ArrayList<>();
+        for (PluginConfigItem item : rawItems) {
+            String depKey = item.getVisibleWhen();
+            if (depKey == null || depKey.isEmpty() || pm == null) {
+                visible.add(item);
+                continue;
+            }
+            PluginConfigItem dep = null;
+            for (PluginConfigItem candidate : rawItems) {
+                if (depKey.equals(candidate.getKey())) {
+                    dep = candidate;
+                    break;
+                }
+            }
+            if (dep == null || pm.getConfigBoolean(target, dep)) {
+                visible.add(item);
+            }
+        }
+        return visible;
     }
 
     public static int getConfigHeaderHeight() {
@@ -168,6 +259,10 @@ public class PluginPanelUI {
     public static int getMaxScroll(PluginManager pm) {
         int contentH = getContentAreaHeight();
         if (currentModalTab == 2) {
+            int availH = contentH - 26;
+            int totalH = getContentHeight(pm);
+            return Math.max(0, totalH - availH);
+        } else if (currentModalTab == 3) {
             int headerH = (configTarget != null) ? getConfigHeaderHeight() : 24;
             int availH = contentH - headerH;
             int totalH = getContentHeight(pm);
@@ -265,8 +360,11 @@ public class PluginPanelUI {
                     dragStartY = my;
                     wasDrag = false;
                 } else if (isContentAreaAt(game.mouseX, game.mouseY)) {
+                    int[] dropBounds = getOpenDropdownBounds(pm);
                     isDragging = true;
                     isDraggingScrollBar = false;
+                    isDraggingDropdown = (dropBounds != null && mx >= dropBounds[0] && mx <= dropBounds[0] + dropBounds[2]
+                            && my >= dropBounds[1] && my <= dropBounds[1] + dropBounds[3]);
                     lastDragY = my;
                     dragStartY = my;
                     wasDrag = false;
@@ -275,7 +373,17 @@ public class PluginPanelUI {
                 if (Math.abs(my - dragStartY) > 5) {
                     wasDrag = true;
                 }
-                if (maxScroll > 0) {
+                if (isDraggingDropdown) {
+                    int maxDropScroll = getOpenDropdownMaxScroll(pm);
+                    if (maxDropScroll > 0) {
+                        int deltaY = my - lastDragY;
+                        if (deltaY != 0) {
+                            dropdownScrollOffset -= deltaY;
+                            if (dropdownScrollOffset < 0) dropdownScrollOffset = 0;
+                            if (dropdownScrollOffset > maxDropScroll) dropdownScrollOffset = maxDropScroll;
+                        }
+                    }
+                } else if (maxScroll > 0) {
                     if (isDraggingScrollBar) {
                         handleScrollBarJump(pm, my, maxScroll);
                     } else {
@@ -291,6 +399,7 @@ public class PluginPanelUI {
         } else {
             isDragging = false;
             isDraggingScrollBar = false;
+            isDraggingDropdown = false;
             lastDragY = -1;
         }
     }
@@ -533,9 +642,9 @@ public class PluginPanelUI {
         drawSubTab(g, contentX, tabY, tabW, tabH, "Plugins", currentModalTab == 0);
         if (scriptsAvailable) {
             drawSubTab(g, contentX + tabW, tabY, tabW, tabH, "Scripts", currentModalTab == 1);
-            drawSubTab(g, contentX + (tabW * 2), tabY, contentW - (tabW * 2), tabH, "Config", currentModalTab == 2);
+            drawSubTab(g, contentX + (tabW * 2), tabY, contentW - (tabW * 2), tabH, "Online Repo", currentModalTab == 2);
         } else {
-            drawSubTab(g, contentX + tabW, tabY, contentW - tabW, tabH, "Config", currentModalTab == 2);
+            drawSubTab(g, contentX + tabW, tabY, contentW - tabW, tabH, "Online Repo", currentModalTab == 2);
         }
 
         // 6. Authentic Sunken Stone Content Well
@@ -568,6 +677,18 @@ public class PluginPanelUI {
                 DrawingArea.defaultDrawingAreaSize();
             }
         } else if (currentModalTab == 2) {
+            g.drawStringBold("Online Plugin & Script Repo", wellInnerX + 8, contentY + 17, 0xff981f, true);
+            String refreshLabel = PluginRepoClient.isLoading() ? "Loading..." : "Refresh";
+            drawStoneButton(g, wellInnerX + wellInnerW - 64, contentY + 2, 62, 22, refreshLabel, 0xffd700, false);
+            drawEtchedLine(g, wellInnerX, contentY + 25, wellInnerW);
+
+            try {
+                DrawingArea.setDrawingArea(contentY + contentH - 1, wellInnerX, wellInnerX + wellInnerW, contentY + 26);
+                drawRepoList(g, pm, wellInnerX, contentY + 28 - scrollOffset, wellInnerW);
+            } finally {
+                DrawingArea.defaultDrawingAreaSize();
+            }
+        } else if (currentModalTab == 3) {
             if (configTarget instanceof ClientScript && !scriptsAvailable) {
                 configTarget = null;
             }
@@ -578,7 +699,8 @@ public class PluginPanelUI {
                         : (configTarget instanceof ClientScript) ? ((ClientScript) configTarget).getDescription() : null;
                 int headerH = getConfigHeaderHeight();
 
-                g.drawStringBold("Settings: " + name, wellInnerX + 8, contentY + 16, 0xff981f, true);
+                g.drawStringBoldTruncated("Settings: " + name, wellInnerX + 8, contentY + 16, wellInnerW - 72, 0xff981f, true);
+                drawStoneButton(g, wellInnerX + wellInnerW - 58, contentY + 2, 56, 20, "< Back", 0xffd700, false);
                 if (desc != null && !desc.isEmpty()) {
                     g.drawStringTruncated(desc, wellInnerX + 8, contentY + 30, wellInnerW - 16, 0xa09484, false);
                     drawEtchedLine(g, wellInnerX, contentY + 36, wellInnerW);
@@ -592,15 +714,9 @@ public class PluginPanelUI {
                 } finally {
                     DrawingArea.defaultDrawingAreaSize();
                 }
+                drawConfigDropdownOverlay(g, pm, wellInnerX, wellInnerW, contentY, contentH, headerH);
             } else {
-                g.drawStringBold("Select a plugin or script below to configure settings:", wellInnerX + 10, contentY + 18, 0xff981f, true);
-                drawEtchedLine(g, wellInnerX, contentY + 24, wellInnerW);
-                try {
-                    DrawingArea.setDrawingArea(contentY + contentH - 1, wellInnerX, wellInnerX + wellInnerW, contentY + 26);
-                    drawConfigTargetSelector(g, pm, wellInnerX, contentY + 28 - scrollOffset, wellInnerW);
-                } finally {
-                    DrawingArea.defaultDrawingAreaSize();
-                }
+                currentModalTab = 0;
             }
         }
 
@@ -924,6 +1040,76 @@ public class PluginPanelUI {
         }
     }
 
+    private static void drawRepoList(PluginGraphics g, PluginManager pm, int x, int y, int w) {
+        if (PluginRepoClient.isLoading() && PluginRepoClient.getEntries().isEmpty()) {
+            g.drawString("Fetching online repository index...", x + 10, y + 20, 0xa09484, false);
+            return;
+        }
+        String err = PluginRepoClient.getLastError();
+        List<PluginRepoClient.RepoEntry> entries = PluginRepoClient.getEntries();
+        if ((entries == null || entries.isEmpty()) && err != null) {
+            g.drawStringTruncated("Repo error: " + err, x + 10, y + 20, w - 20, 0xff6060, false);
+            return;
+        }
+        if (entries == null || entries.isEmpty()) {
+            g.drawString("No plugins or scripts found in online repository.", x + 10, y + 20, 0xa09484, false);
+            return;
+        }
+
+        int rowY = y;
+        int i = 0;
+        String busyId = PluginRepoClient.getBusyEntryId();
+        for (; i < entries.size(); i++) {
+            if (rowY + 36 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
+                PluginRepoClient.RepoEntry entry = entries.get(i);
+                int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
+                g.fillRect(x, rowY, w, 38, rowFill, 255);
+                g.drawHorizontalLine(x, rowY, w, 0x16130f);
+                g.drawHorizontalLine(x, rowY + 37, w, 0x322b22);
+
+                int btnW = 74;
+                int btnX = x + w - btnW;
+                int maxTextW = btnX - (x + 10) - 8;
+
+                String title = entry.name + " v" + entry.version + " (" + entry.author + ")";
+                g.drawStringBoldTruncated(title, x + 10, rowY + 16, maxTextW, 0xffffff, true);
+                g.drawStringTruncated(entry.description, x + 10, rowY + 30, maxTextW, 0xa09484, false);
+
+                String entryKey = entry.id.isEmpty() ? entry.name : entry.id;
+                boolean isBusy = busyId != null && busyId.equals(entryKey);
+                PluginRepoClient.InstallStatus status = PluginRepoClient.getInstallStatus(entry, pm);
+                String btnLabel;
+                int btnColor;
+                if (isBusy) {
+                    btnLabel = "...";
+                    btnColor = 0xa09484;
+                } else if (status == PluginRepoClient.InstallStatus.INCOMPATIBLE) {
+                    btnLabel = "API " + entry.minApi;
+                    btnColor = 0xff6060;
+                } else if (status == PluginRepoClient.InstallStatus.UPDATE_AVAILABLE) {
+                    btnLabel = "Update";
+                    btnColor = 0x55d0ff;
+                } else if (status == PluginRepoClient.InstallStatus.UP_TO_DATE) {
+                    btnLabel = "Remove";
+                    btnColor = 0xe06060;
+                } else {
+                    btnLabel = "Install";
+                    btnColor = 0x60e080;
+                }
+                drawStoneButton(g, btnX, rowY + 1, btnW, 36, btnLabel, btnColor, false);
+            }
+            rowY += 38;
+        }
+        while (rowY <= DrawingArea.bottomY) {
+            int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
+            g.fillRect(x, rowY, w, 38, rowFill, 255);
+            g.drawHorizontalLine(x, rowY, w, 0x16130f);
+            g.drawHorizontalLine(x, rowY + 37, w, 0x322b22);
+            rowY += 38;
+            i++;
+        }
+    }
+
     private static void drawConfigTargetSelector(PluginGraphics g, PluginManager pm, int x, int y, int w) {
         List<ClientPlugin> list = pm.getPlugins();
         int rowY = y;
@@ -961,8 +1147,7 @@ public class PluginPanelUI {
     }
 
     private static void drawConfigEditor(PluginGraphics g, PluginManager pm, int x, int y, int w) {
-        List<PluginConfigItem> items = (configTarget instanceof ClientPlugin) ? ((ClientPlugin) configTarget).getConfigItems()
-                : (configTarget instanceof ClientScript) ? ((ClientScript) configTarget).getConfigItems() : null;
+        List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
 
         if (items == null || items.isEmpty()) {
             g.drawString("No configurable settings available.", x + 8, y + 16, 0xa09484, false);
@@ -979,7 +1164,8 @@ public class PluginPanelUI {
                 g.drawHorizontalLine(x, rowY + 31, w, 0x322b22);
 
                 int maxLabelW = (item.getType() == PluginConfigItem.Type.BOOLEAN) ? (w - 60 - 20)
-                        : (item.getType() == PluginConfigItem.Type.INTEGER) ? (w - 126 - 20) : (w - 180);
+                        : (item.getType() == PluginConfigItem.Type.INTEGER) ? (w - 126 - 20)
+                        : (item.getType() == PluginConfigItem.Type.CHOICE) ? (w - DROPDOWN_WIDTH - 20) : (w - 180);
                 g.drawStringTruncated(item.getLabel(), x + 10, rowY + 20, maxLabelW, 0xffffff, false);
 
                 if (item.getType() == PluginConfigItem.Type.BOOLEAN) {
@@ -1025,6 +1211,25 @@ public class PluginPanelUI {
                     g.drawHorizontalLine(stepX + 98, btnY + btnH - 2, 27, 0x1f1a14);
                     g.drawVerticalLine(stepX + stepperW - 2, btnY + 1, btnH - 2, 0x1f1a14);
                     g.drawStringBold("+", stepX + 107, btnY + 19, 0xffffff, true);
+                } else if (item.getType() == PluginConfigItem.Type.CHOICE) {
+                    String currentVal = String.valueOf(pm.getConfigValue(configTarget, item));
+                    int dropX = x + w - DROPDOWN_WIDTH;
+                    int btnY = rowY + 1;
+                    int btnH = 30;
+                    boolean isOpen = item.getKey().equals(openDropdownKey);
+
+                    g.drawRect(dropX, btnY, DROPDOWN_WIDTH, btnH, 0x010101);
+                    g.fillRect(dropX + 1, btnY + 1, DROPDOWN_WIDTH - 25, btnH - 2, isOpen ? 0x352e25 : 0x2a251e, 255);
+                    g.drawHorizontalLine(dropX + 1, btnY + 1, DROPDOWN_WIDTH - 2, 0x52473a);
+                    g.drawVerticalLine(dropX + 1, btnY + 1, btnH - 2, 0x52473a);
+                    g.drawStringTruncated(currentVal, dropX + 8, btnY + 19, DROPDOWN_WIDTH - 34, 0xffd700, true);
+
+                    // Arrow compartment [v] / [^]
+                    int arrowX = dropX + DROPDOWN_WIDTH - 24;
+                    g.drawVerticalLine(arrowX, btnY, btnH, 0x010101);
+                    g.fillRect(arrowX + 1, btnY + 1, 22, btnH - 2, 0x3e3529, 255);
+                    g.drawHorizontalLine(arrowX + 1, btnY + 1, 22, 0x655542);
+                    g.drawStringBold(isOpen ? "^" : "v", arrowX + 8, btnY + 19, 0xffffff, true);
                 } else {
                     g.drawString("(Edit in .properties or chat)", x + w - 170, rowY + 20, 0xa09484, false);
                 }
@@ -1040,6 +1245,57 @@ public class PluginPanelUI {
             g.drawHorizontalLine(x, rowY + 31, w, 0x322b22);
             rowY += 32;
             extraIdx++;
+        }
+    }
+
+    private static void drawConfigDropdownOverlay(PluginGraphics g, PluginManager pm, int wellInnerX, int wellInnerW, int contentY, int contentH, int headerH) {
+        int[] b = getOpenDropdownBounds(pm);
+        if (b == null) return;
+        List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
+        if (items == null || b[4] >= items.size()) return;
+        PluginConfigItem item = items.get(b[4]);
+        String[] choices = item.getChoices();
+        if (choices == null || choices.length == 0) return;
+
+        int dropX = b[0];
+        int dropY = b[1];
+        int dropW = b[2];
+        int dropH = b[3];
+        int maxDropScroll = Math.max(0, choices.length * DROPDOWN_ROW_H + 2 - dropH);
+        if (dropdownScrollOffset > maxDropScroll) dropdownScrollOffset = maxDropScroll;
+        if (dropdownScrollOffset < 0) dropdownScrollOffset = 0;
+
+        g.fillRect(dropX, dropY, dropW, dropH, 0x1e1914, 248);
+        g.drawRect(dropX, dropY, dropW, dropH, 0x655542);
+
+        String currentVal = String.valueOf(pm.getConfigValue(configTarget, item));
+        int listW = (maxDropScroll > 0) ? (dropW - 8) : (dropW - 2);
+        try {
+            DrawingArea.setDrawingArea(dropY + dropH - 1, dropX + 1, dropX + 1 + listW, dropY + 1);
+            int optY = dropY + 1 - dropdownScrollOffset;
+            for (int ci = 0; ci < choices.length; ci++) {
+                if (optY + DROPDOWN_ROW_H >= dropY && optY <= dropY + dropH) {
+                    boolean selected = choices[ci].equalsIgnoreCase(currentVal);
+                    int bg = selected ? 0x3b3226 : ((ci % 2 == 0) ? 0x241f19 : 0x1e1914);
+                    g.fillRect(dropX + 1, optY, listW, DROPDOWN_ROW_H, bg, 255);
+                    g.drawHorizontalLine(dropX + 1, optY + DROPDOWN_ROW_H - 1, listW, 0x14100c);
+                    g.drawStringTruncated(choices[ci], dropX + 8, optY + 15, listW - 14, selected ? 0xffd700 : 0xffffff, selected);
+                }
+                optY += DROPDOWN_ROW_H;
+            }
+        } finally {
+            DrawingArea.defaultDrawingAreaSize();
+        }
+
+        if (maxDropScroll > 0) {
+            int trackX = dropX + dropW - 6;
+            int trackY = dropY + 2;
+            int trackH = dropH - 4;
+            g.fillRect(trackX, trackY, 4, trackH, 0x14100c, 255);
+            int thumbH = Math.max(10, (trackH * dropH) / (choices.length * DROPDOWN_ROW_H + 2));
+            int avail = Math.max(0, trackH - thumbH);
+            int thumbY = trackY + (avail * dropdownScrollOffset) / maxDropScroll;
+            g.fillRect(trackX, thumbY, 4, thumbH, 0x766654, 255);
         }
     }
 
@@ -1101,10 +1357,12 @@ public class PluginPanelUI {
                     scrollOffset = 0;
                     return true;
                 }
-                // Tab 2: Config
+                // Tab 2: Online Repo
                 if (cx >= contentX + (tabW * 2) && cx <= contentX + contentW) {
                     currentModalTab = 2;
+                    configTarget = null;
                     scrollOffset = 0;
+                    PluginRepoClient.ensureLoaded();
                     return true;
                 }
             } else {
@@ -1114,10 +1372,12 @@ public class PluginPanelUI {
                     scrollOffset = 0;
                     return true;
                 }
-                // Tab 2: Config
+                // Tab 2: Online Repo
                 if (cx >= contentX + tabW && cx <= contentX + contentW) {
                     currentModalTab = 2;
+                    configTarget = null;
                     scrollOffset = 0;
+                    PluginRepoClient.ensureLoaded();
                     return true;
                 }
             }
@@ -1181,7 +1441,8 @@ public class PluginPanelUI {
                     // CFG segment
                     if (cx >= groupX + 50 && cx <= groupX + groupW && cy >= btnY && cy <= btnY + btnH) {
                         configTarget = p;
-                        currentModalTab = 2;
+                        configReturnTab = 0;
+                        currentModalTab = 3;
                         scrollOffset = 0;
                         return true;
                     }
@@ -1214,7 +1475,8 @@ public class PluginPanelUI {
                         // CFG
                         if (cx >= groupX + 88 && cx <= groupX + groupW && cy >= btnY && cy <= btnY + btnH) {
                             configTarget = s;
-                            currentModalTab = 2;
+                            configReturnTab = 1;
+                            currentModalTab = 3;
                             scrollOffset = 0;
                             return true;
                         }
@@ -1229,7 +1491,8 @@ public class PluginPanelUI {
                         // CFG
                         if (cx >= groupX + 50 && cx <= groupX + groupW && cy >= btnY && cy <= btnY + btnH) {
                             configTarget = s;
-                            currentModalTab = 2;
+                            configReturnTab = 1;
+                            currentModalTab = 3;
                             scrollOffset = 0;
                             return true;
                         }
@@ -1238,36 +1501,88 @@ public class PluginPanelUI {
                 rowY += 38;
             }
         } else if (currentModalTab == 2) {
-            if (configTarget == null) {
-                if (cy < contentY + 26 || cy > contentY + contentH) {
-                    return true;
-                }
-                List<ClientPlugin> list = pm.getPlugins();
-                int rowY = contentY + 28 - scrollOffset;
-                for (ClientPlugin p : list) {
-                    if (rowY + 36 >= contentY + 26 && rowY <= contentY + contentH) {
-                        int btnW = 74;
-                        int btnX = wellInnerX + wellInnerW - btnW;
-                        int btnY = rowY + 1;
-                        int btnH = 36;
-                        if (cx >= btnX && cx <= btnX + btnW && cy >= btnY && cy <= btnY + btnH) {
-                            configTarget = p;
-                            scrollOffset = 0;
-                            return true;
+            if (cx >= wellInnerX + wellInnerW - 64 && cx <= wellInnerX + wellInnerW - 2
+                    && cy >= contentY + 2 && cy <= contentY + 24) {
+                PluginRepoClient.fetchIndexAsync(null);
+                return true;
+            }
+            if (cy < contentY + 26 || cy > contentY + contentH) {
+                return true;
+            }
+            List<PluginRepoClient.RepoEntry> entries = PluginRepoClient.getEntries();
+            if (entries == null || PluginRepoClient.getBusyEntryId() != null) {
+                return true;
+            }
+            int rowY = contentY + 28 - scrollOffset;
+            for (PluginRepoClient.RepoEntry entry : entries) {
+                if (rowY + 36 >= contentY + 26 && rowY <= contentY + contentH) {
+                    int btnW = 74;
+                    int btnX = wellInnerX + wellInnerW - btnW;
+                    int btnY = rowY + 1;
+                    int btnH = 36;
+                    if (cx >= btnX && cx <= btnX + btnW && cy >= btnY && cy <= btnY + btnH) {
+                        PluginRepoClient.InstallStatus status = PluginRepoClient.getInstallStatus(entry, pm);
+                        if (status == PluginRepoClient.InstallStatus.NOT_INSTALLED
+                                || status == PluginRepoClient.InstallStatus.UPDATE_AVAILABLE) {
+                            PluginRepoClient.installOrUpdateAsync(entry, pm, null);
+                        } else if (status == PluginRepoClient.InstallStatus.UP_TO_DATE) {
+                            PluginRepoClient.uninstall(entry, pm);
                         }
+                        return true;
                     }
-                    rowY += 38;
                 }
+                rowY += 38;
+            }
+        } else if (currentModalTab == 3) {
+            if (configTarget == null) {
+                currentModalTab = configReturnTab;
+                return true;
+            }
+            if (cx >= wellInnerX + wellInnerW - 58 && cx <= wellInnerX + wellInnerW - 2
+                    && cy >= contentY + 2 && cy <= contentY + 22) {
+                currentModalTab = configReturnTab;
+                configTarget = null;
+                scrollOffset = 0;
+                openDropdownKey = null;
+                dropdownScrollOffset = 0;
                 return true;
             }
 
-            List<PluginConfigItem> items = (configTarget instanceof ClientPlugin) ? ((ClientPlugin) configTarget).getConfigItems()
-                    : (configTarget instanceof ClientScript) ? ((ClientScript) configTarget).getConfigItems() : null;
+            List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
             if (items == null) return true;
 
             int headerH = getConfigHeaderHeight();
             if (cy < contentY + headerH || cy > contentY + contentH) {
+                openDropdownKey = null;
+                dropdownScrollOffset = 0;
                 return true;
+            }
+
+            // Handle open dropdown popup clicks first
+            int[] dropBounds = getOpenDropdownBounds(pm);
+            if (dropBounds != null) {
+                PluginConfigItem openItem = items.get(dropBounds[4]);
+                if (cx >= dropBounds[0] && cx <= dropBounds[0] + dropBounds[2]
+                        && cy >= dropBounds[1] && cy <= dropBounds[1] + dropBounds[3]) {
+                    String[] choices = openItem.getChoices();
+                    int idx = (cy - (dropBounds[1] + 1) + dropdownScrollOffset) / DROPDOWN_ROW_H;
+                    if (idx >= 0 && idx < choices.length) {
+                        pm.setConfigValue(configTarget, openItem, choices[idx]);
+                    }
+                    openDropdownKey = null;
+                    dropdownScrollOffset = 0;
+                    return true;
+                }
+                int headerDropX = wellInnerX + wellInnerW - DROPDOWN_WIDTH;
+                int headerRowY = contentY + headerH + 2 - scrollOffset + dropBounds[4] * 32;
+                if (cx >= headerDropX && cx <= headerDropX + DROPDOWN_WIDTH
+                        && cy >= headerRowY + 1 && cy <= headerRowY + 31) {
+                    openDropdownKey = null;
+                    dropdownScrollOffset = 0;
+                    return true;
+                }
+                openDropdownKey = null;
+                dropdownScrollOffset = 0;
             }
 
             int rowY = contentY + headerH + 2 - scrollOffset;
@@ -1307,6 +1622,24 @@ public class PluginPanelUI {
                             int currentVal = pm.getConfigInt(configTarget, item);
                             int nextVal = Math.min(item.getMaxValue(), currentVal + step);
                             pm.setConfigValue(configTarget, item, nextVal);
+                            return true;
+                        }
+                    } else if (item.getType() == PluginConfigItem.Type.CHOICE && item.getChoices() != null && item.getChoices().length > 0) {
+                        int dropX = wellInnerX + wellInnerW - DROPDOWN_WIDTH;
+                        if (cx >= dropX && cx <= dropX + DROPDOWN_WIDTH && cy >= btnY && cy <= btnY + btnH) {
+                            String[] choices = item.getChoices();
+                            openDropdownKey = item.getKey();
+                            String currentVal = String.valueOf(pm.getConfigValue(configTarget, item));
+                            int curIdx = 0;
+                            for (int ci = 0; ci < choices.length; ci++) {
+                                if (choices[ci].equalsIgnoreCase(currentVal)) {
+                                    curIdx = ci;
+                                    break;
+                                }
+                            }
+                            int visibleH = Math.min(DROPDOWN_MAX_VISIBLE, choices.length) * DROPDOWN_ROW_H + 2;
+                            int maxDropScroll = Math.max(0, choices.length * DROPDOWN_ROW_H + 2 - visibleH);
+                            dropdownScrollOffset = Math.min(maxDropScroll, Math.max(0, (curIdx - 2) * DROPDOWN_ROW_H));
                             return true;
                         }
                     }

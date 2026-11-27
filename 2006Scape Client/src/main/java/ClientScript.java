@@ -51,6 +51,10 @@ public abstract class ClientScript {
         return SemVer.parse(getVersion());
     }
 
+    public List<String> getCommandNames() {
+        return Collections.emptyList();
+    }
+
     public List<PluginConfigItem> getConfigItems() {
         return Collections.emptyList();
     }
@@ -71,6 +75,7 @@ public abstract class ClientScript {
         this.lastWaitTimedOut = false;
         this.timers.clear();
         this.status = "Starting";
+        ScriptLogger.log(getName(), "Started");
         onStart(ctx);
     }
 
@@ -81,17 +86,20 @@ public abstract class ClientScript {
         this.pendingWaitCondition = null;
         this.timers.clear();
         this.status = "Stopped";
+        ScriptLogger.log(getName(), "Stopped");
         onStop();
     }
 
     public final void pause() {
         this.paused = true;
         this.status = "Paused";
+        ScriptLogger.log(getName(), "Paused");
     }
 
     public final void resume() {
         this.paused = false;
         this.status = "Running";
+        ScriptLogger.log(getName(), "Resumed");
     }
 
     public boolean isRunning() {
@@ -107,7 +115,11 @@ public abstract class ClientScript {
     }
 
     public void setStatus(String status) {
-        this.status = status != null ? status : "Idle";
+        String next = status != null ? status : "Idle";
+        if (!next.equals(this.status)) {
+            ScriptLogger.log(getName(), "Status -> " + next);
+        }
+        this.status = next;
     }
 
     public long getRuntimeMs() {
@@ -124,7 +136,7 @@ public abstract class ClientScript {
     }
 
     /** Formats counts/XP >= 1,000 in compact K/M notation (e.g. 10000 -> 10K, 1500 -> 1.5K). */
-    protected static String formatCompactNumber(long value) {
+    public static String formatCompactNumber(long value) {
         if (value < 1000) {
             return String.valueOf(value);
         }
@@ -163,6 +175,7 @@ public abstract class ClientScript {
         } catch (Throwable t) {
             System.err.println("Exception in script " + getName() + ": " + t.getMessage());
             t.printStackTrace();
+            ScriptLogger.log(getName(), "ERROR: " + t.getClass().getSimpleName() + ": " + t.getMessage());
             status = "Error: " + t.getMessage();
             stop();
         }
@@ -217,7 +230,7 @@ public abstract class ClientScript {
         return lastWaitTimedOut;
     }
 
-    protected final void clearWait() {
+    public final void clearWait() {
         this.pendingWaitCondition = null;
     }
 

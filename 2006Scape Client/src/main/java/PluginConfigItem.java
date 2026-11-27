@@ -20,6 +20,7 @@ public class PluginConfigItem {
     private final String[] choices;
     private final int minValue;
     private final int maxValue;
+    private String visibleWhen;
 
     public PluginConfigItem(String key, String label, String description, boolean defaultValue) {
         this(key, label, description, Type.BOOLEAN, defaultValue, null, 0, 0);
@@ -78,6 +79,15 @@ public class PluginConfigItem {
 
     public int getMaxValue() {
         return maxValue;
+    }
+
+    public PluginConfigItem setVisibleWhen(String key) {
+        this.visibleWhen = key;
+        return this;
+    }
+
+    public String getVisibleWhen() {
+        return visibleWhen;
     }
 
     @Override

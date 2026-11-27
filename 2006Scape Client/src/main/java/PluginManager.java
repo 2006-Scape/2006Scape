@@ -10,7 +10,7 @@ import java.util.*;
 public class PluginManager {
 
     private static volatile PluginManager instance;
-    public static final String API_VERSION = "2.0.0";
+    public static final String API_VERSION = "1.0.0";
 
     private final Game game;
     private final PluginContext context;
@@ -92,8 +92,6 @@ public class PluginManager {
     private void registerBuiltIns() {
         registerPlugin(new MenuEntrySwapperPlugin());
         registerPlugin(new GroundItemsOverlayPlugin());
-        registerScript(new ChickenFeatherFarmerScript());
-        registerScript(new CowKillerScript());
     }
 
     public static boolean isApiCompatible(String minApiVersion) {
@@ -188,6 +186,10 @@ public class PluginManager {
         return Collections.unmodifiableList(new ArrayList<>(lastLoadErrors));
     }
 
+    public File getPluginBaseDir() {
+        return pluginBaseDir;
+    }
+
     public synchronized void loadExternal() {
         lastLoadErrors.clear();
         try {
@@ -208,7 +210,7 @@ public class PluginManager {
 
     public synchronized void reloadExternal() {
         // Stop active external scripts/plugins first
-        if (activeScript != null && !(activeScript instanceof ChickenFeatherFarmerScript) && !(activeScript instanceof CowKillerScript)) {
+        if (activeScript != null) {
             stopScript(activeScript);
         }
 
@@ -383,6 +385,15 @@ public class PluginManager {
             } catch (Throwable ignored) {}
         }
         return item.getDefaultValue();
+    }
+
+    public synchronized boolean isChatCommandsEnabled(Object target) {
+        if (target == null) return false;
+        String name = (target instanceof ClientPlugin) ? ((ClientPlugin) target).getName()
+                : (target instanceof ClientScript) ? ((ClientScript) target).getName() : "";
+        if (name.isEmpty()) return true;
+        String propKey = "config." + name.replace(' ', '_') + ".chatCommands";
+        return Boolean.parseBoolean(configProps.getProperty(propKey, "true"));
     }
 
     public synchronized boolean getConfigBoolean(Object target, PluginConfigItem item) {
@@ -734,34 +745,21 @@ public class PluginManager {
             return true;
         }
 
-        if ("feather".equalsIgnoreCase(cmd) || "featherfarmer".equalsIgnoreCase(cmd)) {
-            if (!isScriptsAvailable()) {
-                if (context != null) {
-                    context.sendClientMessage("Automation scripts are only available on World 1.");
-                }
-                return true;
-            }
-            for (ClientScript s : scripts) {
-                if (s instanceof ChickenFeatherFarmerScript) {
-                    if (s.isRunning()) {
-                        stopScript(s);
-                    } else {
-                        startScript(s);
+        // Script-defined :: commands (toggleable per script via chatCommands config)
+        for (ClientScript s : scripts) {
+            List<String> cmds = s.getCommandNames();
+            if (cmds == null || cmds.isEmpty()) continue;
+            for (String c : cmds) {
+                if (cmd.equalsIgnoreCase(c)) {
+                    if (!isChatCommandsEnabled(s)) {
+                        return false;
                     }
-                    return true;
-                }
-            }
-        }
-
-        if ("cow".equalsIgnoreCase(cmd) || "cows".equalsIgnoreCase(cmd) || "cowkiller".equalsIgnoreCase(cmd)) {
-            if (!isScriptsAvailable()) {
-                if (context != null) {
-                    context.sendClientMessage("Automation scripts are only available on World 1.");
-                }
-                return true;
-            }
-            for (ClientScript s : scripts) {
-                if (s instanceof CowKillerScript) {
+                    if (!isScriptsAvailable()) {
+                        if (context != null) {
+                            context.sendClientMessage("Automation scripts are only available on World 1.");
+                        }
+                        return true;
+                    }
                     if (s.isRunning()) {
                         stopScript(s);
                     } else {
@@ -774,7 +772,7 @@ public class PluginManager {
 
         // Pass to active plugins
         for (ClientPlugin p : plugins) {
-            if (p.isEnabled() && p.onCommand(cmd, args)) {
+            if (p.isEnabled() && isChatCommandsEnabled(p) && p.onCommand(cmd, args)) {
                 return true;
             }
         }

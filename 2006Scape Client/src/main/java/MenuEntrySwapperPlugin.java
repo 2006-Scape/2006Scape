@@ -12,6 +12,7 @@ public class MenuEntrySwapperPlugin extends ClientPlugin {
     private boolean swapTrade = true;
     private boolean swapPickpocket = true;
     private boolean swapTravel = true;
+    private boolean chatCommands = true;
     private String customRules = "";
 
     @Override
@@ -42,6 +43,7 @@ public class MenuEntrySwapperPlugin extends ClientPlugin {
         list.add(new PluginConfigItem("swapPickpocket", "Swap Pickpocket", "Promote 'Pickpocket' on NPCs", swapPickpocket));
         list.add(new PluginConfigItem("swapTravel", "Swap Travel", "Promote 'Travel'/'Pay-fare' on captains", swapTravel));
         list.add(new PluginConfigItem("customRules", "Custom Rules", "Comma-separated Option:Target pairs (e.g. Bury:Bones)", customRules));
+        list.add(new PluginConfigItem("chatCommands", "Chat Commands", "Allow ::swap / ::swapper in chat", chatCommands));
         return list;
     }
 
@@ -51,6 +53,7 @@ public class MenuEntrySwapperPlugin extends ClientPlugin {
         else if ("swapTrade".equals(key)) swapTrade = (Boolean) value;
         else if ("swapPickpocket".equals(key)) swapPickpocket = (Boolean) value;
         else if ("swapTravel".equals(key)) swapTravel = (Boolean) value;
+        else if ("chatCommands".equals(key)) chatCommands = (Boolean) value;
         else if ("customRules".equals(key)) customRules = (String) value;
     }
 

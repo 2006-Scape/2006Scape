@@ -19,6 +19,7 @@ public class ScriptInterpreter {
         public String version = "1.0.0";
         public String minApiVersion = "1.0.0";
         public String type = "script"; // "plugin" or "script"
+        public List<String> commands = new ArrayList<>();
         public List<PluginConfigItem> configItems = new ArrayList<>();
     }
 
@@ -41,26 +42,72 @@ public class ScriptInterpreter {
                     meta.version = comment.substring(8).trim();
                 } else if (comment.startsWith("@minApi")) {
                     meta.minApiVersion = comment.substring(7).trim();
+                } else if (comment.startsWith("@command")) {
+                    String rawCmds = comment.substring(8).trim();
+                    for (String c : rawCmds.split(",")) {
+                        String clean = c.trim();
+                        if (clean.startsWith("::")) clean = clean.substring(2).trim();
+                        if (!clean.isEmpty()) {
+                            meta.commands.add(clean.toLowerCase());
+                        }
+                    }
                 } else if (comment.startsWith("@config")) {
-                    // format: @config key|label|type|defaultValue
+                    // format: @config key|label|type|defaultValue[|extra][|when:otherKey]
                     String[] parts = comment.substring(7).trim().split("\\|");
-                    if (parts.length >= 4) {
+                    String visibleWhen = null;
+                    int partCount = parts.length;
+                    if (partCount >= 5 && parts[partCount - 1].trim().startsWith("when:")) {
+                        visibleWhen = parts[partCount - 1].trim().substring(5).trim();
+                        partCount--;
+                    }
+                    if (partCount >= 4) {
                         String key = parts[0].trim();
                         String label = parts[1].trim();
                         String typeStr = parts[2].trim().toLowerCase();
                         String defStr = parts[3].trim();
+                        PluginConfigItem item;
                         if ("bool".equals(typeStr) || "boolean".equals(typeStr)) {
-                            meta.configItems.add(new PluginConfigItem(key, label, "", Boolean.parseBoolean(defStr)));
+                            item = new PluginConfigItem(key, label, "", Boolean.parseBoolean(defStr));
                         } else if ("int".equals(typeStr) || "integer".equals(typeStr)) {
-                            meta.configItems.add(new PluginConfigItem(key, label, "", Integer.parseInt(defStr), 0, 100));
+                            int min = partCount >= 5 ? Integer.parseInt(parts[4].trim()) : 0;
+                            int max = partCount >= 6 ? Integer.parseInt(parts[5].trim()) : 100;
+                            item = new PluginConfigItem(key, label, "", Integer.parseInt(defStr), min, max);
+                        } else if ("choice".equals(typeStr) && partCount >= 5) {
+                            String[] choices = parts[4].split(",");
+                            for (int ci = 0; ci < choices.length; ci++) {
+                                choices[ci] = choices[ci].trim();
+                            }
+                            item = new PluginConfigItem(key, label, "", defStr, choices);
                         } else {
-                            meta.configItems.add(new PluginConfigItem(key, label, "", defStr));
+                            item = new PluginConfigItem(key, label, "", defStr);
                         }
+                        if (visibleWhen != null && !visibleWhen.isEmpty()) {
+                            item.setVisibleWhen(visibleWhen);
+                        }
+                        meta.configItems.add(item);
                     }
                 }
             } else if (!trimmed.isEmpty()) {
                 // First non-comment line, stop header parsing
                 break;
+            }
+        }
+        if (!meta.commands.isEmpty()) {
+            boolean hasToggle = false;
+            for (PluginConfigItem item : meta.configItems) {
+                if ("chatCommands".equals(item.getKey())) {
+                    hasToggle = true;
+                    break;
+                }
+            }
+            if (!hasToggle) {
+                StringBuilder cmdLabel = new StringBuilder();
+                for (int i = 0; i < meta.commands.size(); i++) {
+                    if (i > 0) cmdLabel.append(", ");
+                    cmdLabel.append("::").append(meta.commands.get(i));
+                }
+                meta.configItems.add(new PluginConfigItem("chatCommands", "Chat Commands",
+                        "Allow " + cmdLabel + " in chat", true));
             }
         }
         return meta;
@@ -177,6 +224,14 @@ public class ScriptInterpreter {
      */
     public static Environment compile(String source) {
         Environment env = new Environment();
+        env.setVariable("Math", Math.class);
+        env.setVariable("System", System.class);
+        env.setVariable("RSColors", RSColors.class);
+        env.setVariable("ItemID", ItemID.class);
+        env.setVariable("SkillID", SkillID.class);
+        env.setVariable("NpcID", NpcID.class);
+        env.setVariable("ObjectID", ObjectID.class);
+        env.setVariable("PluginContext", PluginContext.class);
         String cleaned = cleanComments(source);
         Scope globalScope = new Scope(env.globals, true);
 
@@ -296,32 +351,22 @@ public class ScriptInterpreter {
 
             // Check control statements
             if (block.startsWith("if", pos) && !Character.isJavaIdentifierPart(block.charAt(pos + 2))) {
+                pos = executeIfStatement(block, pos, scope, env);
+                continue;
+            }
+
+            if (block.startsWith("while", pos) && (pos + 5 == len || !Character.isJavaIdentifierPart(block.charAt(pos + 5)))) {
                 int openParen = block.indexOf('(', pos);
                 int closeParen = findMatchingParen(block, openParen);
                 String condStr = block.substring(openParen + 1, closeParen);
-                boolean cond = isTruthy(evalExpression(condStr, scope, env));
-
                 int openBrace = block.indexOf('{', closeParen);
                 int closeBrace = findMatchingBrace(block, openBrace);
-                String thenBlock = block.substring(openBrace + 1, closeBrace);
-
-                int nextPos = closeBrace + 1;
-                while (nextPos < len && Character.isWhitespace(block.charAt(nextPos))) nextPos++;
-
-                String elseBlock = null;
-                if (nextPos + 4 <= len && block.startsWith("else", nextPos) && (nextPos + 4 == len || !Character.isJavaIdentifierPart(block.charAt(nextPos + 4)))) {
-                    int elseBrace = block.indexOf('{', nextPos);
-                    int elseClose = findMatchingBrace(block, elseBrace);
-                    elseBlock = block.substring(elseBrace + 1, elseClose);
-                    nextPos = elseClose + 1;
+                String loopBlock = block.substring(openBrace + 1, closeBrace);
+                int guard = 0;
+                while (guard++ < 1000 && isTruthy(evalExpression(condStr, scope, env))) {
+                    executeBlock(loopBlock, scope, env);
                 }
-
-                if (cond) {
-                    executeBlock(thenBlock, scope, env);
-                } else if (elseBlock != null) {
-                    executeBlock(elseBlock, scope, env);
-                }
-                pos = nextPos;
+                pos = closeBrace + 1;
                 continue;
             }
 
@@ -345,6 +390,70 @@ public class ScriptInterpreter {
         return null;
     }
 
+    private static int executeIfStatement(String block, int pos, Scope scope, Environment env) {
+        int len = block.length();
+        int openParen = block.indexOf('(', pos);
+        int closeParen = findMatchingParen(block, openParen);
+        String condStr = block.substring(openParen + 1, closeParen);
+        boolean cond = isTruthy(evalExpression(condStr, scope, env));
+
+        int openBrace = block.indexOf('{', closeParen);
+        int closeBrace = findMatchingBrace(block, openBrace);
+        String thenBlock = block.substring(openBrace + 1, closeBrace);
+
+        if (cond) {
+            executeBlock(thenBlock, scope, env);
+            return skipElseChain(block, closeBrace + 1);
+        }
+
+        int nextPos = closeBrace + 1;
+        while (nextPos < len && Character.isWhitespace(block.charAt(nextPos))) nextPos++;
+
+        if (nextPos + 4 <= len && block.startsWith("else", nextPos)
+                && (nextPos + 4 == len || !Character.isJavaIdentifierPart(block.charAt(nextPos + 4)))) {
+            int afterElse = nextPos + 4;
+            while (afterElse < len && Character.isWhitespace(block.charAt(afterElse))) afterElse++;
+            if (afterElse + 2 <= len && block.startsWith("if", afterElse)
+                    && (afterElse + 2 == len || !Character.isJavaIdentifierPart(block.charAt(afterElse + 2)))) {
+                return executeIfStatement(block, afterElse, scope, env);
+            }
+            int elseBrace = block.indexOf('{', afterElse);
+            int elseClose = findMatchingBrace(block, elseBrace);
+            String elseBlock = block.substring(elseBrace + 1, elseClose);
+            executeBlock(elseBlock, scope, env);
+            return elseClose + 1;
+        }
+
+        return nextPos;
+    }
+
+    private static int skipElseChain(String block, int pos) {
+        int len = block.length();
+        while (pos < len) {
+            int nextPos = pos;
+            while (nextPos < len && Character.isWhitespace(block.charAt(nextPos))) nextPos++;
+            if (nextPos + 4 <= len && block.startsWith("else", nextPos)
+                    && (nextPos + 4 == len || !Character.isJavaIdentifierPart(block.charAt(nextPos + 4)))) {
+                int afterElse = nextPos + 4;
+                while (afterElse < len && Character.isWhitespace(block.charAt(afterElse))) afterElse++;
+                if (afterElse + 2 <= len && block.startsWith("if", afterElse)
+                        && (afterElse + 2 == len || !Character.isJavaIdentifierPart(block.charAt(afterElse + 2)))) {
+                    int openParen = block.indexOf('(', afterElse);
+                    int closeParen = findMatchingParen(block, openParen);
+                    int openBrace = block.indexOf('{', closeParen);
+                    int closeBrace = findMatchingBrace(block, openBrace);
+                    pos = closeBrace + 1;
+                    continue;
+                }
+                int elseBrace = block.indexOf('{', afterElse);
+                int elseClose = findMatchingBrace(block, elseBrace);
+                return elseClose + 1;
+            }
+            return pos;
+        }
+        return pos;
+    }
+
     private static int findMatchingParen(String s, int openIndex) {
         int depth = 1;
         for (int i = openIndex + 1; i < s.length(); i++) {
@@ -360,6 +469,30 @@ public class ScriptInterpreter {
 
     private static void executeStatement(String stmt, Scope scope, Environment env) {
         if (stmt == null || stmt.isEmpty()) return;
+
+        // Compound assignment: += or -=
+        int plusEq = stmt.indexOf("+=");
+        int minusEq = stmt.indexOf("-=");
+        if (plusEq != -1 || minusEq != -1) {
+            boolean isAdd = plusEq != -1 && (minusEq == -1 || plusEq < minusEq);
+            int opIdx = isAdd ? plusEq : minusEq;
+            String varName = stmt.substring(0, opIdx).trim();
+            String right = stmt.substring(opIdx + 2).trim();
+            Object cur = scope.get(varName);
+            Object rhs = evalExpression(right, scope, env);
+            if (isAdd && (cur instanceof String || rhs instanceof String)) {
+                scope.set(varName, String.valueOf(cur) + String.valueOf(rhs));
+            } else if (isIntegral(cur) && isIntegral(rhs)) {
+                long res = isAdd ? (((Number) cur).longValue() + ((Number) rhs).longValue())
+                        : (((Number) cur).longValue() - ((Number) rhs).longValue());
+                scope.set(varName, toIntegralResult(cur, rhs, res));
+            } else {
+                double a = toDouble(cur);
+                double b = toDouble(rhs);
+                scope.set(varName, isAdd ? (a + b) : (a - b));
+            }
+            return;
+        }
 
         // Check for variable declaration: var x = ..., int x = ..., String s = ...
         int eqIndex = stmt.indexOf('=');
@@ -469,21 +602,30 @@ public class ScriptInterpreter {
             if (a instanceof String || b instanceof String) {
                 return String.valueOf(a) + String.valueOf(b);
             }
+            if (isIntegral(a) && isIntegral(b)) {
+                return toIntegralResult(a, b, ((Number) a).longValue() + ((Number) b).longValue());
+            }
             return toDouble(a) + toDouble(b);
         }
         int subIdx = findTopLevelOp(expr, "-");
         if (subIdx != -1 && subIdx > 0 && !isOperator(expr.charAt(subIdx - 1))) {
-            double a = toDouble(evalExpression(expr.substring(0, subIdx), scope, env));
-            double b = toDouble(evalExpression(expr.substring(subIdx + 1), scope, env));
-            return a - b;
+            Object a = evalExpression(expr.substring(0, subIdx), scope, env);
+            Object b = evalExpression(expr.substring(subIdx + 1), scope, env);
+            if (isIntegral(a) && isIntegral(b)) {
+                return toIntegralResult(a, b, ((Number) a).longValue() - ((Number) b).longValue());
+            }
+            return toDouble(a) - toDouble(b);
         }
 
         // Multiplication & Division: * and /
         int mulIdx = findTopLevelOp(expr, "*");
         if (mulIdx != -1) {
-            double a = toDouble(evalExpression(expr.substring(0, mulIdx), scope, env));
-            double b = toDouble(evalExpression(expr.substring(mulIdx + 1), scope, env));
-            return a * b;
+            Object a = evalExpression(expr.substring(0, mulIdx), scope, env);
+            Object b = evalExpression(expr.substring(mulIdx + 1), scope, env);
+            if (isIntegral(a) && isIntegral(b)) {
+                return toIntegralResult(a, b, ((Number) a).longValue() * ((Number) b).longValue());
+            }
+            return toDouble(a) * toDouble(b);
         }
         int divIdx = findTopLevelOp(expr, "/");
         if (divIdx != -1) {
@@ -510,6 +652,9 @@ public class ScriptInterpreter {
         if ("false".equalsIgnoreCase(expr)) return Boolean.FALSE;
         if ("null".equalsIgnoreCase(expr)) return null;
 
+        if (expr.matches("^0[xX][0-9a-fA-F]+$")) {
+            return (int) Long.parseLong(expr.substring(2), 16);
+        }
         if (expr.matches("^-?\\d+$")) {
             try {
                 return Integer.parseInt(expr);
@@ -634,7 +779,9 @@ public class ScriptInterpreter {
 
     private static Object invokeMethod(Object target, String methodName, List<Object> args) {
         if (target == null) return null;
-        Class<?> clazz = target.getClass();
+        boolean isStaticClass = target instanceof Class<?>;
+        Class<?> clazz = isStaticClass ? (Class<?>) target : target.getClass();
+        Object invokeTarget = isStaticClass ? null : target;
 
         // 1. Exact fixed-arity match
         for (Method m : clazz.getMethods()) {
@@ -646,7 +793,7 @@ public class ScriptInterpreter {
                         convertedArgs[i] = convertArg(args.get(i), pTypes[i]);
                     }
                     m.setAccessible(true);
-                    return m.invoke(target, convertedArgs);
+                    return m.invoke(invokeTarget, convertedArgs);
                 } catch (Throwable ignored) {
                 }
             }
@@ -671,7 +818,7 @@ public class ScriptInterpreter {
                     }
                     convertedArgs[fixedCount] = varArray;
                     m.setAccessible(true);
-                    return m.invoke(target, convertedArgs);
+                    return m.invoke(invokeTarget, convertedArgs);
                 } catch (Throwable ignored) {
                 }
             }
@@ -717,23 +864,26 @@ public class ScriptInterpreter {
 
     private static Object getProperty(Object target, String propertyName) {
         if (target == null) return null;
+        boolean isStaticClass = target instanceof Class<?>;
+        Class<?> clazz = isStaticClass ? (Class<?>) target : target.getClass();
+        Object fieldTarget = isStaticClass ? null : target;
         try {
             // First check public field
-            java.lang.reflect.Field f = target.getClass().getField(propertyName);
+            java.lang.reflect.Field f = clazz.getField(propertyName);
             f.setAccessible(true);
-            return f.get(target);
+            return f.get(fieldTarget);
         } catch (Throwable ignored) {
         }
         // Try getter method getX() or isX()
         String cap = Character.toUpperCase(propertyName.charAt(0)) + propertyName.substring(1);
         try {
-            Method m = target.getClass().getMethod("get" + cap);
-            return m.invoke(target);
+            Method m = clazz.getMethod("get" + cap);
+            return m.invoke(fieldTarget);
         } catch (Throwable ignored) {
         }
         try {
-            Method m = target.getClass().getMethod("is" + cap);
-            return m.invoke(target);
+            Method m = clazz.getMethod("is" + cap);
+            return m.invoke(fieldTarget);
         } catch (Throwable ignored) {
         }
         return null;
@@ -745,6 +895,17 @@ public class ScriptInterpreter {
         if (o instanceof Number) return ((Number) o).doubleValue() != 0;
         if (o instanceof String) return !((String) o).isEmpty();
         return true;
+    }
+
+    private static boolean isIntegral(Object o) {
+        return o instanceof Integer || o instanceof Long;
+    }
+
+    private static Number toIntegralResult(Object a, Object b, long value) {
+        if (a instanceof Long || b instanceof Long || value > Integer.MAX_VALUE || value < Integer.MIN_VALUE) {
+            return value;
+        }
+        return (int) value;
     }
 
     private static double toDouble(Object o) {
@@ -800,6 +961,14 @@ public class ScriptInterpreter {
         @Override
         public List<PluginConfigItem> getConfigItems() {
             return metadata.configItems;
+        }
+
+        @Override
+        public void onConfigChanged(String key, Object value) {
+            env.setVariable(key, value);
+            if (env.hasFunction("onConfigChanged")) {
+                env.invoke("onConfigChanged", key, value);
+            }
         }
 
         @Override
@@ -932,8 +1101,21 @@ public class ScriptInterpreter {
         }
 
         @Override
+        public List<String> getCommandNames() {
+            return metadata.commands;
+        }
+
+        @Override
         public List<PluginConfigItem> getConfigItems() {
             return metadata.configItems;
+        }
+
+        @Override
+        public void onConfigChanged(String key, Object value) {
+            env.setVariable(key, value);
+            if (env.hasFunction("onConfigChanged")) {
+                env.invoke("onConfigChanged", key, value);
+            }
         }
 
         @Override

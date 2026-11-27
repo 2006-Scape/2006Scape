@@ -1,4 +1,5 @@
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -932,15 +933,15 @@ public class PluginContext {
         if (startLx < 0 || startLx >= 104 || startLy < 0 || startLy >= 104) return false;
         if (targetLx < 0 || targetLx >= 104 || targetLy < 0 || targetLy >= 104) return false;
 
-        int rad = Math.min(25, maxDistance);
+        int rad = Math.min(45, maxDistance);
         int minX = Math.max(0, startLx - rad);
         int maxX = Math.min(103, startLx + rad);
         int minY = Math.max(0, startLy - rad);
         int maxY = Math.min(103, startLy + rad);
 
         boolean[][] visited = new boolean[104][104];
-        int[] queueX = new int[512];
-        int[] queueY = new int[512];
+        int[] queueX = new int[104 * 104];
+        int[] queueY = new int[104 * 104];
         int head = 0;
         int tail = 0;
 
@@ -955,7 +956,7 @@ public class PluginContext {
                 {1, 1}, {-1, 1}, {1, -1}, {-1, -1}
         };
 
-        while (head != tail && iterations++ < 500) {
+        while (head != tail && iterations++ < 6000) {
             int cx = queueX[head];
             int cy = queueY[head];
             head = (head + 1) % queueX.length;
@@ -1101,7 +1102,9 @@ public class PluginContext {
         }
         int myLx = getPlayerLocalX();
         int myLy = getPlayerLocalY();
-        return game.doWalkTo(0, 0, 0, 0, myLy, 0, 0, destLy, myLx, true, destLx);
+        boolean ok = game.doWalkTo(0, 0, 0, 0, myLy, 0, 0, destLy, myLx, true, destLx);
+        ScriptLogger.logActiveAction("walkTo(" + worldX + ", " + worldY + ") -> " + ok);
+        return ok;
     }
 
     /**
@@ -1513,6 +1516,7 @@ public class PluginContext {
         game.menuActionCmd3[slot] = cmd3;
         game.menuActionRow = slot + 1;
         game.doAction(slot);
+        ScriptLogger.logActiveAction("menuAction('" + name + "', id=" + actionId + ", cmd1=" + cmd1 + ", cmd2=" + cmd2 + ", cmd3=" + cmd3 + ")");
     }
 
     // =========================================================================
@@ -2377,6 +2381,21 @@ public class PluginContext {
         return nextWp != null && nextWp.length >= 2 && walkToSmart(nextWp[0], nextWp[1]);
     }
 
+    public WorldArea createArea(int x1, int y1, int x2, int y2) {
+        return new WorldArea(x1, y1, x2, y2);
+    }
+
+    public boolean walkPathCoords(int arrivalRadius, int... coords) {
+        if (coords == null || coords.length < 2) return false;
+        int count = coords.length / 2;
+        int[][] waypoints = new int[count][2];
+        for (int i = 0; i < count; i++) {
+            waypoints[i][0] = coords[i * 2];
+            waypoints[i][1] = coords[i * 2 + 1];
+        }
+        return walkPath(arrivalRadius, waypoints);
+    }
+
     public boolean walkPath(int[]... waypoints) {
         return walkPath(2, waypoints);
     }
@@ -2385,21 +2404,31 @@ public class PluginContext {
      * Computes a collision-aware BFS path of world {x, y} tiles from the player to the target.
      */
     public List<int[]> findPath(int targetWorldX, int targetWorldY, int maxSearchRadius) {
+        return findPath(targetWorldX, targetWorldY, maxSearchRadius, false);
+    }
+
+    /**
+     * Computes a collision-aware BFS path, optionally returning the closest reachable partial path
+     * when the target is outside the search radius or blocked by an obstacle.
+     */
+    public List<int[]> findPath(int targetWorldX, int targetWorldY, int maxSearchRadius, boolean allowPartial) {
         if (!isLoggedIn()) return Collections.emptyList();
         int startLx = getPlayerLocalX();
         int startLy = getPlayerLocalY();
         int targetLx = targetWorldX - game.baseX;
         int targetLy = targetWorldY - game.baseY;
         if (startLx < 0 || startLx >= 104 || startLy < 0 || startLy >= 104) return Collections.emptyList();
-        if (targetLx < 0 || targetLx >= 104 || targetLy < 0 || targetLy >= 104) return Collections.emptyList();
+        if (!allowPartial && (targetLx < 0 || targetLx >= 104 || targetLy < 0 || targetLy >= 104)) {
+            return Collections.emptyList();
+        }
         if (startLx == targetLx && startLy == targetLy) return Collections.emptyList();
 
-        int rad = Math.max(5, Math.min(30, maxSearchRadius));
+        int rad = Math.max(5, Math.min(55, maxSearchRadius));
         int minX = Math.max(0, startLx - rad);
         int maxX = Math.min(103, startLx + rad);
         int minY = Math.max(0, startLy - rad);
         int maxY = Math.min(103, startLy + rad);
-        if (targetLx < minX || targetLx > maxX || targetLy < minY || targetLy > maxY) {
+        if (!allowPartial && (targetLx < minX || targetLx > maxX || targetLy < minY || targetLy > maxY)) {
             return Collections.emptyList();
         }
 
@@ -2413,8 +2442,8 @@ public class PluginContext {
             }
         }
 
-        int[] queueX = new int[2048];
-        int[] queueY = new int[2048];
+        int[] queueX = new int[104 * 104];
+        int[] queueY = new int[104 * 104];
         int head = 0;
         int tail = 0;
         queueX[tail] = startLx;
@@ -2428,15 +2457,29 @@ public class PluginContext {
         };
 
         boolean found = false;
+        int bestX = startLx;
+        int bestY = startLy;
+        long bestDistSq = (long) (startLx - targetLx) * (startLx - targetLx)
+                + (long) (startLy - targetLy) * (startLy - targetLy);
         int iterations = 0;
-        while (head != tail && iterations++ < 2000) {
+        while (head != tail && iterations++ < 9500) {
             int cx = queueX[head];
             int cy = queueY[head];
             head = (head + 1) % queueX.length;
 
             if (cx == targetLx && cy == targetLy) {
                 found = true;
+                bestX = cx;
+                bestY = cy;
                 break;
+            }
+
+            long distSq = (long) (cx - targetLx) * (cx - targetLx)
+                    + (long) (cy - targetLy) * (cy - targetLy);
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq;
+                bestX = cx;
+                bestY = cy;
             }
 
             int cWorldX = cx + game.baseX;
@@ -2457,11 +2500,13 @@ public class PluginContext {
             }
         }
 
-        if (!found) return Collections.emptyList();
+        if (!found && (!allowPartial || (bestX == startLx && bestY == startLy))) {
+            return Collections.emptyList();
+        }
 
         List<int[]> reversed = new ArrayList<>();
-        int curX = targetLx;
-        int curY = targetLy;
+        int curX = found ? targetLx : bestX;
+        int curY = found ? targetLy : bestY;
         while (curX != startLx || curY != startLy) {
             reversed.add(new int[]{curX + game.baseX, curY + game.baseY});
             int px = parentX[curX][curY];
@@ -2477,35 +2522,28 @@ public class PluginContext {
 
     private volatile List<int[]> lastComputedPath = Collections.emptyList();
     private long lastAutoDoorTime = 0;
+    private int committedGoalX = -1;
+    private int committedGoalY = -1;
+    private int committedTargetX = -1;
+    private int committedTargetY = -1;
+    private long committedGoalTimeMs = 0;
+    private int committedLastPlayerX = -1;
+    private int committedLastPlayerY = -1;
+    private List<int[]> activeWebRoute = Collections.emptyList();
+    private int activeWebRouteIndex = 0;
+    private int activeWebTargetX = -1;
+    private int activeWebTargetY = -1;
 
     public List<int[]> getLastComputedPath() {
         return lastComputedPath;
     }
 
     /**
-     * Walks toward a destination using local collision-aware BFS to route around obstacles.
+     * Walks toward a destination using local collision-aware BFS to route around obstacles,
+     * stepping in 14-tile chunks when the destination is far away or outside the local region.
      */
     public boolean walkToSmart(int targetWorldX, int targetWorldY) {
-        if (!isLoggedIn()) return false;
-        int dist = distanceTo(targetWorldX, targetWorldY);
-        if (dist <= 16 && canReach(targetWorldX, targetWorldY, 18, false)) {
-            return walkTo(targetWorldX, targetWorldY);
-        }
-
-        List<int[]> path = findPath(targetWorldX, targetWorldY, 25);
-        if (!path.isEmpty()) {
-            int[] best = path.get(0);
-            for (int[] step : path) {
-                if (distanceTo(step[0], step[1]) <= 14) {
-                    best = step;
-                } else {
-                    break;
-                }
-            }
-            return walkTo(best[0], best[1]);
-        }
-
-        return walkTo(targetWorldX, targetWorldY);
+        return walkToSmartInternal(targetWorldX, targetWorldY, false);
     }
 
     /**
@@ -2530,13 +2568,90 @@ public class PluginContext {
      * Walks toward a destination using BFS, automatically opening closed doors/gates if blocked.
      */
     public boolean walkToSmartOrOpenDoors(int targetWorldX, int targetWorldY) {
+        return walkToSmartInternal(targetWorldX, targetWorldY, true);
+    }
+
+    private boolean walkToSmartInternal(int targetWorldX, int targetWorldY, boolean openDoors) {
         if (!isLoggedIn()) return false;
         int dist = distanceTo(targetWorldX, targetWorldY);
         if (dist <= 16 && canReach(targetWorldX, targetWorldY, 18, false)) {
+            committedGoalX = -1;
+            activeWebRoute = Collections.emptyList();
             return walkTo(targetWorldX, targetWorldY);
         }
-        List<int[]> path = findPath(targetWorldX, targetWorldY, 25);
+
+        // For long-distance or cross-river routes, follow a sticky F2P road/bridge route monotonically
+        int effectiveTargetX = targetWorldX;
+        int effectiveTargetY = targetWorldY;
+        if (dist > 22 && !canReach(targetWorldX, targetWorldY, 28, false)) {
+            if (activeWebRoute.isEmpty() || activeWebTargetX != targetWorldX || activeWebTargetY != targetWorldY) {
+                activeWebRoute = WorldWebWalker.findRoute(this, getPlayerX(), getPlayerY(), targetWorldX, targetWorldY);
+                activeWebRouteIndex = 0;
+                activeWebTargetX = targetWorldX;
+                activeWebTargetY = targetWorldY;
+            }
+            if (!activeWebRoute.isEmpty()) {
+                int curX = getPlayerX();
+                int curY = getPlayerY();
+                while (activeWebRouteIndex < activeWebRoute.size()) {
+                    int[] wp = activeWebRoute.get(activeWebRouteIndex);
+                    int wpDist = distanceTo(wp[0], wp[1]);
+                    if (wpDist <= 8) {
+                        activeWebRouteIndex++;
+                        continue;
+                    }
+                    if (activeWebRouteIndex + 1 < activeWebRoute.size() && wpDist < 25
+                            && canReach(wp[0], wp[1], 25, false)) {
+                        int[] next = activeWebRoute.get(activeWebRouteIndex + 1);
+                        long dot = (long) (curX - wp[0]) * (next[0] - wp[0])
+                                + (long) (curY - wp[1]) * (next[1] - wp[1]);
+                        if (dot > 0) {
+                            activeWebRouteIndex++;
+                            continue;
+                        }
+                    }
+                    break;
+                }
+                if (activeWebRouteIndex < activeWebRoute.size()) {
+                    effectiveTargetX = activeWebRoute.get(activeWebRouteIndex)[0];
+                    effectiveTargetY = activeWebRoute.get(activeWebRouteIndex)[1];
+                }
+            }
+        } else {
+            activeWebRoute = Collections.emptyList();
+        }
+
+        // Hysteresis: keep walking toward committed partial goal while making progress to avoid oscillation
+        long now = System.currentTimeMillis();
+        int px = getPlayerX();
+        int py = getPlayerY();
+        if (committedGoalX != -1
+                && committedTargetX == targetWorldX && committedTargetY == targetWorldY
+                && (now - committedGoalTimeMs) < 4500
+                && distanceTo(committedGoalX, committedGoalY) > 3
+                && (px != committedLastPlayerX || py != committedLastPlayerY)) {
+            committedLastPlayerX = px;
+            committedLastPlayerY = py;
+            return walkTo(committedGoalX, committedGoalY);
+        }
+
+        // Local/partial BFS up to 50 tiles
+        List<int[]> path = findPath(effectiveTargetX, effectiveTargetY, 50, true);
         if (!path.isEmpty()) {
+            int[] end = path.get(path.size() - 1);
+            boolean reachedEndOfPartial = (end[0] != effectiveTargetX || end[1] != effectiveTargetY)
+                    && distanceTo(end[0], end[1]) <= 2;
+            if (reachedEndOfPartial) {
+                if (openDoors && (now - lastAutoDoorTime) > 2500) {
+                    if (openNearestClosedDoor(8)) {
+                        return true;
+                    }
+                }
+                if (distanceTo(effectiveTargetX, effectiveTargetY) <= 16) {
+                    committedGoalX = -1;
+                    return walkTo(effectiveTargetX, effectiveTargetY);
+                }
+            }
             int[] best = path.get(0);
             for (int[] step : path) {
                 if (distanceTo(step[0], step[1]) <= 14) {
@@ -2545,14 +2660,22 @@ public class PluginContext {
                     break;
                 }
             }
+            committedGoalX = best[0];
+            committedGoalY = best[1];
+            committedTargetX = targetWorldX;
+            committedTargetY = targetWorldY;
+            committedGoalTimeMs = now;
+            committedLastPlayerX = px;
+            committedLastPlayerY = py;
             return walkTo(best[0], best[1]);
         }
-        if (dist <= 25 && (System.currentTimeMillis() - lastAutoDoorTime) > 2500) {
-            if (openNearestClosedDoor(12)) {
+
+        if (openDoors && (now - lastAutoDoorTime) > 2500) {
+            if (openNearestClosedDoor(dist <= 25 ? 12 : 6)) {
                 return true;
             }
         }
-        return walkTo(targetWorldX, targetWorldY);
+        return walkTo(effectiveTargetX, effectiveTargetY);
     }
 
     public boolean climb(String action) {

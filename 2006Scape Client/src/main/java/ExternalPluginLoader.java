@@ -31,8 +31,6 @@ public class ExternalPluginLoader {
         if (!pluginsDir.exists()) pluginsDir.mkdirs();
         if (!scriptsDir.exists()) scriptsDir.mkdirs();
 
-        copySampleScriptsIfMissing(scriptsDir);
-
         // Load plugins directory
         loadDirectory(pluginsDir, "plugin", container);
 
@@ -40,35 +38,6 @@ public class ExternalPluginLoader {
         loadDirectory(scriptsDir, "script", container);
 
         return container;
-    }
-
-    private static void copySampleScriptsIfMissing(File scriptsDir) {
-        try (InputStream manifestStream = ExternalPluginLoader.class.getResourceAsStream("/scripts/samples.txt")) {
-            if (manifestStream == null) return;
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(manifestStream))) {
-                String line;
-                while ((line = br.readLine()) != null) {
-                    String fileName = line.trim();
-                    if (fileName.isEmpty() || fileName.startsWith("#")) continue;
-                    File target = new File(scriptsDir, fileName);
-                    if (target.exists()) continue;
-                    try (InputStream src = ExternalPluginLoader.class.getResourceAsStream("/scripts/" + fileName)) {
-                        if (src == null) continue;
-                        try (FileOutputStream out = new FileOutputStream(target)) {
-                            byte[] buf = new byte[4096];
-                            int read;
-                            while ((read = src.read(buf)) != -1) {
-                                out.write(buf, 0, read);
-                            }
-                        }
-                    } catch (IOException e) {
-                        System.err.println("Failed to copy sample script " + fileName + ": " + e.getMessage());
-                    }
-                }
-            }
-        } catch (IOException e) {
-            System.err.println("Failed to read sample script manifest: " + e.getMessage());
-        }
     }
 
     private static void loadDirectory(File dir, String defaultType, LoadedContainer container) {
