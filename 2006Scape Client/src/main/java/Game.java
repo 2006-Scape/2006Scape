@@ -28,6 +28,7 @@ import java.text.DecimalFormatSymbols;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.CRC32;
 
 /**
@@ -1068,6 +1069,11 @@ public class Game extends RSApplet {
 				}
 			}
 			if (class9_1.type == 0) {
+				// Remember the scrollable container under the mouse (scrollbar included) for mouse wheel scrolling,
+				// set before recursing so a nested scrollable container takes priority over its parent
+				if (class9_1.scrollMax > class9_1.height && k >= i2 && k < i2 + class9_1.width + 16 && i1 >= j2 && i1 < j2 + class9_1.height) {
+					wheelScrollTarget = class9_1;
+				}
 				buildInterfaceMenu(i2, class9_1, k, j2, i1, class9_1.scrollPosition);
 				if (class9_1.scrollMax > class9_1.height) {
 					method65(i2 + class9_1.width, class9_1.height, k, i1, class9_1, j2, true, class9_1.scrollMax);
@@ -5921,8 +5927,12 @@ public class Game extends RSApplet {
 
 	public void processRightClick() {
 		if (activeInterfaceType != 0) {
+			// Drop wheel input while dragging so it does not all apply at once when the drag ends
+			pendingWheelScrollNotches.set(0);
 			return;
 		}
+		wheelScrollTarget = null;
+		wheelScrollChatHistory = false;
 		menuActionName[0] = "Cancel";
 		menuActionID[0] = 1107;
 		menuActionRow = 1;
@@ -5932,6 +5942,7 @@ public class Game extends RSApplet {
 			if (anInt886 != anInt1026) {
 				anInt1026 = anInt886;
 			}
+			processWheelScrolling();
 			return;
 		}
 		buildSplitPrivateChatMenu();
@@ -5972,6 +5983,12 @@ public class Game extends RSApplet {
 			inputTaken = true;
 			anInt1039 = anInt886;
 		}
+		// Chat history is only drawn when no prompt or dialogue is in the chat area (same checks as drawChatArea)
+		if (!messagePromptRaised && inputDialogState != 1 && inputDialogState != 2 && aString844 == null && backDialogID == -1 && dialogID == -1
+				&& super.mouseX > 17 && super.mouseY > 357 && super.mouseX < 496 && super.mouseY < 434) {
+			wheelScrollChatHistory = true;
+		}
+		processWheelScrolling();
 		processMinimapActions();
 		boolean flag = false;
 		while (!flag) {
@@ -12908,8 +12925,61 @@ public class Game extends RSApplet {
 		tabAreaAltered = true;
 	}
 
+	/**
+	 * Mouse wheel notches waiting to be applied on the game thread by processWheelScrolling(), positive scrolls down.
+	 * Written from the AWT event thread, hence atomic.
+	 */
+	private final AtomicInteger pendingWheelScrollNotches = new AtomicInteger();
+
+	/**
+	 * Innermost scrollable interface under the mouse, found each frame while processRightClick() builds the menu.
+	 */
+	private RSInterface wheelScrollTarget;
+
+	/**
+	 * Whether the mouse is over the chat history this frame, found while processRightClick() builds the menu.
+	 */
+	private boolean wheelScrollChatHistory;
+
+	/**
+	 * Pixels scrolled per mouse wheel notch.
+	 */
+	private static final int WHEEL_SCROLL_AMOUNT = 30;
+
+	/**
+	 * Applies pending mouse wheel notches to the scrollable interface or chat history under the mouse, otherwise drops them.
+	 */
+	private void processWheelScrolling() {
+		int notches = pendingWheelScrollNotches.getAndSet(0);
+		if (notches == 0) {
+			return;
+		}
+		int amount = notches * WHEEL_SCROLL_AMOUNT;
+		if (wheelScrollTarget != null) {
+			int maxPosition = wheelScrollTarget.scrollMax - wheelScrollTarget.height;
+			int position = Math.max(0, Math.min(maxPosition, wheelScrollTarget.scrollPosition + amount));
+			if (position != wheelScrollTarget.scrollPosition) {
+				wheelScrollTarget.scrollPosition = position;
+				// The target can be in the tab area or the chat area, which only redraw when flagged
+				needDrawTabArea = true;
+				inputTaken = true;
+			}
+		} else if (wheelScrollChatHistory) {
+			// anInt1089 is how far the chat history is scrolled up from the newest message, anInt1211 is its total height
+			int position = Math.max(0, Math.min(anInt1211 - 77, anInt1089 - amount));
+			if (position != anInt1089) {
+				anInt1089 = position;
+				inputTaken = true;
+			}
+		}
+	}
+
 	public final void mouseWheelMoved(MouseWheelEvent e) {
 		int notches = e.getWheelRotation();
+		// Interface and chat scrolling is applied on the game thread, ignore it while a right click menu is open
+		if (!menuOpen) {
+			pendingWheelScrollNotches.addAndGet(notches);
+		}
 		if (ClientSettings.CONTROL_KEY_ZOOMING && !e.isControlDown()) {
 			return;
 		}
