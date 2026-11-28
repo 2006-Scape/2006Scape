@@ -111,6 +111,8 @@ public final class ClientArgs {
                 }
             }
         }
+        // Game copies SERVER_IP into Game.server in its constructor, which runs before these args are applied
+        Game.server = ClientSettings.SERVER_IP;
     }
 
     public static String[] splitArgs(String input) {
