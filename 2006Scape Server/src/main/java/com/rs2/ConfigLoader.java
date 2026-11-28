@@ -1,121 +1,111 @@
 package com.rs2;
 
-import com.rs2.integrations.PlayersOnlineWebsite;
-import com.rs2.integrations.RegisteredAccsWebsite;
-import com.rs2.integrations.discord.JavaCord;
+import com.rs2.event.impl.ServerConfigEvent;
+import com.rs2.game.players.Player;
+import org.apollo.net.NetworkConstants;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.*;
-import java.util.stream.Collectors;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.function.Consumer;
 
 public class ConfigLoader {
+    private static String currentConfigFile = null;
+    private static JSONObject currentConfigJson = new JSONObject();
+
+    public static JSONObject getCurrentConfig() {
+        return currentConfigJson;
+    }
+
+    public static String getCurrentConfigFile() {
+        return currentConfigFile;
+    }
+
+    public static void dispatchConfigEvent() {
+        Player.postGlobal(new ServerConfigEvent(currentConfigJson));
+    }
+
+    private static void bindString(JSONObject json, String key, Consumer<String> consumer) {
+        if (json.has(key)) consumer.accept(json.getString(key));
+    }
+
+    private static void bindInt(JSONObject json, String key, Consumer<Integer> consumer) {
+        if (json.has(key)) consumer.accept(json.getInt(key));
+    }
+
+    private static void bindBoolean(JSONObject json, String key, Consumer<Boolean> consumer) {
+        if (json.has(key)) consumer.accept(json.getBoolean(key));
+    }
+
+    private static void bindDouble(JSONObject json, String key, Consumer<Double> consumer) {
+        if (json.has(key)) consumer.accept(json.getDouble(key));
+    }
 
     public static void loadSettings(String config) throws IOException {
-        BufferedReader br = new BufferedReader(new FileReader(config));
-        String out = br.lines().collect(Collectors.joining("\n"));
+        currentConfigFile = config;
+        String out = new String(Files.readAllBytes(Paths.get(config)), StandardCharsets.UTF_8);
         JSONObject obj = new JSONObject(out);
+        currentConfigJson = obj;
 
-        if (obj.has("server_name"))
-            Constants.SERVER_NAME = obj.getString("server_name");
-        if (obj.has("server_test_version"))
-            Constants.TEST_VERSION = obj.getDouble("server_test_version");
-        if (obj.has("gui_enabled"))
-            Constants.GUI_ENABLED = obj.getBoolean("gui_enabled");
-        if (obj.has("website_link"))
-            Constants.WEBSITE_LINK = obj.getString("website_link");
-        if (obj.has("server_debug"))
-            Constants.SERVER_DEBUG = obj.getBoolean("server_debug");
-        if (obj.has("file_server"))
-            Constants.FILE_SERVER = obj.getBoolean("file_server");
-        if (obj.has("http_port"))
-            Constants.HTTP_PORT = obj.getInt("http_port");
-        if (obj.has("jaggrab_port"))
-            Constants.JAGGRAB_PORT = obj.getInt("jaggrab_port");
-        if (obj.has("world_id"))
-            Constants.WORLD = obj.getInt("world_id");
-        if (obj.has("members_only"))
-            Constants.MEMBERS_ONLY = obj.getBoolean("members_only");
-        if (obj.has("tutorial_island_enabled"))
-            Constants.TUTORIAL_ISLAND = obj.getBoolean("tutorial_island_enabled");
-        if (obj.has("party_room_enabled"))
-            Constants.PARTY_ROOM_DISABLED = !obj.getBoolean("party_room_enabled");
-        if (obj.has("clues_enabled"))
-            Constants.CLUES_ENABLED = obj.getBoolean("clues_enabled");
-        if (obj.has("admin_can_trade"))
-            Constants.ADMIN_CAN_TRADE = obj.getBoolean("admin_can_trade");
-        if (obj.has("admin_can_drop_items"))
-            Constants.ADMIN_DROP_ITEMS = obj.getBoolean("admin_can_drop_items");
-        if (obj.has("admin_can_sell"))
-            Constants.ADMIN_CAN_SELL_ITEMS = obj.getBoolean("admin_can_sell");
-        if (obj.has("respawn_x"))
-            Constants.RESPAWN_X = obj.getInt("respawn_x");
-        if (obj.has("respawn_y"))
-            Constants.RESPAWN_Y = obj.getInt("respawn_y");
-        if (obj.has("save_timer"))
-            Constants.SAVE_TIMER = obj.getInt("save_timer");
-        if (obj.has("timeout"))
-            Constants.TIMEOUT = obj.getInt("timeout");
-        if (obj.has("item_requirements"))
-            Constants.ITEM_REQUIREMENTS = obj.getBoolean("item_requirements");
-        if (obj.has("variable_xp_rate"))
-            Constants.VARIABLE_XP_RATE = obj.getBoolean("variable_xp_rate");
-        if (obj.has("xp_rate"))
-            Constants.XP_RATE = obj.getDouble("xp_rate");
-        if (obj.has("max_players"))
-            Constants.MAX_PLAYERS = obj.getInt("max_players");
-        if (obj.has("variable_xp_rates")) {
-            JSONArray rates = obj.optJSONArray("variable_xp_rates");
-            for (int i = 0; i < rates.length(); ++i) {
-                Constants.VARIABLE_XP_RATES[i] = rates.optInt(i);
+        JSONObject core = obj.optJSONObject("core");
+        if (core == null) {
+            System.err.println("Configuration error: Missing 'core' configuration group in " + config);
+            return;
+        }
+
+        bindString(core, "server_name", val -> Constants.SERVER_NAME = val);
+        bindDouble(core, "server_test_version", val -> Constants.TEST_VERSION = val);
+        bindBoolean(core, "gui_enabled", val -> Constants.GUI_ENABLED = val);
+        bindString(core, "website_link", val -> Constants.WEBSITE_LINK = val);
+        bindBoolean(core, "server_debug", val -> Constants.SERVER_DEBUG = val);
+        bindBoolean(core, "file_server", val -> Constants.FILE_SERVER = val);
+        bindInt(core, "http_port", val -> Constants.HTTP_PORT = val);
+        bindInt(core, "jaggrab_port", val -> Constants.JAGGRAB_PORT = val);
+        bindInt(core, "world_id", val -> Constants.WORLD = val);
+        bindBoolean(core, "members_only", val -> Constants.MEMBERS_ONLY = val);
+        bindBoolean(core, "tutorial_island_enabled", val -> Constants.TUTORIAL_ISLAND = val);
+        bindBoolean(core, "party_room_enabled", val -> Constants.PARTY_ROOM_DISABLED = !val);
+        bindBoolean(core, "clues_enabled", val -> Constants.CLUES_ENABLED = val);
+        bindBoolean(core, "admin_can_trade", val -> Constants.ADMIN_CAN_TRADE = val);
+        bindBoolean(core, "admin_can_drop_items", val -> Constants.ADMIN_DROP_ITEMS = val);
+        bindBoolean(core, "admin_can_sell", val -> Constants.ADMIN_CAN_SELL_ITEMS = val);
+        bindInt(core, "respawn_x", val -> Constants.RESPAWN_X = val);
+        bindInt(core, "respawn_y", val -> Constants.RESPAWN_Y = val);
+        bindInt(core, "save_timer", val -> Constants.SAVE_TIMER = val);
+        bindInt(core, "timeout", val -> Constants.TIMEOUT = val);
+        bindBoolean(core, "item_requirements", val -> Constants.ITEM_REQUIREMENTS = val);
+        bindBoolean(core, "variable_xp_rate", val -> Constants.VARIABLE_XP_RATE = val);
+        bindDouble(core, "xp_rate", val -> Constants.XP_RATE = val);
+        bindInt(core, "max_players", val -> Constants.MAX_PLAYERS = val);
+        if (core.has("variable_xp_rates")) {
+            JSONArray rates = core.optJSONArray("variable_xp_rates");
+            if (rates != null) {
+                for (int i = 0; i < rates.length(); ++i) {
+                    Constants.VARIABLE_XP_RATES[i] = rates.optInt(i);
+                }
             }
         }
-        if (obj.has("website_integration"))
-            Constants.WEBSITE_INTEGRATION = obj.getBoolean("website_integration");
-        
-        if (obj.has("cycle_logging")) 
-            Constants.CYCLE_LOGGING = obj.getBoolean("cycle_logging");
-        if (obj.has("cycle_logging_tick")) 
-            Constants.CYCLE_LOGGING_TICK = obj.getInt("cycle_logging_tick");
-    }
-
-    private static void initialize() {
-        JSONObject main = new JSONObject();
-        main
-                .put("bot-token", "")
-                .put("websitepass", "")
-                .put("erssecret", "");
-        try {
-            BufferedWriter br = new BufferedWriter(new FileWriter("data/secrets.json"));
-            br.write(main.toString());
-            br.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-
-    public static void loadSecrets() throws IOException {
-        if (!new File("data/secrets.json").exists()) {
-            initialize();
-            System.out.println("Please open \"data/secrets.json\" file and enter your discord token bot there!");
-            System.out.println("Please open \"data/secrets.json\" file and enter your Website Password there!");
-
-        } else {
-            BufferedReader br = new BufferedReader(new FileReader("data/secrets.json"));
-            String out = br.lines().collect(Collectors.joining("\n"));
-            JSONObject obj = new JSONObject(out);
-
-            /*
-             * Sets External Services Vars
-             */
-            if (obj.has("bot-token"))
-                JavaCord.token = obj.getString("bot-token");
-            if (obj.has("websitepass"))
-                PlayersOnlineWebsite.password = obj.getString("websitepass");
-            RegisteredAccsWebsite.password = obj.getString("websitepass");
-            if (obj.has("erssecret"))
-                GameEngine.ersSecret = obj.getString("erssecret");
-
-        }
+        bindBoolean(core, "cycle_logging", val -> Constants.CYCLE_LOGGING = val);
+        bindInt(core, "cycle_logging_tick", val -> Constants.CYCLE_LOGGING_TICK = val);
+        bindString(core, "rsa_exponent", val -> {
+            try {
+                Constants.RSA_EXPONENT = new BigInteger(val.trim());
+                NetworkConstants.RSA_EXPONENT = Constants.RSA_EXPONENT;
+            } catch (Exception e) {
+                System.err.println("Invalid 'rsa_exponent' in configuration: " + e.getMessage());
+            }
+        });
+        bindString(core, "rsa_modulus", val -> {
+            try {
+                Constants.RSA_MODULUS = new BigInteger(val.trim());
+                NetworkConstants.RSA_MODULUS = Constants.RSA_MODULUS;
+            } catch (Exception e) {
+                System.err.println("Invalid 'rsa_modulus' in configuration: " + e.getMessage());
+            }
+        });
     }
 }
