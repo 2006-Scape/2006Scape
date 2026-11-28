@@ -8,12 +8,14 @@ import com.rs2.game.content.combat.CombatConstants;
 import com.rs2.game.content.combat.magic.MagicData;
 import com.rs2.game.content.combat.range.RangeData;
 import com.rs2.game.items.DeprecatedItems;
+import com.rs2.game.npcs.Npc;
 import com.rs2.game.npcs.NpcData;
 import com.rs2.game.npcs.NpcHandler;
 import com.rs2.game.npcs.NpcInteraction;
 import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
+import com.rs2.world.clip.PathFinder;
 import com.rs2.world.clip.Region;
 
 /**
@@ -102,8 +104,7 @@ public class ClickNPC implements PacketType {
 					usingOtherRangeWeapons = true;
 				}
 			}
-			if (player.isUsingProjectileCombat()
-					&& NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), player.getAttackDistance())) {
+			if (player.isUsingProjectileCombat() && isInProjectileRangeWithLos(player)) {
 				player.stopMovement();
 			}
 			if (!usingCross && !usingArrows && usingBow && !RangeData.usingCrystalBow(player)) {
@@ -111,7 +112,7 @@ public class ClickNPC implements PacketType {
 						"You have run out of arrows!");
 				break;
 			}
-			if (RangeData.correctBowAndArrows(player) < player.playerEquipment[player.playerArrows]
+			if (RangeData.correctBowAndArrows(player) < RangeData.getBaseArrowId(player.playerEquipment[player.playerArrows])
 					&& CombatConstants.CORRECT_ARROWS
 					&& usingBow
 					&& !RangeData.usingCrystalBow(player)
@@ -141,6 +142,7 @@ public class ClickNPC implements PacketType {
 			if (player.followPlayerId > 0) {
 				player.getPlayerAssistant().resetFollow();
 			}
+			player.followNpcId = player.npcIndex;
 			if (RangeData.usingHally(player) && NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), 2)) {
 				int npcX = NpcHandler.npcs[player.npcIndex].getX();
 				int npcY = NpcHandler.npcs[player.npcIndex].getY();
@@ -219,9 +221,13 @@ public class ClickNPC implements PacketType {
 			}
 
 			if (player.usingMagic) {
-				if (NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), player.getAttackDistance())) {
+				if (isInProjectileRangeWithLos(player)) {
 					player.stopMovement();
 				}
+				if (player.followPlayerId > 0) {
+					player.getPlayerAssistant().resetFollow();
+				}
+				player.followNpcId = player.npcIndex;
 				if (player.attackTimer <= 0) {
 					player.getCombatAssistant().attackNpc(player.npcIndex);
 					player.attackTimer++;
@@ -255,6 +261,17 @@ public class ClickNPC implements PacketType {
 			break;
 		}
 
+	}
+
+	private static boolean isInProjectileRangeWithLos(Player player) {
+		Npc npc = NpcHandler.npcs[player.npcIndex];
+		if (npc == null) {
+			return false;
+		}
+		int targetX = Math.max(npc.getX(), Math.min(player.getX(), npc.getX() + npc.getSize() - 1));
+		int targetY = Math.max(npc.getY(), Math.min(player.getY(), npc.getY() + npc.getSize() - 1));
+		return NpcData.goodDistanceNpc(player.npcIndex, player.getX(), player.getY(), player.getAttackDistance())
+				&& PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, targetX, targetY);
 	}
 
 }

@@ -50,6 +50,7 @@ import com.rs2.game.items.impl.Greegree.MonkeyData;
 import com.rs2.game.items.impl.PotionMixing;
 import com.rs2.game.items.impl.Teles;
 import com.rs2.game.npcs.Npc;
+import com.rs2.world.clip.PathFinder;
 import com.rs2.game.npcs.NpcActions;
 import com.rs2.game.npcs.NpcData;
 import com.rs2.game.npcs.NpcHandler;
@@ -2217,6 +2218,15 @@ public abstract class Player {
 				int nextX = absX + Misc.directionDeltaX[dir];
 				int nextY = absY + Misc.directionDeltaY[dir];
 				if (!NpcData.inNpc(targetNpc, absX, absY) && NpcData.inNpc(targetNpc, nextX, nextY)) {
+					resetWalkingQueue();
+					return -1;
+				}
+			} else if (npcIndex > 0 && targetNpc == npcIndex) {
+				Npc npc = NpcHandler.npcs[targetNpc];
+				int targetX = Math.max(npc.getX(), Math.min(absX, npc.getX() + npc.getSize() - 1));
+				int targetY = Math.max(npc.getY(), Math.min(absY, npc.getY() + npc.getSize() - 1));
+				if (NpcData.goodDistanceNpc(targetNpc, absX, absY, getAttackDistance())
+						&& PathFinder.isProjectilePathClear(absX, absY, heightLevel, targetX, targetY)) {
 					resetWalkingQueue();
 					return -1;
 				}

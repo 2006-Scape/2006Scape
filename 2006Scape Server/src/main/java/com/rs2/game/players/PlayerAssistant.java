@@ -1769,7 +1769,6 @@ public class PlayerAssistant {
 			if (NpcData.goodDistanceNpc(player.followNpcId, player.getX(), player.getY(), attackDist)
 					&& PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, targetX, targetY)) {
 				player.stopMovement();
-				player.followNpcId = 0;
 				return;
 			}
 		} else {

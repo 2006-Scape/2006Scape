@@ -434,7 +434,6 @@ public class CombatAssistant {
 					}
 					return;
 				} else {
-					player.followNpcId = 0;
 					player.stopMovement();
 				}
 			}
@@ -613,9 +612,6 @@ public class CombatAssistant {
 						|| (player.isMeleeCombat() && !inMelee)) {
 					return;
 				} else {
-					if (player.isUsingProjectileCombat()) {
-						player.followNpcId = 0;
-					}
 					player.stopMovement();
 				}
 
@@ -629,7 +625,7 @@ public class CombatAssistant {
 					player.npcIndex = 0;
 					return;
 				}
-				if (RangeData.correctBowAndArrows(player) < player.playerEquipment[player.playerArrows] && CombatConstants.CORRECT_ARROWS && player.usingBow && !RangeData.usingCrystalBow(player) && player.playerEquipment[player.playerWeapon] != 9185) {
+				if (RangeData.correctBowAndArrows(player) < RangeData.getBaseArrowId(player.playerEquipment[player.playerArrows]) && CombatConstants.CORRECT_ARROWS && player.usingBow && !RangeData.usingCrystalBow(player) && player.playerEquipment[player.playerWeapon] != 9185) {
 					player.getItemAssistant();
 					player.getItemAssistant();
 					player.getPacketSender().sendMessage("You can't use " + DeprecatedItems.getItemName(player.playerEquipment[player.playerArrows]).toLowerCase() + "s with a " + DeprecatedItems.getItemName(player.playerEquipment[player.playerWeapon]).toLowerCase() + ".");
@@ -942,7 +938,7 @@ public class CombatAssistant {
 					resetPlayerAttack();
 					return;
 				}
-				if (RangeData.correctBowAndArrows(player) < player.playerEquipment[player.playerArrows]
+				if (RangeData.correctBowAndArrows(player) < RangeData.getBaseArrowId(player.playerEquipment[player.playerArrows])
 						&& CombatConstants.CORRECT_ARROWS && player.usingBow
 						&& !RangeData.usingCrystalBow(player)
 						&& player.playerEquipment[player.playerWeapon] != 9185

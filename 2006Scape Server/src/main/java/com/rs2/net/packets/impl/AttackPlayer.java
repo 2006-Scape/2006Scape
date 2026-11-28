@@ -116,7 +116,7 @@ public class AttackPlayer implements PacketType {
 				player.getPacketSender().sendMessage("You have run out of arrows!");
 				return;
 			}
-			if (RangeData.correctBowAndArrows(player) < player.playerEquipment[player.playerArrows]
+			if (RangeData.correctBowAndArrows(player) < RangeData.getBaseArrowId(player.playerEquipment[player.playerArrows])
 					&& CombatConstants.CORRECT_ARROWS
 					&& usingBow
 					&& !RangeData.usingCrystalBow(player)
