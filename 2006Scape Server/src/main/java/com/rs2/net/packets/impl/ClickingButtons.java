@@ -90,10 +90,6 @@ public class ClickingButtons implements PacketType {
 		if (player.isDead) {
 			return;
 		}
-		if (player.isAutoButton(actionButtonId)) {
-			player.assignAutocast(actionButtonId);
-			return;
-		}
 
 		switch (actionButtonId) {
 			case 23132:
@@ -921,46 +917,6 @@ public class ClickingButtons implements PacketType {
 			player.getPacketSender().closeAllWindows();
 			break;
 
-		case 1097: // "Choose Spell"
-			if (player.playerMagicBook == 1) {
-				if (player.playerEquipment[player.playerWeapon] == 4675) {
-					player.getPacketSender().setSidebarInterface(0, 1689);
-				} else {
-					player.getPacketSender().sendMessage("You can't autocast ancients without an ancient staff.");
-				}
-			} else if (player.playerMagicBook == 0) {
-				if (player.playerEquipment[player.playerWeapon] == 4170) {
-					player.getPacketSender().setSidebarInterface(0, 12050);
-				} else {
-					player.getPacketSender().setSidebarInterface(0, 1829);
-				}
-			}
-			break;
-
-		case 1093: // "Attack with"
-		case 1094:
-			if (player.autocastId >= 0) {
-				player.autocasting = true;
-				player.getPacketSender().sendConfig(108, 3);
-				player.getPacketSender().sendConfig(43, -1);
-				player.getPacketSender().sendString(MagicData.getSpellName(player.autocastId), 352, true);
-			} else {
-				if (player.playerMagicBook == 1) {
-					if (player.playerEquipment[player.playerWeapon] == 4675) {
-						player.getPacketSender().setSidebarInterface(0, 1689);
-					} else {
-						player.getPacketSender().sendMessage("You can't autocast ancients without an ancient staff.");
-					}
-				} else if (player.playerMagicBook == 0) {
-					if (player.playerEquipment[player.playerWeapon] == 4170) {
-						player.getPacketSender().setSidebarInterface(0, 12050);
-					} else {
-						player.getPacketSender().setSidebarInterface(0, 1829);
-					}
-				}
-			}
-			break;
-
 		/** Dueling **/
 		case 26065: // no forfeit
 		case 26040:
@@ -1205,76 +1161,6 @@ public class ClickingButtons implements PacketType {
 			player.getPacketSender().sendMessage("You must be banking to do this!");
 		}
 		break;
-
-		case 9125: // Accurate
-		case 6221: // range accurate
-		case 22228: // punch (unarmed)
-		case 48010: // flick (whip)
-		case 21200: // spike (pickaxe)
-		case 1080: // bash (staff)
-		case 6168: // chop (axe)
-		case 6236: // accurate (long bow)
-		case 17102: // accurate (darts)
-		case 8234: // stab (dagger)
-		case 14218: // mace
-		case 14221: // mace
-			player.fightMode = 0;// attack
-			if (player.autocasting) {
-				player.getPlayerAssistant().resetAutocast();
-			}
-			break;
-
-		case 9126: // Defensive
-		case 48008: // deflect (whip)
-		case 22229: // block (unarmed)
-		case 21201: // block (pickaxe)
-		case 1078: // focus - block (staff)
-		case 6169: // block (axe)
-		case 33019: // fend (hally)
-		case 18078: // block (spear)
-		case 8235: // block (dagger)
-		case 14219: // mace
-			player.fightMode = 1;// def
-			if (player.autocasting) {
-				player.getPlayerAssistant().resetAutocast();
-			}
-			break;
-			
-		case 9128: // Aggressive
-		case 6220: // range rapid
-		case 22230: // kick (unarmed)
-		case 21203: // impale (pickaxe)
-		case 21202: // smash (pickaxe)
-		case 1079: // pound (staff)
-		case 6171: // hack (axe)
-		case 6170: // smash (axe)
-		case 33020: // swipe (hally)
-		case 6235: // rapid (long bow)
-		case 17101: // repid (darts)
-		case 8237: // lunge (dagger)
-		case 8236: // slash (dagger)
-		case 14220: // mace
-			player.fightMode = 2;// shared
-			if (player.autocasting) {
-				player.getPlayerAssistant().resetAutocast();
-			}
-			break;
-
-		case 9127: // Controlled
-		case 48009: // lash (whip)
-		case 33018: // jab (hally)
-		case 6234: // longrange (long bow)
-		case 6219: // longrange
-		case 18077: // lunge (spear)
-		case 18080: // swipe (spear)
-		case 18079: // pound (spear)
-		case 17100: // longrange (darts)
-			player.fightMode = 3;// block
-			if (player.autocasting) {
-				player.getPlayerAssistant().resetAutocast();
-			}
-			break;
-
 
 		/** Prayers **/
 		case 21233: // thick skin
@@ -1551,14 +1437,6 @@ public class ClickingButtons implements PacketType {
 			player.getPacketSender().sendConfig(510, 0);
 			player.getPacketSender().sendConfig(511, 0);
 			player.getPacketSender().sendConfig(512, 1);
-			break;
-
-		case 2004: // Interface 1829 cancel
-		case 6161: // Interface 1689 cancel
-		case 12101: // Interface 12050 cancel
-		case 24017:
-			player.getPlayerAssistant().resetAutocast();
-			player.getItemAssistant().sendWeapon(player.playerEquipment[player.playerWeapon], DeprecatedItems.getItemName(player.playerEquipment[player.playerWeapon]));
 			break;
 
 		}
