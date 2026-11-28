@@ -854,6 +854,11 @@ public class Commands implements PacketType {
                     player.getPacketSender().sendMessage("You must specify an id: ::pnpc id");
                 }
                 break;    
+            case "barrows":
+                // Middle of the Barrows hills, on Ahrim's mound next to his crypt exit
+                player.getPlayerAssistant().movePlayer(3565, 3288, 0);
+                player.getPacketSender().sendMessage("You teleport to the Barrows.");
+                break;
             case "mypos":
                 player.getPacketSender().sendMessage("X: " + player.absX);
                 player.getPacketSender().sendMessage("Y: " + player.absY);

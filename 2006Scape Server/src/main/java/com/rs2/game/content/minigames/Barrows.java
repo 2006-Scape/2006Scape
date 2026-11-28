@@ -157,7 +157,7 @@ public class Barrows {
 				}
 				c.getPacketSender().closeAllWindows();
 			} else if (c.barrowsKillCount == 5) {
-				NpcHandler.spawnNpc(c, 2026, c.getX(), c.getY()-1, 3, 0, 120, 25, 200, 200, true, true);
+				NpcHandler.spawnNpc(c, 2026, c.getX()-1, c.getY(), 3, 0, 120, 25, 200, 200, true, true);
 				c.getPacketSender().closeAllWindows();
 			} else if (c.barrowsKillCount > 5) {
 					c.getPlayerAssistant().movePlayer(3551, 9694, 0);
