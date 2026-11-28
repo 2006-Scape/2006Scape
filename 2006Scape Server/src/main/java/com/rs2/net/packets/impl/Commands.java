@@ -403,9 +403,6 @@ public class Commands implements PacketType {
                         String logMsg = player.playerName + " used ::forcekill on " + player.playerName + " at X/Y: " + player.absX + "/" + player.absY;
                         writeLog(player.playerName, "forcekill", logMsg);
                         System.err.println(logMsg);
-                        if (JavaCord.token != null && JavaCord.api != null && JavaCord.api.getTextChannelById(JavaCord.logChannelId).isPresent()) {
-                            JavaCord.api.getTextChannelById(JavaCord.logChannelId).get().sendMessage(logMsg);
-                        }
                     } else {
                         // Kill another player (moderator+ only) - Show confirmation dialogue
                         if (player.playerRights < 1) {
@@ -438,9 +435,6 @@ public class Commands implements PacketType {
                                 + " | Mod location X/Y: " + player.absX + "/" + player.absY;
                         writeLog(player.playerName, "commands", logMsg);
                         System.err.println(logMsg);
-                        if (JavaCord.token != null && JavaCord.api != null && JavaCord.api.getTextChannelById(JavaCord.logChannelId).isPresent()) {
-                            JavaCord.api.getTextChannelById(JavaCord.logChannelId).get().sendMessage(logMsg);
-                        }
                     }
                 } catch (Exception e) {
                     player.getPacketSender().sendMessage("An error occurred.");
