@@ -855,8 +855,8 @@ public class Commands implements PacketType {
                 }
                 break;    
             case "barrows":
-                // Middle of the Barrows hills, on Ahrim's mound next to his crypt exit
-                player.getPlayerAssistant().movePlayer(3565, 3288, 0);
+                // Entrance to the Barrows
+                player.getPlayerAssistant().movePlayer(3565, 3308, 0);
                 player.getPacketSender().sendMessage("You teleport to the Barrows.");
                 break;
             case "mypos":
