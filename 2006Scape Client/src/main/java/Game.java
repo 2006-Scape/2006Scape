@@ -13226,7 +13226,9 @@ public class Game extends RSApplet {
 				inputTaken = true;
 			}
 		} else if (wheelScrollChatHistory) {
-			// anInt1089 is how far the chat history is scrolled up from the newest message, anInt1211 is its total height
+			// anInt1089 is how far the chat history is scrolled up from the newest message, anInt1211 is its total height.
+			// 77 is the visible height of the chat history area (see drawChatArea), so anInt1211 - 77 is the furthest it
+			// can scroll up, the same limit the chat scrollbar drag code uses
 			int position = Math.max(0, Math.min(anInt1211 - 77, anInt1089 - amount));
 			if (position != anInt1089) {
 				anInt1089 = position;
