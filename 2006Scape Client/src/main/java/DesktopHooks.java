@@ -16,6 +16,7 @@ import javax.sound.midi.Sequencer;
 import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Synthesizer;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 
 public final class DesktopHooks {
 
@@ -70,7 +71,11 @@ public final class DesktopHooks {
 
     public static void takeScreenshot(Game game, boolean sendMessage, String... subfolders) {
         try {
-            Window window = (Window) game.getGameComponent();
+            // getGameComponent() is the applet itself, so capture the frame that contains it
+            Window window = SwingUtilities.getWindowAncestor(game.getGameComponent());
+            if (window == null) {
+                return;
+            }
             Point point = window.getLocationOnScreen();
             int x = (int) point.getX();
             int y = (int) point.getY();
