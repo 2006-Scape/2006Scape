@@ -129,6 +129,7 @@ public abstract class Player {
 	private final PacketSender packetSender = new PacketSender(this);
 	private final DialogueHandler dialogues = new DialogueHandler(this);
 	private final DialogueFactory dialogueFactory = new DialogueFactory(this);
+	private final PlayerPluginData pluginData = new PlayerPluginData();
 	private Optional<Dialogue> dialogue = Optional.empty();
 	private Optional<OptionDialogue> optionDialogue = Optional.empty();
 	private final GnomeAgility gnomeStrongHold = new GnomeAgility(this);
@@ -330,6 +331,10 @@ public abstract class Player {
 
 	public DialogueFactory getDialogueFactory() {
 		return dialogueFactory;
+	}
+
+	public PlayerPluginData getPluginData() {
+		return pluginData;
 	}
 
 	public Optional<Dialogue> getDialogue() {
@@ -1418,7 +1423,7 @@ public abstract class Player {
 			canSpeak = true, ignoreFrog, ratdied2,
 			fishingWhirlPool, lostDuel, diedOnTut, storing, rope, rope2,
 			canWalkTutorial, closeTutorialInterface, isCrafting, showedUnfire,
-			showedFire, isPotCrafting, isFiremaking, playerIsFletching, milking,
+			showedFire, isPotCrafting, isFiremaking, playerIsFletching,
 			stopPlayerPacket, spiritTree, isSmelting,
 			isSmithing, hasPaid, canTeleport, magicCharge,
 			clickedVamp, allowFading, otherBank,
@@ -1429,7 +1434,7 @@ public abstract class Player {
 			randomEventsEnabled, debugMode, clickToTele = false;
 
 	public int votePoints, saveDelay, playerKilled, gertCat, restGhost,
-			romeojuliet, runeMist, lostCity, vampSlayer, cookAss, doricQuest, blackKnight, shieldArrav,
+			romeojuliet, runeMist, lostCity, vampSlayer, doricQuest, blackKnight, shieldArrav,
 			sheepShear, impsC, princeAli, randomActions,
 			totalPlayerDamageDealt, killedBy, lastChatId = 1, privateChat,
 			dialogueId, randomCoffin, newLocation, specEffect,
@@ -1452,7 +1457,7 @@ public abstract class Player {
 			newItem, newXp, doingHerb, herbAmount, treeX, treeY, lastH, easterEvent, ectoTokens,
 			cookingItem, smeltingItem, cookingObject, summonId, npcId2 = 0, leatherType = -1,
 			weightCarried, teleotherType, rockX, rockY, itemUsing, tzKekTimer,
-			bananas, flourAmount, grain, questPoints, questStages,
+			bananas, questPoints, questStages,
 			teleGrabItem, teleGrabX, teleGrabY, duelCount, underAttackBy,
 			underAttackBy2, wildLevel, teleTimer, respawnTimer, saveTimer = 0,
 			teleBlockLength, poisonDelay, slayerPoints, blackMarks,

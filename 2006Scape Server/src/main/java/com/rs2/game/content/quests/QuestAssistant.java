@@ -1,7 +1,6 @@
 package com.rs2.game.content.quests;
 
 import com.rs2.game.content.quests.impl.BlackKnightsFortress;
-import com.rs2.game.content.quests.impl.CooksAssistant;
 import com.rs2.game.content.quests.impl.DoricsQuest;
 import com.rs2.game.content.quests.impl.GertrudesCat;
 import com.rs2.game.content.quests.impl.ImpCatcher;
@@ -16,6 +15,7 @@ import com.rs2.game.content.quests.impl.VampyreSlayer;
 import com.rs2.game.content.quests.impl.WitchsPotion;
 import com.rs2.game.content.quests.impl.LostCity;
 import com.rs2.game.players.Player;
+import com.rs2.event.impl.QuestStatusEvent;
 
 /**
  * Quest Assistant
@@ -29,7 +29,7 @@ public class QuestAssistant {
 	public static void sendStages(Player player) {
 		player.getPacketSender().sendString("QP: " + player.questPoints + " ", 3985);
 		for (Quests quests : Quests.values()) {
-			if (!quests.questStatus() && quests.getStringId() > 0) {
+			if (!quests.isImplemented() && quests.getStringId() > 0) {
 				player.getPacketSender().sendString("", quests.getStringId());
 			}
 		}
@@ -112,13 +112,6 @@ public class QuestAssistant {
 		} else if (player.knightS == 9) {
 			player.getPacketSender().sendString("@gre@The Knight's Sword", 7346);
 		}
-		if (player.cookAss == 0) {
-			player.getPacketSender().sendString("Cook's Assistant", 7333);
-		} else if (player.cookAss == 3) {
-			player.getPacketSender().sendString("@gre@Cook's Assistant", 7333);
-		} else if (player.cookAss > 0 && player.cookAss < 3) {
-			player.getPacketSender().sendString("@yel@Cook's Assistant", 7333);
-		}
 		if (player.blackKnight == 0) {
 			player.getPacketSender().sendString("Black Knights' Fortress", 7332);
 		} else if (player.blackKnight == 3) {
@@ -140,6 +133,7 @@ public class QuestAssistant {
 		} else {
 			player.getPacketSender().sendString("@yel@Lost City", 7367);
 		}
+		player.post(new QuestStatusEvent());
 	}
 
 	public enum Quests {
@@ -250,21 +244,21 @@ public class QuestAssistant {
 
 		private final int button, string;
 		private final String name;
-		private final boolean questStatus;
+		private final boolean implemented;
 
-		private Quests(final int button, final int string, final String name, final boolean questStatus) {
+		private Quests(final int button, final int string, final String name, final boolean implemented) {
 			this.button = button;
 			this.name = name;
 			this.string = string;
-			this.questStatus = questStatus;
+			this.implemented = implemented;
 		}
 		
 		public int getStringId() {
 			return string;
 		}
 		
-		public boolean questStatus() {
-			return questStatus;
+		public boolean isImplemented() {
+			return implemented;
 		}
 
 		public int getButton() {
@@ -288,9 +282,6 @@ public class QuestAssistant {
 	public static void questButtons(Player player, int buttonId) {
 		switch (buttonId) {
 
-		case 28165:
-			CooksAssistant.showInformation(player);
-			break;
 		case 28167:
 			RuneMysteries.showInformation(player);
 			break;
@@ -336,8 +327,9 @@ public class QuestAssistant {
 
 
 		default:
-			if (Quests.forButton(buttonId) != null) {
-				player.getPacketSender().sendMessage("The quest " + Quests.forButton(buttonId).getName() + " is currently disabled.");
+			Quests quest = Quests.forButton(buttonId);
+			if (quest != null && !quest.isImplemented()) {
+				player.getPacketSender().sendMessage("The quest " + quest.getName() + " is currently disabled.");
 			}
 			break;
 		}

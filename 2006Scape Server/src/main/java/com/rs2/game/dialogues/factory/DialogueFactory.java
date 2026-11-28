@@ -52,12 +52,7 @@ public final class DialogueFactory {
     }
 
     public DialogueFactory onNext() {
-        if (chain.peek() != null) {
-            chain.poll().accept(this);
-        } else {
-            player.getPacketSender().closeAllWindows();
-        }
-        return this;
+        return execute();
     }
 
     public void executeOption(int type, Optional<OptionDialogue> option) {
@@ -70,8 +65,14 @@ public final class DialogueFactory {
     /** Routes a server button action to the active factory option, if applicable. */
     public boolean handleButton(int button) {
         int option = getOptionIndex(button);
-        if (!active || option < 0 || !player.getOptionDialogue().isPresent()) return false;
-        executeOption(option, player.getOptionDialogue());
+        if (!active) return false;
+        if (player.getOptionDialogue().isPresent()) {
+            if (option < 0) return false;
+            executeOption(option, player.getOptionDialogue());
+            return true;
+        }
+        if (!Dialogue.isDialogueButton(button)) return false;
+        onNext();
         return true;
     }
 

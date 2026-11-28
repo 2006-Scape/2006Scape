@@ -646,17 +646,6 @@ public class NpcActions {
                     player.getDialogueHandler().sendDialogues(157, npcType);
                 }
                 break;
-            case COOK:
-                if (player.cookAss == 0) {
-                    player.getDialogueHandler().sendDialogues(50, npcType);
-                } else if (player.cookAss == 1) {
-                    player.getDialogueHandler().sendDialogues(67, npcType);
-                } else if (player.cookAss == 2) {
-                    player.getDialogueHandler().sendDialogues(69, npcType);
-                } else if (player.cookAss == 3) {
-                    player.getDialogueHandler().sendDialogues(76, npcType);
-                }
-                break;
             case SIR_AMIK_VARZE:
                 if (player.blackKnight == 0 && player.questPoints >= 12) {
                     player.getDialogueHandler().sendDialogues(3902, npcType);
@@ -804,19 +793,6 @@ public class NpcActions {
                 break;
             case MONK_OF_ENTRANA:
                 Sailing.startTravel(player, 1);
-                break;
-            case 8689: //TODO Apparently Doesn't Exist But Spawns Banker In-Game
-                if (System.currentTimeMillis() - player.buryDelay > 1500) {
-                    if (player.getItemAssistant().playerHasItem(1925, 1)) {
-                        player.startAnimation(2292);
-                        player.getItemAssistant().addItem(1927, 1);
-                        player.getItemAssistant().deleteItem(1925, 1);
-                        player.buryDelay = System.currentTimeMillis();
-                    } else {
-                        player.getPacketSender().sendMessage(
-                                "You need a bucket to milk a cow!");
-                    }
-                }
                 break;
             case VOID_KNIGHT_3789:
                 player.getPacketSender().sendMessage(

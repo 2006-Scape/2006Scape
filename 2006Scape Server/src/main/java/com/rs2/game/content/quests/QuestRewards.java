@@ -134,16 +134,6 @@ public class QuestRewards {
 		player.impsC = 2;
 	}
 
-	public static void cookReward(Player player) {
-		questReward(player, "Cook's Assistant", "1 Quest Point", "500 Coins", "300 Cooking XP", "", "", "", 326);
-		QUEST_NAME = "Cook's Assistant";
-		player.getPacketSender().sendString("@gre@" + QUEST_NAME + "", 7333);
-		player.getItemAssistant().addOrDropItem(995, 500);
-		player.getPlayerAssistant().addSkillXP(300, Constants.COOKING);
-		player.questPoints++;
-		player.cookAss = 3;
-	}
-
 	public static void blackKnightReward(Player player) {
 		questReward(player, "Black Knights' Fortress", "3 Quest Points", "2,500 Coins", "", "", "", "", 0);
 		QUEST_NAME = "Black Knights' Fortress";

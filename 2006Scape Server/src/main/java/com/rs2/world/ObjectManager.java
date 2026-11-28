@@ -8,7 +8,7 @@ import com.rs2.event.CycleEventHandler;
 import com.rs2.game.content.quests.QuestAssistant;
 import com.rs2.game.objects.Object;
 import com.rs2.game.objects.Objects;
-import com.rs2.game.objects.impl.FlourMill;
+import com.rs2.event.impl.PlayerObjectsLoadedEvent;
 import com.rs2.game.players.Client;
 import com.rs2.game.players.Player;
 import com.rs2.game.players.PlayerHandler;
@@ -200,10 +200,7 @@ public class ObjectManager {
 		} else {
 			c.getPacketSender().checkObjectSpawn(-1, 3219, 9623, 3, 10);// RFD
 		}
-		// CHEST
-		if (c.flourAmount > 0 && c.heightLevel == 0) {
-			c.getPacketSender().checkObjectSpawn(FlourMill.FULL_FLOUR_BIN, 3166, 3306, 0, 10);
-		}
+		c.post(new PlayerObjectsLoadedEvent());
 	}
 
 	public final int IN_USE_ID = 14825;

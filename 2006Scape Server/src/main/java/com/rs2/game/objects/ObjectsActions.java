@@ -33,7 +33,6 @@ import com.rs2.game.globalworldobjects.PassDoor;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.items.impl.LightSources;
 import com.rs2.game.npcs.NpcHandler;
-import com.rs2.game.npcs.impl.MilkCow;
 import com.rs2.game.objects.impl.*;
 import com.rs2.game.players.Player;
 import com.rs2.game.players.Position;
@@ -883,12 +882,6 @@ public class ObjectsActions {
             case 2341:
                 player.getPacketSender().sendMessage(
                         "Will be added later with the quest!");
-                break;
-
-            case 8689:
-                if (player.milking == false) {
-                    MilkCow.milk(player);
-                }
                 break;
 
             case 24:
@@ -2261,14 +2254,6 @@ public class ObjectsActions {
                 // Sailing.startTravel(c, 15);
                 player.getPlayerAssistant().movePlayer(3041, 3202, 0);
                 player.getDialogueHandler().sendStatement("You arrive safely.");
-                break;
-
-            case 1782:// full flour bin
-                FlourMill.emptyFlourBin(player);
-                break;
-
-            case 2718: // Hopper
-                FlourMill.hopperControl(player);
                 break;
 
             case 8972:

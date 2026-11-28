@@ -23,9 +23,7 @@ import com.rs2.game.content.skills.runecrafting.Tiaras;
 import com.rs2.game.items.impl.Dye;
 import com.rs2.game.items.impl.GodPages;
 import com.rs2.game.items.impl.WeaponPoison;
-import com.rs2.game.npcs.impl.MilkCow;
 import com.rs2.game.objects.impl.CrystalChest;
-import com.rs2.game.objects.impl.FlourMill;
 import com.rs2.game.objects.impl.Webs;
 import com.rs2.game.players.Player;
 import com.rs2.util.Misc;
@@ -69,11 +67,6 @@ public class UseItem {
 			Webs.slashWeb(c, objectID, objectX, objectY);
 		}
 		break;
-		case 8689:
-			if (c.milking == false) {
-				MilkCow.milk(c);
-			}
-			break;
 		case 2783:
 			c.getSmithingInt().showSmithInterface(itemId);
 			break;
@@ -91,9 +84,6 @@ public class UseItem {
 			if (itemId == SoftClay.CLAY) {
 				SoftClay.makeClay(c);
 			}
-			break;
-		case 2714:
-			FlourMill.grainOnHopper(c, objectID, itemId);
 			break;
 		case 172:
 			if (itemId == CrystalChest.KEY) {

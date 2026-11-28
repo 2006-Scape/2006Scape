@@ -5,8 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.rs2.event.impl.PlayerLoadDataEvent;
+import com.rs2.event.impl.PlayerSaveDataEvent;
 import com.rs2.util.Misc;
 
 public class PlayerSave {
@@ -25,6 +28,8 @@ public class PlayerSave {
 		String[] token3 = new String[3];
 		boolean EndOfFile = false;
 		int ReadMode = 0;
+		Map<String, String> pluginData = new LinkedHashMap<>();
+		Map<String, String> legacyData = new LinkedHashMap<>();
 		BufferedReader characterfile = null;
 		boolean File1 = false;
 
@@ -255,9 +260,6 @@ public class PlayerSave {
 							case "questStages":
 								player.questStages = Integer.parseInt(token2);
 								break;
-							case "cookAss":
-								player.cookAss = Integer.parseInt(token2);
-								break;
 							case "princeAli":
 								player.princeAli = Integer.parseInt(token2);
 								break;
@@ -452,6 +454,13 @@ public class PlayerSave {
 							case "display-regular-kc-messages":
 								player.displayRegularKcMessages = Boolean.parseBoolean(token2);	
 								break;
+							default:
+								if (token.startsWith(PlayerPluginData.KEY_PREFIX)) {
+									pluginData.put(token, token2);
+								} else {
+									legacyData.put(token, token2);
+								}
+								break;
 						}
 						break;
 					case 3:
@@ -542,6 +551,7 @@ public class PlayerSave {
 							characterfile.close();
 						} catch (IOException ignored) {
 						}
+						loadPluginData(player, pluginData, legacyData);
 						return 1;
 				}
 			}
@@ -555,6 +565,7 @@ public class PlayerSave {
 			characterfile.close();
 		} catch (IOException ignored) {
 		}
+		loadPluginData(player, pluginData, legacyData);
 		if (doRealLogin)
 			return 13;
 		else
@@ -579,6 +590,11 @@ public class PlayerSave {
 		return hashed;
 	}
 
+	private static void loadPluginData(Client player, Map<String, String> pluginData, Map<String, String> legacyData) {
+		player.getPluginData().loadSerializedValues(pluginData);
+		player.post(new PlayerLoadDataEvent(pluginData, legacyData));
+	}
+
 	/**
 	 * Saving
 	 **/
@@ -593,6 +609,10 @@ public class PlayerSave {
 			return false;
 		}
 		player.playerName = player.playerName2;
+		PlayerSaveDataEvent pluginSaveData = new PlayerSaveDataEvent();
+		player.post(pluginSaveData);
+		Map<String, String> pluginData = player.getPluginData().getSaveValues();
+		pluginData.putAll(pluginSaveData.getValues());
 		int tbTime = (int) (player.teleBlockDelay - System.currentTimeMillis() + player.teleBlockLength);
 		if (tbTime > 300000 || tbTime < 0) {
 			tbTime = 0;
@@ -771,8 +791,6 @@ public class PlayerSave {
 			characterfile.newLine();
 			characterfile.write("shieldArrav = " + player.shieldArrav);
 			characterfile.newLine();
-			characterfile.write("cookAss = " + player.cookAss);
-			characterfile.newLine();
 			characterfile.write("princeAli = " + player.princeAli);
 			characterfile.newLine();
 			characterfile.write("pirateTreasure = " + player.pirateTreasure);
@@ -867,6 +885,10 @@ public class PlayerSave {
 			characterfile.newLine();
 			characterfile.write("display-regular-kc-messages = " + player.displayRegularKcMessages);
 			characterfile.newLine();
+			for (Map.Entry<String, String> entry : pluginData.entrySet()) {
+				characterfile.write(entry.getKey() + " = " + entry.getValue());
+				characterfile.newLine();
+			}
 			characterfile.newLine();
 
 			/* EQUIPMENT */
