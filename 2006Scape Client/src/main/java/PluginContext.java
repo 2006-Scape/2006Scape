@@ -2417,7 +2417,7 @@ public class PluginContext {
      * Computes a collision-aware BFS path of world {x, y} tiles from the player to the target.
      */
     public List<int[]> findPath(int targetWorldX, int targetWorldY, int maxSearchRadius) {
-        return findPath(targetWorldX, targetWorldY, maxSearchRadius, false);
+        return findPath(targetWorldX, targetWorldY, maxSearchRadius, false, false);
     }
 
     /**
@@ -2425,6 +2425,13 @@ public class PluginContext {
      * when the target is outside the search radius or blocked by an obstacle.
      */
     public List<int[]> findPath(int targetWorldX, int targetWorldY, int maxSearchRadius, boolean allowPartial) {
+        return findPath(targetWorldX, targetWorldY, maxSearchRadius, allowPartial, false);
+    }
+
+    /**
+     * Computes a collision-aware BFS path, optionally allowing cardinal steps through closed doors/gates.
+     */
+    public List<int[]> findPath(int targetWorldX, int targetWorldY, int maxSearchRadius, boolean allowPartial, boolean passThroughDoors) {
         if (!isLoggedIn()) return Collections.emptyList();
         int startLx = getPlayerLocalX();
         int startLy = getPlayerLocalY();
@@ -2443,6 +2450,22 @@ public class PluginContext {
         int maxY = Math.min(103, startLy + rad);
         if (!allowPartial && (targetLx < minX || targetLx > maxX || targetLy < minY || targetLy > maxY)) {
             return Collections.emptyList();
+        }
+
+        boolean[][] doorTile = null;
+        if (passThroughDoors) {
+            doorTile = new boolean[104][104];
+            for (SceneObjectWrapper obj : getSceneObjects(55)) {
+                if (obj.name == null) continue;
+                String lower = obj.name.toLowerCase();
+                if (!lower.contains("door") && !lower.contains("gate")) continue;
+                if (!hasAction(obj, "Open") || hasAction(obj, "Pay-toll")) continue;
+                int lx = obj.worldX - game.baseX;
+                int ly = obj.worldY - game.baseY;
+                if (lx >= 0 && lx < 104 && ly >= 0 && ly < 104) {
+                    doorTile[lx][ly] = true;
+                }
+            }
         }
 
         boolean[][] visited = new boolean[104][104];
@@ -2501,7 +2524,13 @@ public class PluginContext {
                 int nx = cx + d[0];
                 int ny = cy + d[1];
                 if (nx < minX || nx > maxX || ny < minY || ny > maxY || visited[nx][ny]) continue;
-                if (canStep(cWorldX, cWorldY, nx + game.baseX, ny + game.baseY)) {
+                boolean stepOk = canStep(cWorldX, cWorldY, nx + game.baseX, ny + game.baseY);
+                if (!stepOk && doorTile != null && (d[0] == 0 || d[1] == 0)) {
+                    if (doorTile[cx][cy] || doorTile[nx][ny]) {
+                        stepOk = true;
+                    }
+                }
+                if (stepOk) {
                     visited[nx][ny] = true;
                     parentX[nx][ny] = cx;
                     parentY[nx][ny] = cy;
