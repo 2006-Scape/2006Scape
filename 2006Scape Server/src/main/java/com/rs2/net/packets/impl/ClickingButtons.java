@@ -23,6 +23,7 @@ import com.rs2.game.content.skills.herblore.Herblore;
 import com.rs2.game.content.skills.smithing.SilverCrafting;
 import com.rs2.game.content.skills.smithing.Smelting;
 import com.rs2.game.content.traveling.GnomeGlider;
+import org.apollo.cache.def.ItemDefinition;
 import com.rs2.game.dialogues.DialogueOptions;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.items.GameItem;
@@ -1271,44 +1272,36 @@ public class ClickingButtons implements PacketType {
 			player.goodTrade = true;
 			ot.goodTrade = true;
 
+			int requiredSlots = 0;
+			boolean stackOverflow = false;
 			for (GameItem item : player.getTrading().offeredItems) {
 				if (item.id > 0) {
-					if (ot.getItemAssistant().freeSlots() < player.getTrading().offeredItems
-							.size()) {
-						player.getPacketSender().sendMessage(
-								ot.playerName
-										+ " only has "
-										+ ot.getItemAssistant().freeSlots()
-										+ " free slots, please remove "
-										+ (player.getTrading().offeredItems
-												.size() - ot.getItemAssistant()
-												.freeSlots()) + " items.");
-						ot.getPacketSender().sendMessage(
-								player.playerName
-										+ " has to remove "
-										+ (player.getTrading().offeredItems
-												.size() - ot.getItemAssistant()
-												.freeSlots())
-										+ " items or you could offer them "
-										+ (player.getTrading().offeredItems
-												.size() - ot.getItemAssistant()
-												.freeSlots()) + " items.");
-						player.goodTrade = false;
-						ot.goodTrade = false;
-						player.getPacketSender().sendString(
-								"Not enough inventory spaces.", 3431);
-						ot.getPacketSender().sendString(
-								"Not enough inventory spaces.", 3431);
-						break;
+					boolean stackable = ItemDefinition.lookup(item.id).isStackable();
+					if (stackable && ot.getItemAssistant().playerHasItem(item.id)) {
+						long combined = (long) ot.getItemAssistant().getItemAmount(item.id) + item.amount;
+						if (combined > Integer.MAX_VALUE) {
+							stackOverflow = true;
+						}
 					} else {
-						player.getPacketSender().sendString(
-								"Waiting for other player...", 3431);
-						ot.getPacketSender().sendString(
-								"Other player has accepted.", 3431);
-						player.goodTrade = true;
-						ot.goodTrade = true;
+						requiredSlots++;
 					}
 				}
+			}
+			int otherFreeSlots = ot.getItemAssistant().freeSlots();
+			if (stackOverflow || otherFreeSlots < requiredSlots) {
+				player.goodTrade = false;
+				ot.goodTrade = false;
+				player.getPacketSender().sendString(
+						"Other player doesn't have enough inventory space.", 3431);
+				ot.getPacketSender().sendString(
+						"You don't have enough inventory space.", 3431);
+			} else {
+				player.getPacketSender().sendString(
+						"Waiting for other player...", 3431);
+				ot.getPacketSender().sendString(
+						"Other player has accepted.", 3431);
+				player.goodTrade = true;
+				ot.goodTrade = true;
 			}
 			if (player.inTrade && !player.tradeConfirmed && ot.goodTrade
 					&& player.goodTrade) {
