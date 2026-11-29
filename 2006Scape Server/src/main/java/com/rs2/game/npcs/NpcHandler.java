@@ -845,8 +845,8 @@ public class NpcHandler {
                         if (npcs[i].npcType > BAT && npcs[i].npcType < ZOMBIE_419) {
                             player.golemSpawned = false;
                         }
-                        if (npcs[i].npcType == COUNT_DRAYNOR && player.vampSlayer == 3) {
-                            player.vampSlayer = 4;
+                        if (npcs[i].npcType == COUNT_DRAYNOR && player.vampSlayer == 2) {
+                            com.rs2.game.content.quests.QuestRewards.vampFinish(player);
                         }
                         if (npcs[i].npcType > BIG_FISH && npcs[i].npcType < COW_397) {
                             RiverTroll.hasRiverTroll = false;
@@ -1075,12 +1075,12 @@ public class NpcHandler {
                     }
                     break;
                 case RAT:
-                    if (c.witchspot == 1 || c.romeojuliet > 0 && c.romeojuliet < 9) {
+                    if (c.witchspot == 1 || c.romeojuliet > 0 && c.romeojuliet < 100) {
                         GameEngine.itemHandler.createGroundItem(c, StaticItemList.RATS_TAIL, npcs[i].absX, npcs[i].absY, 1, c.playerId);
                     }
                     break;
                 case JONNY_THE_BEARD:
-                    if (c.shieldArrav == 5) {
+                    if (c.shieldArrav == 4) {
                         GameEngine.itemHandler.createGroundItem(c, StaticItemList.SCROLL, npcs[i].absX, npcs[i].absY, 1, c.playerId);
                     }
                     break;

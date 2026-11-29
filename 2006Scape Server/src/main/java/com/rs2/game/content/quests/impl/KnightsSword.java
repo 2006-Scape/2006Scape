@@ -55,7 +55,7 @@ public class KnightsSword {
 			player.getPacketSender().sendString("Thurgo says he needs a picture of the sword.", 8159);
 			player.getPacketSender().sendString("Maybe the squire will have one?", 8160);
 			player.getPacketSender().sendString("", 8161);
-		} else if(player.knightS == 5) {
+		} else if(player.knightS == 4) {
 			player.getPacketSender().sendString("@str@The squire has lost Sir Vyvin's sword and asked me", 8147);
 			player.getPacketSender().sendString("@str@to find a replacement. He suggested that I start", 8148);
 			player.getPacketSender().sendString("@str@by speaking to Reldo, the librarian in the Varrock Castle", 8149);
@@ -79,7 +79,7 @@ public class KnightsSword {
 			player.getPacketSender().sendString("", 8167);
 			player.getPacketSender().sendString("", 8168);
 			player.getPacketSender().sendString("", 8169); 
-		} else if(player.knightS == 6) {
+		} else if(player.knightS == 5) {
 			player.getPacketSender().sendString("@str@The squire has lost Sir Vyvin's sword and asked me", 8147);
 			player.getPacketSender().sendString("@str@to find a replacement. He suggested that I start", 8148);
 			player.getPacketSender().sendString("@str@by speaking to Reldo, the librarian in the Varrock Castle", 8149);
@@ -103,7 +103,7 @@ public class KnightsSword {
 			player.getPacketSender().sendString("", 8167);
 			player.getPacketSender().sendString("", 8168);
 			player.getPacketSender().sendString("", 8169); 
-		} else if(player.knightS == 7) {
+		} else if(player.knightS == 6) {
 			player.getPacketSender().sendString("The squire has lost Sir Vyvin's sword and asked me", 8147);
 			player.getPacketSender().sendString("to find a replacement.@str@ He suggested that I start", 8148);
 			player.getPacketSender().sendString("@str@by speaking to Reldo, the librarian in the Varrock Castle", 8149);
@@ -157,7 +157,7 @@ public class KnightsSword {
 			player.getPacketSender().sendString("Thurgo made me the sword, I should bring it back to the", 8172);
 			player.getPacketSender().sendString("knight to get my reward!", 8173);
 			player.getPacketSender().sendString("", 8174);
-		} else if(player.knightS == 9) {
+		} else if(player.knightS >= 7) {
 			player.getPacketSender().sendString("@str@The squire has lost Sir Vyvin's sword and asked me", 8147);
 			player.getPacketSender().sendString("@str@to find a replacement. He suggested that I start", 8148);
 			player.getPacketSender().sendString("@str@by speaking to Reldo, the librarian in the Varrock Castle", 8149);

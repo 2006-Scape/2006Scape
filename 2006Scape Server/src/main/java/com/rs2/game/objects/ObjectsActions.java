@@ -243,10 +243,10 @@ public class ObjectsActions {
                 break;
 
             case 2272:
-                if (player.knightS == 5) {
+                if (player.knightS == 4) {
                     player.getPacketSender().sendMessage("You search the cupboard...");
                     player.getDialogueHandler().sendDialogues(659, -1);
-                    player.knightS = 6;
+                    player.knightS = 5;
                 } else {
                     player.getPacketSender().sendMessage("You search the cupboard...");
                     player.getPacketSender().sendMessage("and don't find anything interesting.");
@@ -628,15 +628,15 @@ public class ObjectsActions {
                 break;
 
             case 2620:
-                if (player.gertCat == 6) {
+                if (player.gertCat >= 5) {
                     player.getPacketSender().sendMessage("You have already found fluffs kitten.");
                     return;
                 }
-                if (player.gertCat == 5) {
+                if (player.gertCat == 4) {
                     player.getPacketSender().sendMessage("You search the crate...");
                     if (Misc.random(25) == 1) {
                         player.getItemAssistant().addItem(1554, 1);
-                        player.gertCat = 6;
+                        player.gertCat = 5;
                         player.getPacketSender().sendMessage("You find the kitten you should go back to fluffs.");
                     } else {
                         player.getPacketSender().sendMessage("and find nothing...");
@@ -1807,7 +1807,7 @@ public class ObjectsActions {
                     player.getItemAssistant().addItem(433, 1);
                     player.getPacketSender().sendMessage(
                             "All that's in the chest is a message...");
-                    player.pirateTreasure = 4;
+                    player.pirateTreasure = 3;
                 } else {
                     player.getPacketSender().sendMessage(
                             "You need a key to open this chest.");
@@ -1846,16 +1846,16 @@ public class ObjectsActions {
                 break;
 
             case 2614:
-                if (player.vampSlayer == 3 && player.clickedVamp == false) {
+                if (player.vampSlayer == 2 && player.clickedVamp == false) {
                     NpcHandler.spawnNpc(player, 757, player.getX(), player.getY(), 0, 0, 50, 10, 30, 30, true, true);
                     player.getPacketSender().sendMessage("You will need a stake and hammer to attack count draynor.");
                     player.clickedVamp = true;
-                } else if (player.vampSlayer == 3 && player.clickedVamp) {
+                } else if (player.vampSlayer == 2 && player.clickedVamp) {
                     player.getPacketSender().sendMessage("You have already spawned the vampyre.");
                     return;
-                } else if (player.vampSlayer > 3) {
+                } else if (player.vampSlayer >= 3) {
                     player.getPacketSender().sendMessage("You have already killed the vampire.");
-                } else if (player.vampSlayer < 3) {
+                } else if (player.vampSlayer < 2) {
                     player.getPacketSender().sendMessage("You still need to progress into vampire slayer to fight this monster.");
                 }
                 break;
@@ -2166,7 +2166,7 @@ public class ObjectsActions {
                 break;
 
             case 2403:// should be 2418 but not working
-                if (player.shieldArrav >= 6 && player.getItemAssistant().playerHasItem(759)) {
+                if (player.shieldArrav >= 5 && player.getItemAssistant().playerHasItem(759)) {
                     GameEngine.objectHandler.createAnObject(player, 2604, objectX, objectY, player.heightLevel, 0);
                     Region.addObject(2604, objectX, objectY, 0, 0, 0, false);
                 } else {
@@ -2175,7 +2175,7 @@ public class ObjectsActions {
                 break;
 
             case 2604:
-                if (player.objectX == 3235 && player.objectY == 9761 && player.shieldArrav >= 6) {
+                if (player.objectX == 3235 && player.objectY == 9761 && player.shieldArrav >= 5) {
                     player.getDialogueHandler().sendDialogues(742, -1);
                 } else {
                     player.getPacketSender().openUpBank();

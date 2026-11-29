@@ -89,7 +89,6 @@ public class ItemOnObject implements PacketType {
 		break;
 		case 12269:
 		case 2732:
-		case 114:
 		case 2727:
 		case 385:
 		case 14919:

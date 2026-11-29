@@ -23737,11 +23737,11 @@
     "maxHit": 0,
     "strength": 0,
     "attack": 0,
-    "x": 2896,
-    "y": 3428,
+    "x": 2899,
+    "y": 3429,
     "id": 454,
     "walk": 1,
-    "height": 0
+    "height": 1
   },
   {
     "maxHit": 3,

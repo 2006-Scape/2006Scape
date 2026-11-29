@@ -32,14 +32,6 @@ public class GertrudesCat {
 		} else if (client.gertCat == 2) {
 			client.getPacketSender().sendString("Gertrudes Cat", 8144);
 			client.getPacketSender().sendString(
-					"@str@I've talked to Wilough and Shilop", 8147);
-			client.getPacketSender().sendString("@str@I gave them 100 coins",
-					8148);
-			client.getPacketSender().sendString(
-					"I should try to find Gertrudes Cat.", 8149);
-		} else if (client.gertCat == 3) {
-			client.getPacketSender().sendString("Gertrudes Cat", 8144);
-			client.getPacketSender().sendString(
 					"@str@I've talked to the Gertrudes Cat", 8147);
 			client.getPacketSender().sendString(
 					"@str@She seemed mad so I gave her", 8148);
@@ -47,7 +39,7 @@ public class GertrudesCat {
 					8149);
 			client.getPacketSender().sendString("The cat still seems mad you should give her some,", 8150);
 			client.getPacketSender().sendString("seasoned salmon.", 8151);
-		} else if (client.gertCat == 4) {
+		} else if (client.gertCat == 3) {
 			client.getPacketSender().sendString("Gertrudes Cat", 8144);
 			client.getPacketSender().sendString("@str@The cat is still mad",
 					8147);
@@ -55,7 +47,7 @@ public class GertrudesCat {
 					8148);
 			client.getPacketSender().sendString("@str@seasoned samon.", 8149);
 			client.getPacketSender().sendString("I should talk to Gertrudes cat to see how she feels.", 8150);
-		} else if (client.gertCat == 5) {
+		} else if (client.gertCat == 4) {
 			client.getPacketSender().sendString("Gertrudes Cat", 8144);
 			client.getPacketSender().sendString(
 					"@str@The cat seems to be mad", 8147);
@@ -63,7 +55,7 @@ public class GertrudesCat {
 					"@str@because she can't find her kittens.", 8148);
 			client.getPacketSender().sendString("I should go in the lumberyard and", 8149);
 			client.getPacketSender().sendString("check it out.", 8150);
-		} else if (client.gertCat == 6) {
+		} else if (client.gertCat == 5) {
 			client.getPacketSender().sendString("Gertrudes Cat", 8144);
 			client.getPacketSender().sendString("@str@I gave gertrudes cat",
 					8147);
@@ -71,7 +63,7 @@ public class GertrudesCat {
 			client.getPacketSender().sendString(
 					"@str@and she now seems happy.", 8149);
 			client.getPacketSender().sendString("I should head back to Gertrude.", 8150);
-		} else if (client.gertCat == 7) {
+		} else if (client.gertCat >= 6) {
 			client.getPacketSender().sendString("Gertrudes Cat", 8144);
 			client.getPacketSender().sendString(
 					"@str@I helped gertrude with her", 8147);

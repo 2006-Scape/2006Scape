@@ -102,13 +102,6 @@ public class PlayerAssistant {
 		player.getPacketSender().showInterface(15244);
 		player.getPacketSender().sendString("Welcome to " + Constants.SERVER_NAME + "             World: " + Constants.WORLD + "\\n", 15257);
 		   int currentDay = player.getLastLogin() - player.lastLoginDate;
-
-		if (player.playerLevel[Constants.HERBLORE] < 3) {
-
-			player.playerLevel[Constants.HERBLORE] = 3;
-			player.playerXP[Constants.HERBLORE] = 175;
-			player.getPlayerAssistant().refreshSkill(Constants.HERBLORE);
-		}
 	        if (player.lastLoginDate <= 0) {
 	            player.getPacketSender().sendString("This is your first time logging in!", 15258);
 	        } else if (player.lastLoginDate == 1) {
@@ -1410,7 +1403,7 @@ public class PlayerAssistant {
 				GameLogger.writeLog(player.playerName, "duelingkilled", player.playerName + " was killed by " + duelOpponent.playerName + " in the duel arena.");
 			}
 		}
-		if (player.vampSlayer == 3 && player.clickedVamp) {
+		if (player.vampSlayer == 2 && player.clickedVamp) {
 			player.clickedVamp = false;
 		} else if (player.isWoodcutting) {
 			player.isWoodcutting = false;

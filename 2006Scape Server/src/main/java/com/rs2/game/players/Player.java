@@ -1436,7 +1436,7 @@ public abstract class Player {
 
 	public int votePoints, saveDelay, playerKilled, gertCat, restGhost,
 			romeojuliet, runeMist, lostCity, vampSlayer, doricQuest, blackKnight, shieldArrav,
-			sheepShear, impsC, princeAli, randomActions,
+			sheepShear, impsC, princeAli, randomActions, questVarpVersion = 0,
 			totalPlayerDamageDealt, killedBy, lastChatId = 1, privateChat,
 			dialogueId, randomCoffin, newLocation, specEffect,
 			specBarId, attackLevelReq, defenceLevelReq, strengthLevelReq,

@@ -46,15 +46,10 @@ public class ShieldArrav {
 		} else if (player.shieldArrav == 2) {
 			lines =  new String[]{
 					"@str@I found 'The Shield of Arrav' book",
-					"I should speak to @red@Reldo",
-			};
-		} else if (player.shieldArrav == 3) {
-			lines =  new String[]{
-					"@str@I found 'The Shield of Arrav' book",
 					"@str@I've spoken with Raldo",
 					"Lets go speak with @red@Baraek",
 			};
-		} else if (player.shieldArrav == 4) {
+		} else if (player.shieldArrav == 3) {
 			lines =  new String[]{
 					"@str@I found 'The Shield of Arrav' book",
 					"@str@I've spoken with Raldo",
@@ -63,7 +58,7 @@ public class ShieldArrav {
 					"He said it was located in the South Eastern side of Varrock,",
 					"I should check it out.",
 			};
-		} else if (player.shieldArrav == 5) {
+		} else if (player.shieldArrav == 4) {
 			lines =  new String[]{
 					"@str@I found 'The Shield of Arrav' book",
 					"@str@I've spoken with Raldo",
@@ -72,7 +67,7 @@ public class ShieldArrav {
 					"I need to goto the @red@Blue Moon Inn",
 					"and obtain the intelligence report.",
 			};
-		} else if (player.shieldArrav == 6) {
+		} else if (player.shieldArrav == 5) {
 			lines =  new String[]{
 					"@str@I found 'The Shield of Arrav' book",
 					"@str@I've spoken with Raldo",
@@ -83,7 +78,7 @@ public class ShieldArrav {
 					"and take it to @red@Curator Haig Halen",
 					"he should be at @red@Varrock Museum"
 			};
-		} else if (player.shieldArrav == 7) {
+		} else if (player.shieldArrav == 6) {
 			lines =  new String[]{
 					"@str@I found 'The Shield of Arrav' book",
 					"@str@I've spoken with Raldo",
@@ -94,7 +89,7 @@ public class ShieldArrav {
 					"I need to take this certificate",
 					"to @red@King Roald @bla@for my reward",
 			};
-		} else if (player.shieldArrav == 8) {
+		} else if (player.shieldArrav >= 7) {
 			lines =  new String[]{
 					"@str@I found 'The Shield of Arrav' book",
 					"@str@I've spoken with Raldo",

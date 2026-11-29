@@ -60,16 +60,16 @@ public class ItemOnNpc implements PacketType {
 			player.getItemAssistant().deleteItem(COINS_995, 1);
 			player.getDialogueHandler().sendNpcChat1("Thanks!", player.npcType, "Emily");
 		}
-		if (player.getItemAssistant().playerHasItem(BUCKET_OF_MILK, 1) && player.gertCat == 2 && npcId == GERTRUDES_CAT_2997) {
+		if (player.getItemAssistant().playerHasItem(BUCKET_OF_MILK, 1) && player.gertCat == 1 && npcId == GERTRUDES_CAT_2997) {
 			player.getDialogueHandler().sendDialogues(319, npcId);
 			player.getItemAssistant().deleteItem(BUCKET_OF_MILK, 1);
 			player.getItemAssistant().addItem(BUCKET, 1);
-			player.gertCat = 3;
-		} else if (player.getItemAssistant().playerHasItem(SEASONED_SARDINE, 1) && player.gertCat == 3 && npcId == GERTRUDES_CAT_2997) {
+			player.gertCat = 2;
+		} else if (player.getItemAssistant().playerHasItem(SEASONED_SARDINE, 1) && player.gertCat == 2 && npcId == GERTRUDES_CAT_2997) {
 			player.getDialogueHandler().sendDialogues(323, npcId);
 			player.getItemAssistant().deleteItem(SEASONED_SARDINE, 1);
-			player.gertCat = 4;
-		} else if (player.getItemAssistant().playerHasItem(FLUFFS_KITTEN, 1) && player.gertCat == 5 && npcId == GERTRUDES_CAT_2997) {
+			player.gertCat = 3;
+		} else if (player.getItemAssistant().playerHasItem(FLUFFS_KITTEN, 1) && player.gertCat == 4 && npcId == GERTRUDES_CAT_2997) {
 			player.getItemAssistant().deleteItem(FLUFFS_KITTEN, 1);
 			player.getDialogueHandler().sendDialogues(326, npcId);
 		}

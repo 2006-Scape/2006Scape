@@ -457,6 +457,10 @@ public class Climbing {
 				} else if (client.objectX == 3501 && client.objectY == 3475) {
 					client.getPlayerAssistant().movePlayer(3500, 3476, 1);
 					client.resetWalkingQueue();
+				} else if (client.objectX == 2898 && client.objectY == 3428
+						&& client.heightLevel == 0) {
+					client.getPlayerAssistant().movePlayer(2897, 3428, 1);
+					client.resetWalkingQueue();
 				}
 				break;
 			case 3443:

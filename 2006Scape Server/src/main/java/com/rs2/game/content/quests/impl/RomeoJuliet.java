@@ -26,7 +26,7 @@ public class RomeoJuliet {
 					"To start the quest, you should talk with Romeo", 8147);
 			client.getPacketSender().sendString("found in Varrock Square.",
 					8148);
-		} else if (client.romeojuliet == 1) {
+		} else if (client.romeojuliet == 10) {
 			client.getPacketSender()
 					.sendString(
 							"@str@To start the quest, you should talk with Romeo",
@@ -40,7 +40,7 @@ public class RomeoJuliet {
 					"and return to him, as she hasn't been responding to any",
 					8151);
 			client.getPacketSender().sendString("his letters lately.", 8152);
-		} else if (client.romeojuliet == 2) {
+		} else if (client.romeojuliet == 20) {
 			client.getPacketSender()
 					.sendString(
 							"@str@To start the quest, you should talk with Romeo",
@@ -67,7 +67,7 @@ public class RomeoJuliet {
 					"she gave you a message and asked you to leave", 8155);
 			client.getPacketSender().sendString("Could this be for Romeo?",
 					8156);
-		} else if (client.romeojuliet == 4) {
+		} else if (client.romeojuliet == 30) {
 			client.getPacketSender()
 					.sendString(
 							"@str@To start the quest, you should talk with Romeo",
@@ -98,7 +98,7 @@ public class RomeoJuliet {
 					"You have spoken to Romeo and given him the message", 8158);
 			client.getPacketSender().sendString(
 					"You should try to talk to him again", 8159);
-		} else if (client.romeojuliet == 5) {
+		} else if (client.romeojuliet == 40) {
 			client.getPacketSender()
 					.sendString(
 							"@str@To start the quest, you should talk with Romeo",
@@ -139,7 +139,7 @@ public class RomeoJuliet {
 					"@str@You should try to talk to him again", 8159);
 			client.getPacketSender().sendString(
 					"Romeo says you should see a witch called Winelda", 8160);
-		} else if (client.romeojuliet == 6) {
+		} else if (client.romeojuliet == 45) {
 			client.getPacketSender()
 					.sendString(
 							"@str@To start the quest, you should talk with Romeo",
@@ -186,7 +186,7 @@ public class RomeoJuliet {
 					"Winelda needs me to bring her 1 rats tail, 1 bone, and 1",
 					8162);
 			client.getPacketSender().sendString("vial of water", 8163);
-		} else if (client.romeojuliet == 7) {
+		} else if (client.romeojuliet == 50) {
 			client.getPacketSender()
 					.sendString(
 							"@str@To start the quest, you should talk with Romeo",
@@ -241,7 +241,7 @@ public class RomeoJuliet {
 							8162);
 			client.getPacketSender().sendString(
 					"I should go speak to Juliet", 8163);
-		} else if (client.romeojuliet == 8) {
+		} else if (client.romeojuliet == 60) {
 			client.getPacketSender()
 					.sendString(
 							"@str@To start the quest, you should talk with Romeo",
@@ -302,7 +302,7 @@ public class RomeoJuliet {
 					"I should speak to juliet and give her the potion", 8168);
 			client.getPacketSender().sendString(
 					"I should go speak to Romeo", 8169);
-		} else if (client.romeojuliet == 9) {
+		} else if (client.romeojuliet >= 100) {
 			client.getPacketSender()
 					.sendString(
 							"@str@To start the quest, you should talk with Romeo",

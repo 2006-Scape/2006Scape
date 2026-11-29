@@ -53,7 +53,7 @@ public class RuneMysteries {
 					8148);
 			client.getPacketSender().sendString(
 					"I should go back to the wizard tower", 8149);
-		} else if (client.runeMist == 4) {
+		} else if (client.runeMist >= 6) {
 			client.getPacketSender().sendString("Rune Mysteries", 8144);
 			client.getPacketSender().sendString("@str@I talked to Sedridor",
 					8147);
