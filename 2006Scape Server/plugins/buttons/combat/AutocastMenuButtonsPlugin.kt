@@ -21,9 +21,9 @@ class AutocastMenuButtonsPlugin : EventSubscriber<ButtonActionEvent> {
 
         if (player.autocastId >= 0) {
             if (player.autocasting) {
-                player.autocasting = false
-                player.packetSender.sendConfig(108, 2)
-                player.packetSender.sendConfig(43, player.fightMode)
+                player.playerAssistant.resetAutocast()
+                player.spellId = 0
+                player.usingMagic = false
             } else {
                 player.autocasting = true
                 player.packetSender.sendConfig(108, 3)
