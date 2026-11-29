@@ -52,6 +52,7 @@ public class PluginRepoClient {
     private static volatile List<RepoEntry> cachedEntries = Collections.emptyList();
     private static volatile boolean loading = false;
     private static volatile boolean loadedOnce = false;
+    private static volatile long lastFetchMs = 0L;
     private static volatile String lastError = null;
     private static volatile String busyEntryId = null;
 
@@ -76,7 +77,7 @@ public class PluginRepoClient {
     }
 
     public static void ensureLoaded() {
-        if (!loadedOnce && !loading) {
+        if (!loading && (!loadedOnce || (System.currentTimeMillis() - lastFetchMs) > 10000L)) {
             fetchIndexAsync(DEFAULT_REPO_INDEX_URL, null);
         }
     }
@@ -94,6 +95,7 @@ public class PluginRepoClient {
                 String json = httpGet(indexUrl);
                 cachedEntries = Collections.unmodifiableList(parseIndexJson(json));
                 loadedOnce = true;
+                lastFetchMs = System.currentTimeMillis();
                 lastError = null;
             } catch (Throwable ex) {
                 lastError = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();

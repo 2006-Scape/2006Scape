@@ -2003,6 +2003,19 @@ public class PluginContext {
         return (widget != null && widget.disabledText != null) ? widget.disabledText : "";
     }
 
+    public int getWidgetColor(int widgetId) {
+        if (widgetId < 0 || widgetId >= RSInterface.interfaceCache.length) return 0;
+        RSInterface widget = RSInterface.interfaceCache[widgetId];
+        return widget != null ? widget.textColor : 0;
+    }
+
+    public int getVarp(int varpId) {
+        if (game == null || game.variousSettings == null || varpId < 0 || varpId >= game.variousSettings.length) {
+            return 0;
+        }
+        return game.variousSettings[varpId];
+    }
+
     public boolean clickWidget(int widgetId) {
         if (!isLoggedIn() || widgetId < 0 || widgetId >= RSInterface.interfaceCache.length) return false;
         if (RSInterface.interfaceCache[widgetId] == null) return false;
