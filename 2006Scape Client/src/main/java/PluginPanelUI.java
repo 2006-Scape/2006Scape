@@ -11,6 +11,7 @@ public class PluginPanelUI {
 
     private static boolean modalOpen = false;
     private static int currentModalTab = 0; // 0: Plugins, 1: Scripts, 2: Online Repo, 3: Config Page
+    private static int currentRepoSubTab = 0; // 0: Plugins, 1: Scripts
     private static int configReturnTab = 0;
     private static Object configTarget = null; // ClientPlugin or ClientScript currently being configured
     private static int scrollOffset = 0;
@@ -207,8 +208,8 @@ public class PluginPanelUI {
             List<ClientScript> list = pm.getScripts();
             return (list != null ? list.size() : 0) * 38 + 8;
         } else if (currentModalTab == 2) {
-            List<PluginRepoClient.RepoEntry> entries = PluginRepoClient.getEntries();
-            return (entries != null ? entries.size() : 0) * 38 + 8;
+            List<PluginRepoClient.RepoEntry> entries = getFilteredRepoEntries();
+            return entries.size() * 38 + 34;
         } else if (currentModalTab == 3) {
             if (configTarget == null) {
                 return contentH;
@@ -677,7 +678,8 @@ public class PluginPanelUI {
                 DrawingArea.defaultDrawingAreaSize();
             }
         } else if (currentModalTab == 2) {
-            g.drawStringBold("Online Plugin & Script Repo", wellInnerX + 8, contentY + 17, 0xff981f, true);
+            drawSubTab(g, wellInnerX + 4, contentY + 2, 92, 22, "Plugins", currentRepoSubTab == 0);
+            drawSubTab(g, wellInnerX + 99, contentY + 2, 92, 22, "Scripts", currentRepoSubTab == 1);
             String refreshLabel = PluginRepoClient.isLoading() ? "Loading..." : "Refresh";
             drawStoneButton(g, wellInnerX + wellInnerW - 64, contentY + 2, 62, 22, refreshLabel, 0xffd700, false);
             drawEtchedLine(g, wellInnerX, contentY + 25, wellInnerW);
@@ -1040,19 +1042,37 @@ public class PluginPanelUI {
         }
     }
 
+    private static List<PluginRepoClient.RepoEntry> getFilteredRepoEntries() {
+        List<PluginRepoClient.RepoEntry> all = PluginRepoClient.getEntries();
+        List<PluginRepoClient.RepoEntry> filtered = new java.util.ArrayList<>();
+        if (all == null) return filtered;
+        boolean wantPlugin = (currentRepoSubTab == 0);
+        for (PluginRepoClient.RepoEntry entry : all) {
+            boolean isPlugin = "plugin".equalsIgnoreCase(entry.type);
+            if (isPlugin == wantPlugin) {
+                filtered.add(entry);
+            }
+        }
+        return filtered;
+    }
+
     private static void drawRepoList(PluginGraphics g, PluginManager pm, int x, int y, int w) {
         if (PluginRepoClient.isLoading() && PluginRepoClient.getEntries().isEmpty()) {
             g.drawString("Fetching online repository index...", x + 10, y + 20, 0xa09484, false);
             return;
         }
         String err = PluginRepoClient.getLastError();
-        List<PluginRepoClient.RepoEntry> entries = PluginRepoClient.getEntries();
-        if ((entries == null || entries.isEmpty()) && err != null) {
+        List<PluginRepoClient.RepoEntry> allEntries = PluginRepoClient.getEntries();
+        if ((allEntries == null || allEntries.isEmpty()) && err != null) {
             g.drawStringTruncated("Repo error: " + err, x + 10, y + 20, w - 20, 0xff6060, false);
             return;
         }
-        if (entries == null || entries.isEmpty()) {
-            g.drawString("No plugins or scripts found in online repository.", x + 10, y + 20, 0xa09484, false);
+        List<PluginRepoClient.RepoEntry> entries = getFilteredRepoEntries();
+        if (entries.isEmpty()) {
+            String emptyMsg = (currentRepoSubTab == 0)
+                    ? "No plugins found in online repository."
+                    : "No scripts found in online repository.";
+            g.drawString(emptyMsg, x + 10, y + 20, 0xa09484, false);
             return;
         }
 
@@ -1501,6 +1521,18 @@ public class PluginPanelUI {
                 rowY += 38;
             }
         } else if (currentModalTab == 2) {
+            if (cx >= wellInnerX + 4 && cx <= wellInnerX + 96
+                    && cy >= contentY + 2 && cy <= contentY + 24) {
+                currentRepoSubTab = 0;
+                scrollOffset = 0;
+                return true;
+            }
+            if (cx >= wellInnerX + 99 && cx <= wellInnerX + 191
+                    && cy >= contentY + 2 && cy <= contentY + 24) {
+                currentRepoSubTab = 1;
+                scrollOffset = 0;
+                return true;
+            }
             if (cx >= wellInnerX + wellInnerW - 64 && cx <= wellInnerX + wellInnerW - 2
                     && cy >= contentY + 2 && cy <= contentY + 24) {
                 PluginRepoClient.fetchIndexAsync(null);
@@ -1509,7 +1541,7 @@ public class PluginPanelUI {
             if (cy < contentY + 26 || cy > contentY + contentH) {
                 return true;
             }
-            List<PluginRepoClient.RepoEntry> entries = PluginRepoClient.getEntries();
+            List<PluginRepoClient.RepoEntry> entries = getFilteredRepoEntries();
             if (entries == null || PluginRepoClient.getBusyEntryId() != null) {
                 return true;
             }
