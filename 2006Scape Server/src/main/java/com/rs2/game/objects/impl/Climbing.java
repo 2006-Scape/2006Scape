@@ -22,6 +22,7 @@ public class Climbing {
 		if (System.currentTimeMillis() - client.climbDelay < 1200) {
 			return;
 		}
+		client.climbDelay = System.currentTimeMillis();
 		client.stopPlayer = true;
 		CycleEventHandler.getSingleton().addEvent(client, new CycleEvent() {
 			@Override
@@ -231,7 +232,7 @@ public class Climbing {
 					client.resetWalkingQueue();
 				} else if (client.objectX == 3058 && client.objectY == 3376) {
 				    client.resetWalkingQueue();
-				} else if (client.absX != 3186) {
+				} else if (client.absX != 3186 && client.absY < 6400) {
 					client.getPlayerAssistant().movePlayer(client.absX,
 							client.absY + 6393, 0);
 					client.resetWalkingQueue();
@@ -249,7 +250,7 @@ public class Climbing {
 					client.getPlayerAssistant().movePlayer(3061,
 							client.absY - 6400, 0);
 					client.resetWalkingQueue();
-				} else if (client.absX != 3190) {
+				} else if (client.absX != 3190 && client.absY >= 6400) {
 					client.getPlayerAssistant().movePlayer(client.absX,
 							client.absY - 6396, 0);
 					client.resetWalkingQueue();

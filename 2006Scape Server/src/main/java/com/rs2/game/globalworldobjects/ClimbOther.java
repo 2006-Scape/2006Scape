@@ -48,8 +48,13 @@ public class ClimbOther {
 		player.stopMovement();
 		player.startAnimation(827);
 		player.getPacketSender().closeAllWindows();
-		player.teleportToX = player.absX;
-		player.teleportToY = player.absY + 6400;
+		if (player.objectX == 3097 && player.objectY == 3468) {
+			player.teleportToX = 3096;
+			player.teleportToY = 9867;
+		} else {
+			player.teleportToX = player.absX;
+			player.teleportToY = player.absY + 6400;
+		}
 		player.getPacketSender().sendMessage("You climb down the " + objectName.toLowerCase() + ".");
 		player.climbDelay = System.currentTimeMillis();
 	}

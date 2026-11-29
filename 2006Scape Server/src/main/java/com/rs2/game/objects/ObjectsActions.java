@@ -93,6 +93,7 @@ public class ObjectsActions {
         for (ClimbData t : ClimbData.values()) {
             if (objectType == t.getOpen()) {
                 ClimbOther.useOther(player, objectType);
+                break;
             }
         }
         OtherObjects.interactCurtain(player, objectType, objectX, objectY);

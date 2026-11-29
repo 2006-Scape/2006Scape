@@ -6,6 +6,10 @@ public class UseOther {
 
 
 	public static void useUp(final Player player, final int objectId) {
+		if (System.currentTimeMillis() - player.climbDelay < 1200 || player.absY < 6400) {
+			return;
+		}
+		player.climbDelay = System.currentTimeMillis();
 		player.stopPlayerPacket = true;
 		player.startAnimation(828);
 		player.getPacketSender().closeAllWindows();
@@ -20,6 +24,10 @@ public class UseOther {
 			player.getPacketSender().sendMessage("This trapdoor is currently disabled.");
 			return;
 		}
+		if (System.currentTimeMillis() - player.climbDelay < 1200 || player.absY >= 6400) {
+			return;
+		}
+		player.climbDelay = System.currentTimeMillis();
 		player.stopMovement();
 		player.startAnimation(827);
 		player.getPacketSender().closeAllWindows();
