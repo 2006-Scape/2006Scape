@@ -806,7 +806,7 @@ public class Commands implements PacketType {
                 } else {
                     player.getPacketSender().sendMessage("You must specify an id: ::pnpc id");
                 }
-                break;    
+                break;
             case "mypos":
                 player.getPacketSender().sendMessage("X: " + player.absX);
                 player.getPacketSender().sendMessage("Y: " + player.absY);

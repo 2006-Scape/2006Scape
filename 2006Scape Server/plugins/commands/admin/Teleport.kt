@@ -33,12 +33,18 @@ class Teleport : EventSubscriber<AdminCommandEvent> {
             "apeatoll" to "ape atoll"
         )
 
+        // Named destinations that are not spell teleports, mapped to x, y, z
+        private val NAMED_LOCATIONS = mapOf(
+            "barrows" to Triple(3565, 3308, 0)
+        )
+
         private val VALID_CITIES_MESSAGES = listOf(
             "Valid destinations:",
             "Modern: varrock, lumbridge (lumby), falador (fally), camelot (cammy),",
             "        ardougne (ardy), watchtower, trollheim, ape atoll (ape)",
             "Ancient: paddewwa, senntisten, kharyll, lassar,",
-            "         dareeyak, carrallangar, annakarl, ghorrock"
+            "         dareeyak, carrallangar, annakarl, ghorrock",
+            "Other: barrows"
         )
     }
 
@@ -62,6 +68,14 @@ class Teleport : EventSubscriber<AdminCommandEvent> {
         val x = arguments[0].toIntOrNull()
         if (x == null) {
             val normalized = arguments.joinToString(" ").lowercase().replace('_', ' ').replace('-', ' ').trim()
+            val namedLocation = NAMED_LOCATIONS[normalized]
+            if (namedLocation != null) {
+                val (destX, destY, destZ) = namedLocation
+                val displayName = normalized.replaceFirstChar(Char::titlecase)
+                teleport(player, destX, destY, destZ, player.playerMagicBook == 1)
+                player.packetSender.sendMessage("Teleporting to $displayName...")
+                return
+            }
             val resolvedCity = CITY_ALIASES[normalized] ?: normalized
             val city = CITIES[resolvedCity]
             if (city == null) {
