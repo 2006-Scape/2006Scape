@@ -239,6 +239,13 @@ public class Woodcutting {
 		int wcLevel = p.playerLevel[Constants.WOODCUTTING];
 		p.woodcuttingAxe = -1;
 		treeData tree = treeData.getTree(objectId);
+		if (tree == null) {
+			return;
+		}
+		com.rs2.game.objects.Object existingObj = com.rs2.GameEngine.objectManager.getObject(x, y, p.heightLevel);
+		if (existingObj != null && existingObj.objectId == tree.getStump()) {
+			return;
+		}
 		p.turnPlayerTo(x, y);
 		if (tree.getLevelReq() > wcLevel) {
 			p.getPacketSender().sendMessage("You need a Woodcutting level of " + tree.getLevelReq() + " to cut this tree.");
@@ -291,6 +298,11 @@ public class Woodcutting {
 					return;
 				}
 				if (p.disconnected) {
+					container.stop();
+					return;
+				}
+				com.rs2.game.objects.Object existingObj = com.rs2.GameEngine.objectManager.getObject(x, y, p.heightLevel);
+				if (existingObj != null && existingObj.objectId == tree.getStump()) {
 					container.stop();
 					return;
 				}
