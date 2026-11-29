@@ -27,7 +27,7 @@ class DruidicRitualJournalPlugin : EventSubscriber<ButtonActionEvent> {
         for (id in 12174 until 12224) player.packetSender.sendString("", id)
         for (id in 14945 until 15045) player.packetSender.sendString("", id)
 
-        player.packetSender.sendString("Druidic Ritual", 8144)
+        player.packetSender.sendString("@dre@Druidic Ritual", 8144)
         player.packetSender.sendString("", 8145)
 
         when (player.pluginData.getInt(PLUGIN_ID, QuestAssistant.STAGE_KEY, STAGE_NOT_STARTED)) {

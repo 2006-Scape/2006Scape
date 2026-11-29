@@ -34,7 +34,6 @@ class CooksAssistantJournalPlugin : EventSubscriber<ButtonActionEvent> {
         val itemsGiven = player.pluginData.getInt(PLUGIN_ID, ITEMS_GIVEN_KEY, 0) == 1
         when (stage) {
             STAGE_NOT_STARTED -> {
-                player.packetSender.sendString("Cook's Assistant", 8144)
                 player.packetSender.sendString("I can start this quest by speaking to the Cook in the", 8147)
                 player.packetSender.sendString("Lumbridge Castle kitchen.", 8148)
                 player.packetSender.sendString("", 8149)
@@ -42,12 +41,10 @@ class CooksAssistantJournalPlugin : EventSubscriber<ButtonActionEvent> {
             }
             STAGE_IN_PROGRESS -> {
                 if (itemsGiven) {
-                    player.packetSender.sendString("Cook's Assistant", 8144)
                     player.packetSender.sendString("@str@I talked to the cook.", 8147)
                     player.packetSender.sendString("@str@I gave the cook his items.", 8148)
                     player.packetSender.sendString("I should go speak to the cook.", 8149)
                 } else {
-                    player.packetSender.sendString("Cook's Assistant", 8144)
                     player.packetSender.sendString("@str@I've talked to the cook.", 8147)
                     player.packetSender.sendString("He wants me to gather the following materials:", 8148)
                     val hasEgg = player.pluginData.getInt(PLUGIN_ID, GAVE_EGG_KEY, 0) == 1 || player.itemAssistant.playerHasItem(EGG, 1)
@@ -59,11 +56,11 @@ class CooksAssistantJournalPlugin : EventSubscriber<ButtonActionEvent> {
                 }
             }
             STAGE_COMPLETE -> {
-                player.packetSender.sendString("Cook's Assistant", 8144)
-                player.packetSender.sendString("@str@I talked to the cook.", 8147)
-                player.packetSender.sendString("@str@I gave him his items.", 8148)
+                player.packetSender.sendString("@str@It was the Duke of Lumbridge's birthday, and I helped", 8147)
+                player.packetSender.sendString("@str@the cook by finding him an egg, some milk, and flour.", 8148)
                 player.packetSender.sendString("@red@     QUEST COMPLETE", 8150)
-                player.packetSender.sendString("As a reward, I gained 300 Cooking Experience.", 8151)
+                player.packetSender.sendString("As a reward, I gained 1 Quest Point, 300 Cooking", 8151)
+                player.packetSender.sendString("Experience, 500 coins, and access to the cook's range.", 8152)
             }
         }
         player.packetSender.showInterface(8134)
