@@ -886,28 +886,6 @@ public class Commands implements PacketType {
                 player.getPacketSender().sendMessage("You attributed yourself 999,999 prayer points.");
                 player.playerLevel[Constants.PRAYER] = 999999;
                 break;
-            case "setlevel":
-            case "level":
-            case "skill":
-                try {
-                    if (arguments.length < 2) {
-                        player.getPacketSender().sendMessage("Must specify a skill and level - ::setlevel 1 99");
-                        return;
-                    }
-                    int skill = Integer.parseInt(arguments[0]);
-                    int level = Integer.parseInt(arguments[1]);
-                    if (level > 99) {
-                        level = 99;
-                    } else if (level < 0) {
-                        level = 1;
-                    }
-                    player.playerXP[skill] = player.getPlayerAssistant().getXPForLevel(level) + 5;
-                    player.playerLevel[skill] = player.getPlayerAssistant().getLevelForXP(player.playerXP[skill]);
-                    player.getPlayerAssistant().refreshSkill(skill);
-                    player.getPlayerAssistant().levelUp(skill);
-                } catch (Exception e) {
-                }
-                break;
             case "master":
                 for (int i = 0; i < 25; i++) {
                     player.playerLevel[i] = 99;
