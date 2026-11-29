@@ -143,4 +143,20 @@ public class Hd117Plugin extends ClientPlugin {
             ctx.getGame().setHD117Enabled(false);
         }
     }
+
+    @Override
+    public boolean handlesCommandsWhenDisabled() {
+        return true;
+    }
+
+    @Override
+    public boolean onCommand(String command, String[] args) {
+        if ("hd".equalsIgnoreCase(command) || "117hd".equalsIgnoreCase(command)) {
+            if (PluginManager.get() != null) {
+                PluginManager.get().togglePlugin(this);
+            }
+            return true;
+        }
+        return false;
+    }
 }

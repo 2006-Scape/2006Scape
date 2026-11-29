@@ -5006,6 +5006,10 @@ public class Game extends RSApplet {
 			if (j == -1) {
 				break;
 			}
+			if (PluginPanelUI.isSearchFocused()) {
+				PluginPanelUI.handleKeyChar(j);
+				continue;
+			}
 			if (customTabAction == 1 || customTabAction == 2) {
 				if (j >= 48 && j <= 57 && promptInput.length() < 10 && !promptInput.toLowerCase().contains("k") && !promptInput.toLowerCase().contains("m") && !promptInput.toLowerCase().contains("b")) {
 					promptInput += (char) j;
@@ -5192,13 +5196,6 @@ public class Game extends RSApplet {
 					if (inputString.equals("::crtlkeyzoom") || inputString.equals("::controlkeyzoom")) {
 						ClientSettings.CONTROL_KEY_ZOOMING = !ClientSettings.CONTROL_KEY_ZOOMING;
 						pushMessage("Your control key zooming is now: " + (ClientSettings.CONTROL_KEY_ZOOMING ? "enabled" : "disabled"), 0, "");
-					}
-					if (inputString.equalsIgnoreCase("::hd") || inputString.equalsIgnoreCase("::117hd")) {
-						setHD117Enabled(!ClientSettings.HD_117);
-						pushMessage("117 HD is now: " + (ClientSettings.HD_117 ? "enabled" : "disabled"), 0, "");
-						inputString = "";
-						inputTaken = true;
-						return;
 					}
 					if (myPrivilege >= 2) {
 						if (inputString.equals("::noclip"))

@@ -104,6 +104,10 @@ public abstract class ClientPlugin {
     public void onRenderOverlay(PluginGraphics g) {
     }
 
+    public boolean handlesCommandsWhenDisabled() {
+        return false;
+    }
+
     public boolean onCommand(String command, String[] args) {
         return false;
     }

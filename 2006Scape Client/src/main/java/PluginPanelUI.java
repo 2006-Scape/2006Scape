@@ -15,6 +15,8 @@ public class PluginPanelUI {
     private static int configReturnTab = 0;
     private static Object configTarget = null; // ClientPlugin or ClientScript currently being configured
     private static int scrollOffset = 0;
+    private static String searchQuery = "";
+    private static boolean searchFocused = false;
     private static String openDropdownKey = null;
     private static int dropdownScrollOffset = 0;
     private static boolean isDraggingDropdown = false;
@@ -36,8 +38,30 @@ public class PluginPanelUI {
         return modalOpen;
     }
 
+    public static boolean isSearchFocused() {
+        return modalOpen && searchFocused && (currentModalTab == 0 || currentModalTab == 1 || currentModalTab == 2);
+    }
+
+    public static void handleKeyChar(int ch) {
+        if (!isSearchFocused()) {
+            return;
+        }
+        if (ch == 8) {
+            if (!searchQuery.isEmpty()) {
+                searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+                scrollOffset = 0;
+            }
+        } else if (ch == 10 || ch == 13 || ch == 27) {
+            searchFocused = false;
+        } else if (ch >= 32 && ch <= 126 && searchQuery.length() < 40) {
+            searchQuery += (char) ch;
+            scrollOffset = 0;
+        }
+    }
+
     public static void openModal(int tab) {
         modalOpen = true;
+        searchFocused = false;
         currentModalTab = (!PluginManager.isScriptsAvailable() && tab == 1) ? 0 : tab;
         if (currentModalTab == 2) {
             PluginRepoClient.ensureLoaded();
@@ -59,6 +83,7 @@ public class PluginPanelUI {
 
     public static void closeModal() {
         modalOpen = false;
+        searchFocused = false;
         configTarget = null;
         scrollOffset = 0;
         openDropdownKey = null;
@@ -197,16 +222,50 @@ public class PluginPanelUI {
         return Math.max(0, totalH - b[3]);
     }
 
+    private static boolean matchesSearch(String name, String desc, String author) {
+        if (searchQuery == null || searchQuery.isEmpty()) {
+            return true;
+        }
+        String q = searchQuery.toLowerCase(java.util.Locale.ROOT);
+        if (name != null && name.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+            return true;
+        }
+        if (desc != null && desc.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+            return true;
+        }
+        return author != null && author.toLowerCase(java.util.Locale.ROOT).contains(q);
+    }
+
+    private static List<ClientPlugin> getFilteredPlugins(PluginManager pm) {
+        List<ClientPlugin> filtered = new java.util.ArrayList<>();
+        if (pm == null || pm.getPlugins() == null) return filtered;
+        for (ClientPlugin p : pm.getPlugins()) {
+            if (matchesSearch(p.getName(), p.getDescription(), null)) {
+                filtered.add(p);
+            }
+        }
+        return filtered;
+    }
+
+    private static List<ClientScript> getFilteredScripts(PluginManager pm) {
+        List<ClientScript> filtered = new java.util.ArrayList<>();
+        if (pm == null || pm.getScripts() == null) return filtered;
+        for (ClientScript s : pm.getScripts()) {
+            if (matchesSearch(s.getName(), s.getDescription(), null)) {
+                filtered.add(s);
+            }
+        }
+        return filtered;
+    }
+
     public static int getContentHeight(PluginManager pm) {
         int contentH = getContentAreaHeight();
         if (pm == null) return contentH;
         if (currentModalTab == 0) {
-            List<ClientPlugin> list = pm.getPlugins();
-            return (list != null ? list.size() : 0) * 38 + 8;
+            return getFilteredPlugins(pm).size() * 38 + 34;
         } else if (currentModalTab == 1) {
             if (!PluginManager.isScriptsAvailable()) return contentH;
-            List<ClientScript> list = pm.getScripts();
-            return (list != null ? list.size() : 0) * 38 + 8;
+            return getFilteredScripts(pm).size() * 38 + 34;
         } else if (currentModalTab == 2) {
             List<PluginRepoClient.RepoEntry> entries = getFilteredRepoEntries();
             return entries.size() * 38 + 34;
@@ -638,14 +697,16 @@ public class PluginPanelUI {
         int contentX = mx + 10;
         int contentW = MODAL_WIDTH - 20;
 
+        int updateCount = PluginRepoClient.countUpdatesAvailable(pm);
+        String onlineLabel = updateCount > 0 ? "Online Repo (" + updateCount + ")" : "Online Repo";
         int numTabs = scriptsAvailable ? 3 : 2;
         int tabW = contentW / numTabs;
         drawSubTab(g, contentX, tabY, tabW, tabH, "Plugins", currentModalTab == 0);
         if (scriptsAvailable) {
             drawSubTab(g, contentX + tabW, tabY, tabW, tabH, "Scripts", currentModalTab == 1);
-            drawSubTab(g, contentX + (tabW * 2), tabY, contentW - (tabW * 2), tabH, "Online Repo", currentModalTab == 2);
+            drawSubTab(g, contentX + (tabW * 2), tabY, contentW - (tabW * 2), tabH, onlineLabel, currentModalTab == 2);
         } else {
-            drawSubTab(g, contentX + tabW, tabY, contentW - tabW, tabH, "Online Repo", currentModalTab == 2);
+            drawSubTab(g, contentX + tabW, tabY, contentW - tabW, tabH, onlineLabel, currentModalTab == 2);
         }
 
         // 6. Authentic Sunken Stone Content Well
@@ -664,22 +725,35 @@ public class PluginPanelUI {
         int wellInnerW = (maxScroll > 0) ? (sbX - wellInnerX) : (contentW - 2);
 
         if (currentModalTab == 0) {
+            drawSearchBar(g, wellInnerX + 4, contentY + 2, wellInnerW - 8, 20);
+            drawEtchedLine(g, wellInnerX, contentY + 25, wellInnerW);
             try {
-                DrawingArea.setDrawingArea(contentY + contentH - 1, wellInnerX, wellInnerX + wellInnerW, contentY + 1);
-                drawPluginsList(g, pm, wellInnerX, contentY + 2 - scrollOffset, wellInnerW);
+                DrawingArea.setDrawingArea(contentY + contentH - 1, wellInnerX, wellInnerX + wellInnerW, contentY + 26);
+                drawPluginsList(g, pm, wellInnerX, contentY + 28 - scrollOffset, wellInnerW);
             } finally {
                 DrawingArea.defaultDrawingAreaSize();
             }
         } else if (currentModalTab == 1) {
+            drawSearchBar(g, wellInnerX + 4, contentY + 2, wellInnerW - 8, 20);
+            drawEtchedLine(g, wellInnerX, contentY + 25, wellInnerW);
             try {
-                DrawingArea.setDrawingArea(contentY + contentH - 1, wellInnerX, wellInnerX + wellInnerW, contentY + 1);
-                drawScriptsList(g, pm, wellInnerX, contentY + 2 - scrollOffset, wellInnerW);
+                DrawingArea.setDrawingArea(contentY + contentH - 1, wellInnerX, wellInnerX + wellInnerW, contentY + 26);
+                drawScriptsList(g, pm, wellInnerX, contentY + 28 - scrollOffset, wellInnerW);
             } finally {
                 DrawingArea.defaultDrawingAreaSize();
             }
         } else if (currentModalTab == 2) {
-            drawSubTab(g, wellInnerX + 4, contentY + 2, 92, 22, "Plugins", currentRepoSubTab == 0);
-            drawSubTab(g, wellInnerX + 99, contentY + 2, 92, 22, "Scripts", currentRepoSubTab == 1);
+            drawSubTab(g, wellInnerX + 4, contentY + 2, 72, 22, "Plugins", currentRepoSubTab == 0);
+            drawSubTab(g, wellInnerX + 79, contentY + 2, 72, 22, "Scripts", currentRepoSubTab == 1);
+            int searchX = wellInnerX + 155;
+            int searchRight = (updateCount > 0) ? (wellInnerX + wellInnerW - 148) : (wellInnerX + wellInnerW - 68);
+            if (searchRight - searchX >= 60) {
+                drawSearchBar(g, searchX, contentY + 3, searchRight - searchX, 20);
+            }
+            if (updateCount > 0) {
+                String updAllLabel = PluginRepoClient.getBusyEntryId() != null ? "Updating..." : "Update All";
+                drawStoneButton(g, wellInnerX + wellInnerW - 144, contentY + 2, 76, 22, updAllLabel, 0x55d0ff, false);
+            }
             String refreshLabel = PluginRepoClient.isLoading() ? "Loading..." : "Refresh";
             drawStoneButton(g, wellInnerX + wellInnerW - 64, contentY + 2, 62, 22, refreshLabel, 0xffd700, false);
             drawEtchedLine(g, wellInnerX, contentY + 25, wellInnerW);
@@ -960,11 +1034,31 @@ public class PluginPanelUI {
     // Content Lists (Plugins, Scripts, Config)
     // =========================================================================
 
+    private static void drawSearchBar(PluginGraphics g, int x, int y, int w, int h) {
+        int bg = searchFocused ? 0x1a1510 : 0x16120d;
+        int border = searchFocused ? 0xffd700 : 0x453b2e;
+        g.fillRect(x, y, w, h, bg, 255);
+        g.drawRect(x, y, w, h, border);
+        boolean hasQuery = searchQuery != null && !searchQuery.isEmpty();
+        int textMaxW = hasQuery ? (w - 28) : (w - 12);
+        if (hasQuery) {
+            String display = searchFocused ? (searchQuery + "_") : searchQuery;
+            g.drawStringTruncated(display, x + 6, y + 14, textMaxW, 0xffffff, false);
+            int clearX = x + w - 20;
+            g.fillRect(clearX, y + 1, 19, h - 2, 0x352c22, 255);
+            g.drawString("X", clearX + 6, y + 14, 0xff9090, false);
+        } else {
+            String placeholder = searchFocused ? "_" : "Search...";
+            int col = searchFocused ? 0xffffff : 0x807464;
+            g.drawStringTruncated(placeholder, x + 6, y + 14, textMaxW, col, false);
+        }
+    }
+
     private static void drawPluginsList(PluginGraphics g, PluginManager pm, int x, int y, int w) {
-        List<ClientPlugin> list = pm.getPlugins();
+        List<ClientPlugin> list = getFilteredPlugins(pm);
         int rowY = y;
         int i = 0;
-        if (list != null) {
+        if (list != null && !list.isEmpty()) {
             for (; i < list.size(); i++) {
                 if (rowY + 36 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
                     ClientPlugin p = list.get(i);
@@ -987,6 +1081,9 @@ public class PluginPanelUI {
                 }
                 rowY += 38;
             }
+        } else if (searchQuery != null && !searchQuery.isEmpty()) {
+            g.drawString("No matching plugins.", x + 10, y + 20, 0xa09484, false);
+            return;
         }
         // Fill remaining well area with alternating empty rows
         while (rowY <= DrawingArea.bottomY) {
@@ -1000,10 +1097,10 @@ public class PluginPanelUI {
     }
 
     private static void drawScriptsList(PluginGraphics g, PluginManager pm, int x, int y, int w) {
-        List<ClientScript> list = pm.getScripts();
+        List<ClientScript> list = getFilteredScripts(pm);
         int rowY = y;
         int i = 0;
-        if (list != null) {
+        if (list != null && !list.isEmpty()) {
             for (; i < list.size(); i++) {
                 if (rowY + 36 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
                     ClientScript s = list.get(i);
@@ -1030,6 +1127,9 @@ public class PluginPanelUI {
                 }
                 rowY += 38;
             }
+        } else if (searchQuery != null && !searchQuery.isEmpty()) {
+            g.drawString("No matching scripts.", x + 10, y + 20, 0xa09484, false);
+            return;
         }
         // Fill remaining well area with alternating empty rows
         while (rowY <= DrawingArea.bottomY) {
@@ -1049,7 +1149,7 @@ public class PluginPanelUI {
         boolean wantPlugin = (currentRepoSubTab == 0);
         for (PluginRepoClient.RepoEntry entry : all) {
             boolean isPlugin = "plugin".equalsIgnoreCase(entry.type);
-            if (isPlugin == wantPlugin) {
+            if (isPlugin == wantPlugin && matchesSearch(entry.name, entry.description, entry.author)) {
                 filtered.add(entry);
             }
         }
@@ -1069,14 +1169,21 @@ public class PluginPanelUI {
         }
         List<PluginRepoClient.RepoEntry> entries = getFilteredRepoEntries();
         if (entries.isEmpty()) {
-            String emptyMsg = (currentRepoSubTab == 0)
-                    ? "No plugins found in online repository."
-                    : "No scripts found in online repository.";
+            String emptyMsg = (searchQuery != null && !searchQuery.isEmpty())
+                    ? "No matching entries."
+                    : ((currentRepoSubTab == 0)
+                            ? "No plugins found in online repository."
+                            : "No scripts found in online repository.");
             g.drawString(emptyMsg, x + 10, y + 20, 0xa09484, false);
             return;
         }
 
         int rowY = y;
+        if (err != null && !err.isEmpty()) {
+            g.fillRect(x, rowY, w, 20, 0x3b1818, 255);
+            g.drawStringTruncated(err, x + 8, rowY + 14, w - 16, 0xff7070, false);
+            rowY += 22;
+        }
         int i = 0;
         String busyId = PluginRepoClient.getBusyEntryId();
         for (; i < entries.size(); i++) {
@@ -1091,13 +1198,19 @@ public class PluginPanelUI {
                 int btnX = x + w - btnW;
                 int maxTextW = btnX - (x + 10) - 8;
 
-                String title = entry.name + " v" + entry.version + " (" + entry.author + ")";
-                g.drawStringBoldTruncated(title, x + 10, rowY + 16, maxTextW, 0xffffff, true);
-                g.drawStringTruncated(entry.description, x + 10, rowY + 30, maxTextW, 0xa09484, false);
-
                 String entryKey = entry.id.isEmpty() ? entry.name : entry.id;
                 boolean isBusy = busyId != null && busyId.equals(entryKey);
                 PluginRepoClient.InstallStatus status = PluginRepoClient.getInstallStatus(entry, pm);
+                String verText = "v" + entry.version;
+                if (status == PluginRepoClient.InstallStatus.UPDATE_AVAILABLE) {
+                    SemVer installedVer = PluginRepoClient.findInstalledVersion(entry, pm);
+                    if (installedVer != null) {
+                        verText = "v" + installedVer + " -> v" + entry.version;
+                    }
+                }
+                String title = entry.name + " " + verText + " (" + entry.author + ")";
+                g.drawStringBoldTruncated(title, x + 10, rowY + 16, maxTextW, 0xffffff, true);
+                g.drawStringTruncated(entry.description, x + 10, rowY + 30, maxTextW, 0xa09484, false);
                 String btnLabel;
                 int btnColor;
                 if (isBusy) {
@@ -1364,6 +1477,7 @@ public class PluginPanelUI {
         int tabW = contentW / numTabs;
 
         if (cy >= tabY && cy <= tabY + 26) {
+            searchFocused = false;
             if (scriptsAvailable) {
                 // Tab 0: Plugins
                 if (cx >= contentX && cx < contentX + tabW) {
@@ -1441,13 +1555,17 @@ public class PluginPanelUI {
         }
 
         if (currentModalTab == 0) {
-            if (cy < contentY || cy > contentY + contentH) {
+            if (handleSearchBarClick(cx, cy, wellInnerX + 4, contentY + 2, wellInnerW - 8, 20)) {
                 return true;
             }
-            List<ClientPlugin> list = pm.getPlugins();
-            int rowY = contentY + 2 - scrollOffset;
+            searchFocused = false;
+            if (cy < contentY + 26 || cy > contentY + contentH) {
+                return true;
+            }
+            List<ClientPlugin> list = getFilteredPlugins(pm);
+            int rowY = contentY + 28 - scrollOffset;
             for (ClientPlugin p : list) {
-                if (rowY + 36 >= contentY && rowY <= contentY + contentH) {
+                if (rowY + 36 >= contentY + 26 && rowY <= contentY + contentH) {
                     int groupW = 84;
                     int groupX = wellInnerX + wellInnerW - groupW;
                     int btnY = rowY + 1;
@@ -1470,13 +1588,17 @@ public class PluginPanelUI {
                 rowY += 38;
             }
         } else if (currentModalTab == 1) {
-            if (cy < contentY || cy > contentY + contentH) {
+            if (handleSearchBarClick(cx, cy, wellInnerX + 4, contentY + 2, wellInnerW - 8, 20)) {
                 return true;
             }
-            List<ClientScript> list = pm.getScripts();
-            int rowY = contentY + 2 - scrollOffset;
+            searchFocused = false;
+            if (cy < contentY + 26 || cy > contentY + contentH) {
+                return true;
+            }
+            List<ClientScript> list = getFilteredScripts(pm);
+            int rowY = contentY + 28 - scrollOffset;
             for (ClientScript s : list) {
-                if (rowY + 36 >= contentY && rowY <= contentY + contentH) {
+                if (rowY + 36 >= contentY + 26 && rowY <= contentY + contentH) {
                     int btnY = rowY + 1;
                     int btnH = 36;
                     if (s.isRunning()) {
@@ -1521,16 +1643,30 @@ public class PluginPanelUI {
                 rowY += 38;
             }
         } else if (currentModalTab == 2) {
-            if (cx >= wellInnerX + 4 && cx <= wellInnerX + 96
+            int searchX = wellInnerX + 155;
+            int searchRight = (PluginRepoClient.countUpdatesAvailable(pm) > 0)
+                    ? (wellInnerX + wellInnerW - 148)
+                    : (wellInnerX + wellInnerW - 68);
+            if (searchRight - searchX >= 60 && handleSearchBarClick(cx, cy, searchX, contentY + 3, searchRight - searchX, 20)) {
+                return true;
+            }
+            searchFocused = false;
+            if (cx >= wellInnerX + 4 && cx <= wellInnerX + 76
                     && cy >= contentY + 2 && cy <= contentY + 24) {
                 currentRepoSubTab = 0;
                 scrollOffset = 0;
                 return true;
             }
-            if (cx >= wellInnerX + 99 && cx <= wellInnerX + 191
+            if (cx >= wellInnerX + 79 && cx <= wellInnerX + 151
                     && cy >= contentY + 2 && cy <= contentY + 24) {
                 currentRepoSubTab = 1;
                 scrollOffset = 0;
+                return true;
+            }
+            if (cx >= wellInnerX + wellInnerW - 144 && cx <= wellInnerX + wellInnerW - 68
+                    && cy >= contentY + 2 && cy <= contentY + 24
+                    && PluginRepoClient.countUpdatesAvailable(pm) > 0) {
+                PluginRepoClient.updateAllAsync(pm, null);
                 return true;
             }
             if (cx >= wellInnerX + wellInnerW - 64 && cx <= wellInnerX + wellInnerW - 2
@@ -1546,6 +1682,10 @@ public class PluginPanelUI {
                 return true;
             }
             int rowY = contentY + 28 - scrollOffset;
+            String err = PluginRepoClient.getLastError();
+            if (err != null && !err.isEmpty()) {
+                rowY += 22;
+            }
             for (PluginRepoClient.RepoEntry entry : entries) {
                 if (rowY + 36 >= contentY + 26 && rowY <= contentY + contentH) {
                     int btnW = 74;
@@ -1681,5 +1821,17 @@ public class PluginPanelUI {
         }
 
         return true; // Consume any other click inside modal
+    }
+
+    private static boolean handleSearchBarClick(int cx, int cy, int bx, int by, int bw, int bh) {
+        if (cx >= bx && cx <= bx + bw && cy >= by && cy <= by + bh) {
+            if (searchQuery != null && !searchQuery.isEmpty() && cx >= bx + bw - 20) {
+                searchQuery = "";
+                scrollOffset = 0;
+            }
+            searchFocused = true;
+            return true;
+        }
+        return false;
     }
 }

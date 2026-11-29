@@ -9,8 +9,16 @@ import java.util.*;
  */
 public class PluginRepoClient {
 
+    public static final String PLUGIN_REPO_SLUG = "Dark98/2006scape-plugins";
+    public static final String PLUGIN_REPO_BRANCH = "main";
+    public static final String PLUGIN_REPO_URL = "https://github.com/" + PLUGIN_REPO_SLUG;
+    public static final String PLUGIN_REPO_RAW_BASE =
+            "https://raw.githubusercontent.com/" + PLUGIN_REPO_SLUG + "/";
     public static final String DEFAULT_REPO_INDEX_URL =
-            "https://raw.githubusercontent.com/dark98/2006scape-plugins/main/index.json";
+            PLUGIN_REPO_RAW_BASE + PLUGIN_REPO_BRANCH + "/index.json";
+    private static final String REPO_INFO_REFS_URL =
+            PLUGIN_REPO_URL + ".git/info/refs?service=git-upload-pack";
+    private static volatile String resolvedMainSha = null;
 
     public enum InstallStatus {
         NOT_INSTALLED,
@@ -92,6 +100,7 @@ public class PluginRepoClient {
         lastError = null;
         Thread t = new Thread(() -> {
             try {
+                resolveLatestMainSha();
                 String json = httpGet(indexUrl);
                 cachedEntries = Collections.unmodifiableList(parseIndexJson(json));
                 loadedOnce = true;
@@ -140,6 +149,70 @@ public class PluginRepoClient {
             }
         }
         return null;
+    }
+
+    public static int countUpdatesAvailable(PluginManager pm) {
+        if (pm == null || cachedEntries == null || cachedEntries.isEmpty()) return 0;
+        int count = 0;
+        for (RepoEntry entry : cachedEntries) {
+            if (getInstallStatus(entry, pm) == InstallStatus.UPDATE_AVAILABLE) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public static void updateAllAsync(PluginManager pm, Runnable onComplete) {
+        if (pm == null || busyEntryId != null || cachedEntries == null || cachedEntries.isEmpty()) return;
+        List<RepoEntry> toUpdate = new ArrayList<>();
+        for (RepoEntry entry : cachedEntries) {
+            if (getInstallStatus(entry, pm) == InstallStatus.UPDATE_AVAILABLE
+                    && !entry.downloadUrl.isEmpty() && !entry.fileName.isEmpty()) {
+                toUpdate.add(entry);
+            }
+        }
+        if (toUpdate.isEmpty()) return;
+
+        lastError = null;
+        Thread t = new Thread(() -> {
+            int updatedCount = 0;
+            try {
+                for (RepoEntry entry : toUpdate) {
+                    busyEntryId = entry.id.isEmpty() ? entry.name : entry.id;
+                    try {
+                        String content = httpGet(entry.downloadUrl);
+                        File target = resolveTargetFile(entry, pm);
+                        if (target == null) {
+                            throw new IOException("Plugin directory unavailable");
+                        }
+                        File parent = target.getParentFile();
+                        if (parent != null && !parent.exists()) {
+                            parent.mkdirs();
+                        }
+                        try (FileOutputStream out = new FileOutputStream(target)) {
+                            out.write(content.getBytes(StandardCharsets.UTF_8));
+                        }
+                        updatedCount++;
+                    } catch (Throwable ex) {
+                        lastError = "Update failed (" + entry.name + "): "
+                                + (ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+                    }
+                }
+                if (updatedCount > 0) {
+                    pm.reloadExternal();
+                    if (pm.getContext() != null) {
+                        pm.getContext().sendClientMessage("Updated " + updatedCount + " plugin(s)/script(s) from online repo.");
+                    }
+                }
+            } finally {
+                busyEntryId = null;
+                if (onComplete != null) {
+                    try { onComplete.run(); } catch (Throwable ignored) {}
+                }
+            }
+        }, "PluginRepo-UpdateAll");
+        t.setDaemon(true);
+        t.start();
     }
 
     public static void installOrUpdateAsync(RepoEntry entry, PluginManager pm, Runnable onComplete) {
@@ -205,10 +278,42 @@ public class PluginRepoClient {
         return new File(new File(base, subDir), safeName);
     }
 
+    private static void resolveLatestMainSha() {
+        try {
+            String body = httpGetRaw(REPO_INFO_REFS_URL);
+            int idx = body.indexOf(" refs/heads/" + PLUGIN_REPO_BRANCH);
+            if (idx >= 40) {
+                String candidate = body.substring(idx - 40, idx);
+                if (candidate.matches("[0-9a-fA-F]{40}")) {
+                    resolvedMainSha = candidate;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static String rewriteRawMainUrl(String urlStr) {
+        String sha = resolvedMainSha;
+        if (sha == null || urlStr == null) return urlStr;
+        String lower = urlStr.toLowerCase(Locale.ROOT);
+        String prefix = (PLUGIN_REPO_RAW_BASE + PLUGIN_REPO_BRANCH + "/").toLowerCase(Locale.ROOT);
+        if (lower.startsWith(prefix)) {
+            return PLUGIN_REPO_RAW_BASE + sha + "/" + urlStr.substring(prefix.length());
+        }
+        return urlStr;
+    }
+
     private static String httpGet(String urlStr) throws IOException {
-        String sep = urlStr.contains("?") ? "&" : "?";
-        String uncachedUrl = urlStr + sep + "t=" + System.currentTimeMillis();
-        HttpURLConnection conn = (HttpURLConnection) new URL(uncachedUrl).openConnection();
+        if (resolvedMainSha == null) {
+            resolveLatestMainSha();
+        }
+        String targetUrl = rewriteRawMainUrl(urlStr);
+        String sep = targetUrl.contains("?") ? "&" : "?";
+        return httpGetRaw(targetUrl + sep + "t=" + System.currentTimeMillis());
+    }
+
+    private static String httpGetRaw(String urlStr) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setUseCaches(false);
         conn.setConnectTimeout(8000);
         conn.setReadTimeout(10000);

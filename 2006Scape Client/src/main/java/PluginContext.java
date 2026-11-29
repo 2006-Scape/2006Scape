@@ -441,10 +441,12 @@ public class PluginContext {
         public SceneObjectWrapper(int uid, int lx, int ly, int plane, int category, int baseX, int baseY, int px, int py) {
             this.uid = uid;
             this.id = uid >> 14 & 0x7fff;
-            this.localX = lx;
-            this.localY = ly;
-            this.worldX = lx + baseX;
-            this.worldY = ly + baseY;
+            int anchorLx = uid & 0x7f;
+            int anchorLy = (uid >> 7) & 0x7f;
+            this.localX = anchorLx;
+            this.localY = anchorLy;
+            this.worldX = anchorLx + baseX;
+            this.worldY = anchorLy + baseY;
             this.plane = plane;
             this.category = category;
 
@@ -638,6 +640,7 @@ public class PluginContext {
 
         Ground[][][] grounds = game.worldController.groundArray;
         if (grounds == null) return Collections.emptyList();
+        java.util.Set<Integer> seenUids = new java.util.HashSet<>();
 
         for (int x = minX; x <= maxX; x++) {
             for (int y = minY; y <= maxY; y++) {
@@ -645,21 +648,21 @@ public class PluginContext {
                 if (g == null) continue;
 
                 // Wall / Doors
-                if (g.obj1 != null && g.obj1.uid > 0) {
+                if (g.obj1 != null && g.obj1.uid > 0 && seenUids.add(g.obj1.uid)) {
                     list.add(new SceneObjectWrapper(g.obj1.uid, x, y, p, 1, game.baseX, game.baseY, px, py));
                 }
                 // Wall Decor
-                if (g.obj2 != null && g.obj2.uid > 0) {
+                if (g.obj2 != null && g.obj2.uid > 0 && seenUids.add(g.obj2.uid)) {
                     list.add(new SceneObjectWrapper(g.obj2.uid, x, y, p, 2, game.baseX, game.baseY, px, py));
                 }
                 // Ground Decor
-                if (g.obj3 != null && g.obj3.uid > 0) {
+                if (g.obj3 != null && g.obj3.uid > 0 && seenUids.add(g.obj3.uid)) {
                     list.add(new SceneObjectWrapper(g.obj3.uid, x, y, p, 3, game.baseX, game.baseY, px, py));
                 }
                 // Interactive Scene Objects (obj5Array)
                 for (int o = 0; o < g.anInt1317; o++) {
                     Object5 obj5 = g.obj5Array[o];
-                    if (obj5 != null && obj5.uid > 0) {
+                    if (obj5 != null && obj5.uid > 0 && seenUids.add(obj5.uid)) {
                         list.add(new SceneObjectWrapper(obj5.uid, x, y, p, 5, game.baseX, game.baseY, px, py));
                     }
                 }
@@ -1173,7 +1176,7 @@ public class PluginContext {
             case 4: actionId = 1062; break;
             default: actionId = 502; break;
         }
-        invokeMenuAction(action + " " + obj.name, actionId, obj.uid, obj.localX, obj.localY);
+        invokeMenuAction(action + " " + obj.name, actionId, obj.uid, obj.uid & 0x7f, (obj.uid >> 7) & 0x7f);
         return true;
     }
 

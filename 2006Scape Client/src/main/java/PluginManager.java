@@ -783,9 +783,9 @@ public class PluginManager {
             }
         }
 
-        // Pass to active plugins
+        // Pass to plugins
         for (ClientPlugin p : plugins) {
-            if (p.isEnabled() && isChatCommandsEnabled(p) && p.onCommand(cmd, args)) {
+            if ((p.isEnabled() || p.handlesCommandsWhenDisabled()) && isChatCommandsEnabled(p) && p.onCommand(cmd, args)) {
                 return true;
             }
         }
