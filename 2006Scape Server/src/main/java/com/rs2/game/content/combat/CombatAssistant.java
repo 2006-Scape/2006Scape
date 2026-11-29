@@ -700,7 +700,6 @@ public class CombatAssistant {
 					}
 					player.lastArrowUsed = player.playerEquipment[player.playerArrows];
 					player.lastWeaponUsed = player.playerEquipment[player.playerWeapon];
-					player.gfx100(RangeData.getRangeStartGFX(player));
 					player.hitDelay = getHitDelay();
 					player.projectileStage = 1;
 					player.oldNpcIndex = i;
@@ -712,6 +711,7 @@ public class CombatAssistant {
 						player.rangeItemUsed = player.playerEquipment[player.playerArrows];
 						player.getItemAssistant().deleteArrow();
 					}
+					player.gfx100(RangeData.getRangeStartGFX(player));
 					fireProjectileNpc();
 				}
 
