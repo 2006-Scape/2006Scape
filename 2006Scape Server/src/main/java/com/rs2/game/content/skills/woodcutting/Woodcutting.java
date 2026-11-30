@@ -37,7 +37,9 @@ public class Woodcutting {
 		MAGIC(new int[] {1306}, 7401, 75, 250, 1513, 150, 3),
 		EVERGREEN(new int[] {1319, 1318, 1315, 1316, 1332}, 1341, 1, 25, 1511, 11, 100),
 		ACHEY(new int[] {2023}, 3371, 1, 25, 1511, 11, 100),
-		DRAMEN(new int[] {1292}, 1341, 36, 0, 771, 45, 100);
+		DRAMEN(new int[] {1292}, 1341, 36, 0, 771, 45, 100),
+		HOLLOW_SMALL(new int[] {2289}, 2310, 45, 83, 3239, 40, 8),
+		HOLLOW_LARGE(new int[] {4060}, 4061, 45, 83, 3239, 40, 8);
 		
 		private int[] treeId;
 		private int stumpId, levelReq, xpRecieved, logRecieved, respawnTime, cutChance;
@@ -367,15 +369,17 @@ public class Woodcutting {
 	}
 
 	public static boolean playerTrees(Player player, int tree) {
-		boolean trees2 = false;
-		for (int i = 0; i < trees.length; i++) {
-			for (int i1 = 0; i1 < 6; i1++) {
-				if (tree == trees[i1][i]) {
-					trees2 = true;
+		if (treeData.getTree(tree) != null) {
+			return true;
+		}
+		for (int[] row : trees) {
+			for (int id : row) {
+				if (tree == id) {
+					return true;
 				}
 			}
 		}
-		return trees2;
+		return false;
 	}
 
 	public static int[][] trees = {
