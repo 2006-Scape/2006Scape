@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Scanner;
 import com.rs2.world.clip.Region;
 
+import static com.rs2.game.content.StaticObjectList.*;
+
 public class Doors {
 
     private static Doors singleton = null;
@@ -143,23 +145,39 @@ public class Doors {
             d.doorX = d.originalX;
             d.doorY = d.originalY;
         }
-        if (d.doorId == d.originalId) {
-            if (d.open == 0) {
-                d.doorId += 1;
-            } else if (d.open == 1) {
-                d.doorId -= 1;
-            }
-        } else if (d.doorId != d.originalId) {
-            if (d.open == 0) {
-                d.doorId -= 1;
-            } else if (d.open == 1) {
-                d.doorId += 1;
-            }
-        }
+        d.doorId = getToggledDoorId(d);
         int nextFace = getNextFace(d);
         GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.doorX, d.doorY, d.doorZ, nextFace, d.type, 0));
         Region.addObject(d.doorId, d.doorX, d.doorY, d.doorZ, d.type, nextFace, false);
         return true;
+    }
+
+    private int getToggledDoorId(Doors d) {
+        if (d.doorId != d.originalId) {
+            return d.originalId;
+        }
+        switch (d.originalId) {
+            case DOOR:
+                return DOOR_1531;
+            case DOOR_59:
+                return DOOR_1534;
+            case DOOR_2556:
+                return DOOR_1537;
+            case LARGE_DOOR_1508:
+                return LARGE_DOOR_1511;
+            case LARGE_DOOR_1511:
+                return LARGE_DOOR_1508;
+            case LARGE_DOOR_1512:
+                return LARGE_DOOR_1515;
+            case LARGE_DOOR_1515:
+                return LARGE_DOOR_1512;
+            case LARGE_DOOR_1513:
+                return LARGE_DOOR_1514;
+            case LARGE_DOOR_1514:
+                return LARGE_DOOR_1513;
+            default:
+                return (d.open == 0) ? (d.doorId + 1) : (d.doorId - 1);
+        }
     }
 
     private int getNextFace(Doors d) {

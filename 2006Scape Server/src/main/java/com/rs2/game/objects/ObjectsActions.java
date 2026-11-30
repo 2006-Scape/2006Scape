@@ -407,18 +407,6 @@ public class ObjectsActions {
                 player.getPacketSender().sendMessage("This chest is empty.");
                 break;
 
-            case 1506:
-            case 1508:
-                if (player.absX == 3291 || player.absX == 3294) {
-                    return;
-                }
-                if (player.absY == 3167) {
-                    player.getPlayerAssistant().movePlayer(player.absX, 3166, 0);
-                } else if (player.absY == 3166) {
-                    player.getPlayerAssistant().movePlayer(player.absX, 3167, 0);
-                }
-                break;
-
             case 3832:
                 player.getPlayerAssistant().movePlayer(3509, 9496, 2);
                 break;
