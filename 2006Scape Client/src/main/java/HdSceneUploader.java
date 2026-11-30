@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Direct port of 117HD / RLHD's SceneUploader:
+ * Direct port of 317HD / RLHD's SceneUploader:
  *  - Separates Opaque (shadow-casting, depth-writing) and Translucent (depth-tested, non-shadow-casting) geometry.
  *  - Converts visible RS2 ground tiles (Class43 & Class40) into 3D GPU vertices with
  *    smooth terrain normals, 3-vertex multi-material IDs (matA, matB, matC) for height-splatting,
@@ -202,14 +202,14 @@ public final class HdSceneUploader {
                         if (minVis != bucket) continue;
                         if (g.aClass30_Sub3_1329 != null) {
                             Ground bridge = g.aClass30_Sub3_1329;
-                            HD117Pipeline.drawingPlane = 0;
+                            HD317Pipeline.drawingPlane = 0;
                             if (bridge.aClass43_1311 != null) {
                                 appendSimpleTileInternal(bridge.aClass43_1311, 0, tx, tz);
                             } else if (bridge.aClass40_1312 != null) {
                                 appendShapedTileInternal(bridge.aClass40_1312, 0, tx, tz);
                             }
                         }
-                        HD117Pipeline.drawingPlane = g.anInt1310;
+                        HD317Pipeline.drawingPlane = g.anInt1310;
                         if (g.aClass43_1311 != null) {
                             appendSimpleTileInternal(g.aClass43_1311, g.anInt1310, tx, tz);
                         } else if (g.aClass40_1312 != null) {
@@ -225,7 +225,7 @@ public final class HdSceneUploader {
         }
         terrainVertexCount = 0;
         staticTerrainBuilt = true;
-        if (HD117Pipeline.useStaticScenery) {
+        if (HD317Pipeline.useStaticScenery) {
             buildStaticScenery();
         }
         terrainGenerationId++;
@@ -316,17 +316,17 @@ public final class HdSceneUploader {
 
     private void appendTileScenery(Ground g, int plane, int camX, int camY, int camZ, java.util.HashSet<Object5> seenObj5,
                                    int startX, int endX, int startZ, int endZ) {
-        HD117Pipeline.drawingPlane = plane;
+        HD317Pipeline.drawingPlane = plane;
         if (g.obj1 != null) {
             Object1 o1 = g.obj1;
-            HD117Pipeline.drawingWall = true;
+            HD317Pipeline.drawingWall = true;
             if (o1.aClass30_Sub2_Sub4_278 instanceof Model) {
                 appendModel((Model) o1.aClass30_Sub2_Sub4_278, 0, o1.anInt274 - camX, o1.anInt273 - camY, o1.anInt275 - camZ, o1.uid);
             }
             if (o1.aClass30_Sub2_Sub4_279 instanceof Model) {
                 appendModel((Model) o1.aClass30_Sub2_Sub4_279, 0, o1.anInt274 - camX, o1.anInt273 - camY, o1.anInt275 - camZ, o1.uid);
             }
-            HD117Pipeline.drawingWall = false;
+            HD317Pipeline.drawingWall = false;
         }
         if (g.obj2 != null && g.obj2.aClass30_Sub2_Sub4_504 instanceof Model && (g.obj2.anInt502 & 0x300) == 0) {
             Object2 o2 = g.obj2;
@@ -614,10 +614,10 @@ public final class HdSceneUploader {
         if (model == null || model.anInt1630 <= 0) return;
 
         boolean isStaticScenery = (uid != -1) && (uid == 0 || ((uid >>> 29) & 3) == 2);
-        if (HD117Pipeline.useStaticScenery && staticSceneryBuilt && !buildingStaticScenery && isStaticScenery) {
+        if (HD317Pipeline.useStaticScenery && staticSceneryBuilt && !buildingStaticScenery && isStaticScenery) {
             return;
         }
-        int baseSurfType = HD117Pipeline.drawingWall ? SURF_WALL : (isStaticScenery ? SURF_MODEL : SURF_ACTOR);
+        int baseSurfType = HD317Pipeline.drawingWall ? SURF_WALL : (isStaticScenery ? SURF_MODEL : SURF_ACTOR);
 
         int faceCount = model.anInt1630;
         float modelWorldX = relX + WorldController.anInt455;
@@ -631,7 +631,7 @@ public final class HdSceneUploader {
             cos = Model.modelIntArray2[orientation & 2047];
         }
 
-        int plane = Math.max(0, Math.min(3, HD117Pipeline.drawingPlane));
+        int plane = Math.max(0, Math.min(3, HD317Pipeline.drawingPlane));
         int cacheTypeKey = baseSurfType + plane * 8;
         CachedModel cached = modelCache.get(model);
         if (cached != null && cached.version == model.hdCacheVersion && cached.surfType == cacheTypeKey) {
@@ -985,7 +985,7 @@ public final class HdSceneUploader {
                                   int matA, int matB, int matC,
                                   int baryIndex, int surfType) {
         int base = terrainVertexCount * FLOATS_PER_VERTEX;
-        writeVertexTo(terrainStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, 0.0f, HD117Pipeline.drawingPlane);
+        writeVertexTo(terrainStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, 0.0f, HD317Pipeline.drawingPlane);
         terrainVertexCount++;
     }
 
@@ -1005,7 +1005,7 @@ public final class HdSceneUploader {
                                  int matA, int matB, int matC,
                                  int baryIndex, int surfType, float faceBias) {
         int base = opaqueVertexCount * FLOATS_PER_VERTEX;
-        writeVertexTo(opaqueStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, faceBias, HD117Pipeline.drawingPlane);
+        writeVertexTo(opaqueStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, faceBias, HD317Pipeline.drawingPlane);
         opaqueVertexCount++;
     }
 
@@ -1016,7 +1016,7 @@ public final class HdSceneUploader {
                                 int matA, int matB, int matC,
                                 int baryIndex, int surfType, float faceBias) {
         int base = transVertexCount * FLOATS_PER_VERTEX;
-        writeVertexTo(transStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, faceBias, HD117Pipeline.drawingPlane);
+        writeVertexTo(transStaging, base, x, y, z, nx, ny, nz, u, v, rgb, alpha, matA, matB, matC, baryIndex, surfType, faceBias, HD317Pipeline.drawingPlane);
         transVertexCount++;
     }
 

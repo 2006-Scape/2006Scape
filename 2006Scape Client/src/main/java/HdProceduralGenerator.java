@@ -1,7 +1,7 @@
 /**
- * Direct port of 117HD / RLHD's ProceduralGenerator:
+ * Direct port of 317HD / RLHD's ProceduralGenerator:
  *  - Computes smooth 3D terrain normals across the 105x105 heightmap grid.
- *  - Resolves per-tile & per-vertex 117HD GroundMaterials from 317 Floor IDs and HSL colors.
+ *  - Resolves per-tile & per-vertex 317HD GroundMaterials from 317 Floor IDs and HSL colors.
  *  - Computes cross-tile vertex material splatting so cobblestone paths, gravel, dirt, and grass
  *    blend organically via height-map displacement across tile boundaries.
  *  - Extracts dynamic point light emitters from world objects.
@@ -108,7 +108,7 @@ public final class HdProceduralGenerator {
             }
         }
 
-        // 2. Resolve per-tile Underlay & Overlay 117HD Materials
+        // 2. Resolve per-tile Underlay & Overlay 317HD Materials
         for (int p = 0; p < 4; p++) {
             for (int x = 0; x < 104; x++) {
                 for (int z = 0; z < 104; z++) {

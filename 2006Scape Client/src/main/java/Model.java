@@ -1355,7 +1355,7 @@ public final class Model extends Animable {
 		int k2 = k1 * j + j2 * k >> 16;
 		int l2 = anInt1650 * k >> 16;
 		int i3 = k2 + l2;
-		boolean hdActive = ClientSettings.HD_117 && HD117Pipeline.isGpuActive();
+		boolean hdActive = ClientSettings.HD_317 && HD317Pipeline.isGpuActive();
 		// Check distance of model to camera for rendering
 		int distance;
 		if (hdActive) {
@@ -1436,7 +1436,7 @@ public final class Model extends Animable {
 			}
 		}
 		if (hdActive && !flag1) {
-			HD117Pipeline.drawModel(this, i, j, k, l, i1, j1, k1, l1, i2);
+			HD317Pipeline.drawModel(this, i, j, k, l, i1, j1, k1, l1, i2);
 			return;
 		}
 		int l5 = Texture.textureInt1;
@@ -1498,7 +1498,7 @@ public final class Model extends Animable {
 					}
 				}
 			}
-			HD117Pipeline.drawModel(this, i, j, k, l, i1, j1, k1, l1, i2);
+			HD317Pipeline.drawModel(this, i, j, k, l, i1, j1, k1, l1, i2);
 			return;
 		}
 

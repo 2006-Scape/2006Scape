@@ -18,16 +18,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Hardware-Accelerated 117HD / RLHD OpenGL Renderer for 2006Scape Desktop Client.
+ * Hardware-Accelerated 317HD / RLHD OpenGL Renderer for 2006Scape Desktop Client.
  * Supports:
  *  - Linux / macOS / ANGLE via JNA EGL 1.5 + OpenGL ES 3.0+ (with surfaceless fallback)
  *  - Windows via JNA WGL (opengl32.dll / gdi32.dll / user32.dll) OpenGL 3.3 Core/Compatibility
  *  - Pass 1: 2048x2048 Directional Sun Shadow Map Depth FBO
- *  - Pass 2: Main 117HD Scene FBO (3-vertex height-splatted terrain, Sobel normal mapping,
- *            9-tap PCF soft shadows, 117HD water shader, dynamic point lights, distance fog)
+ *  - Pass 2: Main 317HD Scene FBO (3-vertex height-splatted terrain, Sobel normal mapping,
+ *            9-tap PCF soft shadows, 317HD water shader, dynamic point lights, distance fog)
  *  - Pass 3: Post-Process Bloom + Tonemapping + Zero-Copy BGRA readout to DrawingArea.pixels
  */
-public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBackend {
+public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBackend {
 
     // OpenGL Constants
     private static final int GL_DEPTH_BUFFER_BIT = 0x00000100;
@@ -319,7 +319,7 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
     private ObjectManager lastObjectManager = null;
     private WorldController lastWorldController = null;
 
-    public DesktopHd117Renderer() {
+    public DesktopHd317Renderer() {
         float len = (float) Math.sqrt(sunDir[0] * sunDir[0] + sunDir[1] * sunDir[1] + sunDir[2] * sunDir[2]);
         sunDir[0] /= len;
         sunDir[1] /= len;
@@ -466,8 +466,8 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         computeCameraAndLightMatrices(width, height);
         selectActiveLights();
 
-        boolean shadowsOn = HD117Pipeline.cfgShadowsEnabled;
-        int desiredShadowSize = HD117Pipeline.cfgShadowResolution;
+        boolean shadowsOn = HD317Pipeline.cfgShadowsEnabled;
+        int desiredShadowSize = HD317Pipeline.cfgShadowResolution;
         if (shadowsOn && desiredShadowSize != shadowMapSize && (desiredShadowSize == 512 || desiredShadowSize == 1024 || desiredShadowSize == 2048)) {
             shadowMapSize = desiredShadowSize;
             gles.glBindTexture(GL_TEXTURE_2D, shadowDepthTex);
@@ -552,7 +552,7 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         }
 
         // =====================================================================
-        // PASS 2: Main 117HD Scene Render Pass (Terrain + Models + Translucent)
+        // PASS 2: Main 317HD Scene Render Pass (Terrain + Models + Translucent)
         // =====================================================================
         gles.glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
         gles.glViewport(0, 0, width, height);
@@ -580,18 +580,18 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             gles.glUniform3f(uSceneAmbientColor, ambientColor[0], ambientColor[1], ambientColor[2]);
             gles.glUniform3f(uSceneSkyColor, skyColor[0], skyColor[1], skyColor[2]);
             gles.glUniform3f(uSceneFogColor, fogColor[0], fogColor[1], fogColor[2]);
-            gles.glUniform1f(uSceneFogMin, HD117Pipeline.cfgAtmosphericFog ? fogMin : 999999.0f);
-            gles.glUniform1f(uSceneFogMax, HD117Pipeline.cfgAtmosphericFog ? fogMax : 1000000.0f);
+            gles.glUniform1f(uSceneFogMin, HD317Pipeline.cfgAtmosphericFog ? fogMin : 999999.0f);
+            gles.glUniform1f(uSceneFogMax, HD317Pipeline.cfgAtmosphericFog ? fogMax : 1000000.0f);
             float timeSec = (System.currentTimeMillis() - startTimeMs) * 0.001f;
             gles.glUniform1f(uSceneTime, timeSec);
             gles.glUniform1f(uSceneShadowTexelSize, 1.0f / shadowMapSize);
             gles.glUniform1i(uSceneShadowsEnabled, shadowsOn ? 1 : 0);
-            gles.glUniform1i(uSceneShadowSoftPcf, HD117Pipeline.cfgShadowSoftPcf ? 1 : 0);
-            gles.glUniform1i(uSceneGroundTextures, HD117Pipeline.cfgGroundTextures ? 1 : 0);
-            gles.glUniform1i(uSceneNormalMapping, HD117Pipeline.cfgNormalMapping ? 1 : 0);
-            gles.glUniform1i(uSceneWaterShader, HD117Pipeline.cfgWaterShader ? 1 : 0);
-            gles.glUniform1f(uSceneSaturation, HD117Pipeline.cfgSaturation);
-            gles.glUniform1f(uSceneBrightness, HD117Pipeline.cfgBrightness);
+            gles.glUniform1i(uSceneShadowSoftPcf, HD317Pipeline.cfgShadowSoftPcf ? 1 : 0);
+            gles.glUniform1i(uSceneGroundTextures, HD317Pipeline.cfgGroundTextures ? 1 : 0);
+            gles.glUniform1i(uSceneNormalMapping, HD317Pipeline.cfgNormalMapping ? 1 : 0);
+            gles.glUniform1i(uSceneWaterShader, HD317Pipeline.cfgWaterShader ? 1 : 0);
+            gles.glUniform1f(uSceneSaturation, HD317Pipeline.cfgSaturation);
+            gles.glUniform1f(uSceneBrightness, HD317Pipeline.cfgBrightness);
 
             gles.glUniform1i(uSceneLightCount, activeLightCount);
             if (activeLightCount > 0) {
@@ -796,15 +796,15 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         float eyeY = centerY + sunDir[1] * 3600.0f;
         float eyeZ = centerZ + sunDir[2] * 3600.0f;
 
-        HD117Pipeline.setLookAtM(lightViewMatrix, 0, eyeX, eyeY, eyeZ, centerX, centerY, centerZ, 0.0f, -1.0f, 0.0f);
+        HD317Pipeline.setLookAtM(lightViewMatrix, 0, eyeX, eyeY, eyeZ, centerX, centerY, centerZ, 0.0f, -1.0f, 0.0f);
         float orthoHalf = 2600.0f + Math.max(0, Game.zoom) * 180.0f;
-        HD117Pipeline.orthoM(lightProjMatrix, 0, -orthoHalf, orthoHalf, -orthoHalf, orthoHalf, 100.0f, 7200.0f);
-        HD117Pipeline.multiplyMM(lightViewProjMatrix, 0, lightProjMatrix, 0, lightViewMatrix, 0);
+        HD317Pipeline.orthoM(lightProjMatrix, 0, -orthoHalf, orthoHalf, -orthoHalf, orthoHalf, 100.0f, 7200.0f);
+        HD317Pipeline.multiplyMM(lightViewProjMatrix, 0, lightProjMatrix, 0, lightViewMatrix, 0);
     }
 
     private void selectActiveLights() {
         activeLightCount = 0;
-        if (!HD117Pipeline.cfgDynamicLights) return;
+        if (!HD317Pipeline.cfgDynamicLights) return;
         int total = procGen.sceneLightCount;
         if (total <= 0) return;
 
@@ -993,7 +993,7 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             opengl32Lib = NativeLibrary.getInstance("opengl32");
             useDesktopGlsl330 = true;
 
-            Pointer hwnd = user32.CreateWindowExA(0, "STATIC", "2006Scape117HD", 0, 0, 0, 16, 16,
+            Pointer hwnd = user32.CreateWindowExA(0, "STATIC", "2006Scape317HD", 0, 0, 0, 16, 16,
                     Pointer.NULL, Pointer.NULL, Pointer.NULL, Pointer.NULL);
             if (hwnd == Pointer.NULL) return false;
             wglHdc = user32.GetDC(hwnd);
@@ -1123,8 +1123,8 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
 
     private int createProgram(String vertSrc, String fragSrc) {
         if (useDesktopGlsl330) {
-            vertSrc = HD117Pipeline.adaptGlslForDesktop330(vertSrc);
-            fragSrc = HD117Pipeline.adaptGlslForDesktop330(fragSrc);
+            vertSrc = HD317Pipeline.adaptGlslForDesktop330(vertSrc);
+            fragSrc = HD317Pipeline.adaptGlslForDesktop330(fragSrc);
         }
         int vs = compileShader(GL_VERTEX_SHADER, vertSrc);
         if (vs == 0) return 0;
@@ -1147,7 +1147,7 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             byte[] logBytes = new byte[2048];
             int[] len = new int[1];
             gles.glGetProgramInfoLog(prog, logBytes.length, len, logBytes);
-            System.err.println("117HD Program link failed: " + new String(logBytes, 0, Math.max(0, len[0])));
+            System.err.println("317HD Program link failed: " + new String(logBytes, 0, Math.max(0, len[0])));
             gles.glDeleteProgram(prog);
             return 0;
         }
@@ -1164,7 +1164,7 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             byte[] logBytes = new byte[2048];
             int[] len = new int[1];
             gles.glGetShaderInfoLog(shader, logBytes.length, len, logBytes);
-            System.err.println("117HD Shader compile error: " + new String(logBytes, 0, Math.max(0, len[0])));
+            System.err.println("317HD Shader compile error: " + new String(logBytes, 0, Math.max(0, len[0])));
             gles.glDeleteShader(shader);
             return 0;
         }
@@ -1182,9 +1182,9 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         } catch (Throwable ignored) {
         }
 
-        shadowProgram = createProgram(HD117Pipeline.SHADOW_VERT, HD117Pipeline.SHADOW_FRAG);
-        sceneProgram = createProgram(HD117Pipeline.SCENE_VERT, HD117Pipeline.SCENE_FRAG);
-        postProgram = createProgram(HD117Pipeline.POST_VERT, HD117Pipeline.POST_FRAG);
+        shadowProgram = createProgram(HD317Pipeline.SHADOW_VERT, HD317Pipeline.SHADOW_FRAG);
+        sceneProgram = createProgram(HD317Pipeline.SCENE_VERT, HD317Pipeline.SCENE_FRAG);
+        postProgram = createProgram(HD317Pipeline.POST_VERT, HD317Pipeline.POST_FRAG);
 
         if (shadowProgram == 0 || sceneProgram == 0 || postProgram == 0) {
             glFailed = true;

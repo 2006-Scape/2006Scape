@@ -23,8 +23,8 @@ public final class DesktopHooks {
     private DesktopHooks() {}
 
     public static void initHdBackend() {
-        if (!ClientSettings.ANDROID && HD117Pipeline.backend == null) {
-            HD117Pipeline.backend = new DesktopHd117Renderer();
+        if (!ClientSettings.ANDROID && HD317Pipeline.backend == null) {
+            HD317Pipeline.backend = new DesktopHd317Renderer();
         }
     }
 

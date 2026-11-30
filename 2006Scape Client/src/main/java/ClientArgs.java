@@ -44,8 +44,8 @@ public final class ClientArgs {
                     }
                     break;
                 case "-hd":
-                case "-117hd":
-                    ClientSettings.HD_117 = true;
+                case "-317hd":
+                    ClientSettings.HD_317 = true;
                     break;
                 case "-qol":
                 case "-fixes":

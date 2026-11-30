@@ -92,7 +92,7 @@ public class PluginManager {
     private void registerBuiltIns() {
         registerPlugin(new MenuEntrySwapperPlugin());
         registerPlugin(new GroundItemsOverlayPlugin());
-        registerPlugin(new Hd117Plugin());
+        registerPlugin(new Hd317Plugin());
     }
 
     public synchronized void syncPluginEnabledState(String pluginName, boolean enabled) {

@@ -220,7 +220,7 @@ public final class WorldController {
 		}
 
 		groundArray[k1][l][k].obj1 = object1;
-		HD117Pipeline.invalidateStaticChunk(l, k);
+		HD317Pipeline.invalidateStaticChunk(l, k);
 	}
 
 	public void method283(int i, int j, int k, int i1, int j1, int k1, Animable class30_sub2_sub4, int l1, byte byte0, int i2, int j2) {
@@ -243,7 +243,7 @@ public final class WorldController {
 		}
 
 		groundArray[i1][l1][j].obj2 = class26;
-		HD117Pipeline.invalidateStaticChunk(l1, j);
+		HD317Pipeline.invalidateStaticChunk(l1, j);
 	}
 
 	public boolean method284(int i, byte byte0, int j, int k, Animable class30_sub2_sub4, int l, int i1, int j1, int k1, int l1) {
@@ -254,7 +254,7 @@ public final class WorldController {
 			int j2 = k1 * 128 + 64 * k;
 			boolean added = method287(i1, l1, k1, l, k, i2, j2, j, class30_sub2_sub4, j1, false, i, byte0);
 			if (added) {
-				HD117Pipeline.invalidateStaticChunk(l1, k1);
+				HD317Pipeline.invalidateStaticChunk(l1, k1);
 			}
 			return added;
 		}
@@ -418,7 +418,7 @@ public final class WorldController {
 		}
 		if (class30_sub3 != null) {
 			class30_sub3.obj1 = null;
-			HD117Pipeline.invalidateStaticChunk(i, k);
+			HD317Pipeline.invalidateStaticChunk(i, k);
 		}
 	}
 
@@ -426,7 +426,7 @@ public final class WorldController {
 		Ground class30_sub3 = groundArray[k][l][j];
 		if (class30_sub3 != null) {
 			class30_sub3.obj2 = null;
-			HD117Pipeline.invalidateStaticChunk(l, j);
+			HD317Pipeline.invalidateStaticChunk(l, j);
 		}
 	}
 
@@ -439,7 +439,7 @@ public final class WorldController {
 			Object5 class28 = class30_sub3.obj5Array[j1];
 			if ((class28.uid >> 29 & 3) == 2 && class28.anInt523 == k && class28.anInt525 == l) {
 				method289(class28);
-				HD117Pipeline.invalidateStaticChunk(k, l);
+				HD317Pipeline.invalidateStaticChunk(k, l);
 				return;
 			}
 		}
@@ -452,7 +452,7 @@ public final class WorldController {
 			return;
 		}
 		class30_sub3.obj3 = null;
-		HD117Pipeline.invalidateStaticChunk(k, j);
+		HD317Pipeline.invalidateStaticChunk(k, j);
 	}
 
 	public void method295(int i, int j, int k) {
@@ -918,7 +918,7 @@ public final class WorldController {
 		anInt454 = j / 128;
 		anInt447 = i1;
 		hdMaxPlane = Math.max(0, Math.min(3, i1));
-		boolean hdGpu = ClientSettings.HD_117 && HD117Pipeline.isGpuActive();
+		boolean hdGpu = ClientSettings.HD_317 && HD317Pipeline.isGpuActive();
 		int maxDist = hdGpu ? 60 : 38;
 		effectiveDrawDist = (ClientSettings.ANDROID || hdGpu)
 				? Math.min(maxDist, drawDistance + (hdCamDistToPlayer >> 7) + 10) : drawDistance;
@@ -1007,7 +1007,7 @@ public final class WorldController {
 			return;
 		}
 
-		int loopDist = (ClientSettings.HD_117 && HD117Pipeline.isGpuActive())
+		int loopDist = (ClientSettings.HD_317 && HD317Pipeline.isGpuActive())
 				? Math.max(drawDistance, 104) : (ClientSettings.ANDROID ? effectiveDrawDist : drawDistance);
 
 		for (int l1 = anInt442; l1 < anInt437; l1++) {
@@ -1157,7 +1157,7 @@ public final class WorldController {
 
 		if (class30_sub3_1.aClass30_Sub3_1329 != null) {
 			Ground class30_sub3_7 = class30_sub3_1.aClass30_Sub3_1329;
-			HD117Pipeline.drawingPlane = 0;
+			HD317Pipeline.drawingPlane = 0;
 			if (class30_sub3_7.aClass43_1311 != null) {
 				method315(class30_sub3_7.aClass43_1311, 0, anInt458, anInt459, anInt460, anInt461, i, j);
 			} else if (class30_sub3_7.aClass40_1312 != null) {
@@ -1165,14 +1165,14 @@ public final class WorldController {
 			}
 			Object1 class10 = class30_sub3_7.obj1;
 			if (class10 != null) {
-				HD117Pipeline.drawingWall = true;
+				HD317Pipeline.drawingWall = true;
 				if (class10.aClass30_Sub2_Sub4_278 != null) {
 					class10.aClass30_Sub2_Sub4_278.method443(0, anInt458, anInt459, anInt460, anInt461, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
 				}
 				if (class10.aClass30_Sub2_Sub4_279 != null) {
 					class10.aClass30_Sub2_Sub4_279.method443(0, anInt458, anInt459, anInt460, anInt461, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
 				}
-				HD117Pipeline.drawingWall = false;
+				HD317Pipeline.drawingWall = false;
 			}
 			for (int i2 = 0; i2 < class30_sub3_7.anInt1317; i2++) {
 				Object5 class28 = class30_sub3_7.obj5Array[i2];
@@ -1182,7 +1182,7 @@ public final class WorldController {
 			}
 		}
 
-		HD117Pipeline.drawingPlane = l;
+		HD317Pipeline.drawingPlane = l;
 		if (class30_sub3_1.aClass43_1311 != null) {
 			method315(class30_sub3_1.aClass43_1311, l, anInt458, anInt459, anInt460, anInt461, i, j);
 		} else if (class30_sub3_1.aClass40_1312 != null) {
@@ -1191,14 +1191,14 @@ public final class WorldController {
 
 		Object1 class10_3 = class30_sub3_1.obj1;
 		if (class10_3 != null) {
-			HD117Pipeline.drawingWall = true;
+			HD317Pipeline.drawingWall = true;
 			if (class10_3.aClass30_Sub2_Sub4_278 != null) {
 				class10_3.aClass30_Sub2_Sub4_278.method443(0, anInt458, anInt459, anInt460, anInt461, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
 			}
 			if (class10_3.aClass30_Sub2_Sub4_279 != null) {
 				class10_3.aClass30_Sub2_Sub4_279.method443(0, anInt458, anInt459, anInt460, anInt461, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
 			}
-			HD117Pipeline.drawingWall = false;
+			HD317Pipeline.drawingWall = false;
 		}
 
 		Object2 class26 = class30_sub3_1.obj2;
@@ -1323,7 +1323,7 @@ public final class WorldController {
 
 				}
 				boolean flag1 = false;
-				HD117Pipeline.drawingPlane = l;
+				HD317Pipeline.drawingPlane = l;
 		if (class30_sub3_1.aClass43_1311 != null) {
 					if (!method320(l, i, j)) {
 						flag1 = true;
@@ -1701,7 +1701,7 @@ public final class WorldController {
 	}
 
 	private void method315(Class43 class43, int i, int j, int k, int l, int i1, int j1, int k1) {
-		if (ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
+		if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
 			if (aBoolean467) {
 				int l1;
 				int i2 = l1 = (j1 << 7) - anInt455;
@@ -1758,7 +1758,7 @@ public final class WorldController {
 					}
 				}
 			}
-			HD117Pipeline.drawSimpleTile(class43, i, j1, k1);
+			HD317Pipeline.drawSimpleTile(class43, i, j1, k1);
 			return;
 		}
 		int l1;
@@ -1876,7 +1876,7 @@ public final class WorldController {
 	}
 
 	private void method316(int i, int j, int k, Class40 class40, int l, int i1, int j1) {
-		if (ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
+		if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
 			if (aBoolean467) {
 				int k1 = class40.anIntArray673.length;
 				boolean allBehind = true;
@@ -1920,7 +1920,7 @@ public final class WorldController {
 					}
 				}
 			}
-			HD117Pipeline.drawShapedTile(class40, class40.plane, i, i1);
+			HD317Pipeline.drawShapedTile(class40, class40.plane, i, i1);
 			return;
 		}
 
@@ -2119,7 +2119,7 @@ public final class WorldController {
 	}
 
 	private void method319() {
-		if (ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
+		if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
 			anInt475 = 0;
 			return;
 		}

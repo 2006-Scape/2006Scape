@@ -1,5 +1,5 @@
 /**
- * 117HD / RLHD GroundMaterial system.
+ * 317HD / RLHD GroundMaterial system.
  * Maps 317 Floor IDs (underlays & overlays) and HSL colors to multi-material groups,
  * picking deterministic per-vertex materials via spatial hashing so adjacent tiles blend seamlessly.
  */
@@ -22,7 +22,7 @@ public enum HdGroundMaterial {
 
     /**
      * Deterministically selects a material layer for a specific world vertex (plane, worldTileX, worldTileZ).
-     * Mirrors 117HD's ProceduralGenerator vertex hash so shared vertices across adjacent tiles always match.
+     * Mirrors 317HD's ProceduralGenerator vertex hash so shared vertices across adjacent tiles always match.
      */
     public int getMaterialForVertex(int plane, int worldTileX, int worldTileZ) {
         if (materials == null || materials.length == 0) {

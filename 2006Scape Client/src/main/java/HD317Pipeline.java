@@ -1,7 +1,7 @@
-// 117HD / RLHD Pure-Java Bridge & Shared Shader/Matrix Definitions for 2006Scape Client
+// 317HD / RLHD Pure-Java Bridge & Shared Shader/Matrix Definitions for 2006Scape Client
 // Compiles safely across both Desktop and Android targets with zero platform imports.
 
-public final class HD117Pipeline {
+public final class HD317Pipeline {
 
     public interface HdRendererBackend {
         boolean isGpuReady();
@@ -21,7 +21,7 @@ public final class HD117Pipeline {
     public static boolean drawingWall = false;
     public static int drawingPlane = 0;
 
-    // Runtime 117HD Plugin Configuration
+    // Runtime 317HD Plugin Configuration
     public static volatile boolean cfgShadowsEnabled = true;
     public static volatile int cfgShadowResolution = 1024;
     public static volatile boolean cfgShadowSoftPcf = true;
@@ -35,7 +35,7 @@ public final class HD117Pipeline {
     public static volatile boolean cfgContrastCurve = true;
 
     public static boolean isGpuActive() {
-        return ClientSettings.HD_117 && backend != null && backend.isGpuReady();
+        return ClientSettings.HD_317 && backend != null && backend.isGpuReady();
     }
 
     public static void onSceneLoad(Game game, ObjectManager objectManager, WorldController worldController) {
@@ -46,7 +46,7 @@ public final class HD117Pipeline {
     }
 
     public static void beginFrame(Game game, int xCam, int yCam, int zCam, int pitch, int yaw) {
-        if (!ClientSettings.HD_117) return;
+        if (!ClientSettings.HD_317) return;
         HdRendererBackend b = backend;
         if (b != null) {
             b.beginFrame(game, xCam, yCam, zCam, pitch, yaw);
@@ -76,7 +76,7 @@ public final class HD117Pipeline {
     }
 
     public static void endFrame(int[] dstPixels, int width, int height) {
-        if (!ClientSettings.HD_117) return;
+        if (!ClientSettings.HD_317) return;
         HdRendererBackend b = backend;
         if (b != null) {
             b.endFrame(dstPixels, width, height);

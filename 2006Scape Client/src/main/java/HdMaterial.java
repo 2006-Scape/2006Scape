@@ -3,16 +3,16 @@ import java.nio.ByteBuffer;
 import java.util.Random;
 
 /**
- * 117HD / RLHD Material definition and 64-layer 128x128 RGBA texture array generator.
+ * 317HD / RLHD Material definition and 64-layer 128x128 RGBA texture array generator.
  * Layer indices 0..49 correspond to enhanced RS2 cache textures;
- * Layer indices 50..63 correspond to dedicated 117HD procedural PBR materials.
+ * Layer indices 50..63 correspond to dedicated 317HD procedural PBR materials.
  */
 public final class HdMaterial {
 
     public static final int LAYER_COUNT = 64;
     public static final int TEX_SIZE = 128;
 
-    // Dedicated 117HD Material Layer IDs (50..63)
+    // Dedicated 317HD Material Layer IDs (50..63)
     public static final int NONE = -1;
     public static final int HD_GRASS_1 = 50;
     public static final int HD_GRASS_2 = 51;
@@ -70,7 +70,7 @@ public final class HdMaterial {
             MATERIALS[i] = new HdMaterial(i, spec, gloss, norm, 1.0f, water, emissive);
         }
 
-        // Initialize 117HD Ground & Architectural Materials (50..63)
+        // Initialize 317HD Ground & Architectural Materials (50..63)
         MATERIALS[HD_GRASS_1] = new HdMaterial(HD_GRASS_1, 0.08f, 10.0f, 0.70f, 1.0f, false, false);
         MATERIALS[HD_GRASS_2] = new HdMaterial(HD_GRASS_2, 0.08f, 10.0f, 0.75f, 1.0f, false, false);
         MATERIALS[HD_GRASS_3] = new HdMaterial(HD_GRASS_3, 0.10f, 12.0f, 0.70f, 1.0f, false, false);
@@ -117,13 +117,13 @@ public final class HdMaterial {
         int[] rgbField = new int[layerPixels];
         boolean[] cutoutField = new boolean[layerPixels];
 
-        // 1. Build Layers 0..49 from RS2 Cache Textures + 117HD Architectural Enhancements
+        // 1. Build Layers 0..49 from RS2 Cache Textures + 317HD Architectural Enhancements
         for (int texId = 0; texId < 50; texId++) {
             buildCacheTextureLayer(texId, rgbField, heightField, cutoutField);
             writeLayerToBuffers(texId, rgbField, heightField, cutoutField, get(texId).normalStrength, diffuseBuf, normalBuf);
         }
 
-        // 2. Build Layers 50..63 (Dedicated 117HD Procedural PBR Materials)
+        // 2. Build Layers 50..63 (Dedicated 317HD Procedural PBR Materials)
         for (int matId = 50; matId < layers; matId++) {
             buildProceduralHdLayer(matId, rgbField, heightField, cutoutField);
             writeLayerToBuffers(matId, rgbField, heightField, cutoutField, get(matId).normalStrength, diffuseBuf, normalBuf);

@@ -794,7 +794,7 @@ public class Game extends RSApplet {
 			stream.createFrame(0);
 			objectManager.method171(aClass11Array1230, worldController);
 			DesktopHooks.initHdBackend();
-			HD117Pipeline.onSceneLoad(this, objectManager, worldController);
+			HD317Pipeline.onSceneLoad(this, objectManager, worldController);
 			if(aRSImageProducer_1165 != null) {
 				aRSImageProducer_1165.initDrawingArea();
 				Texture.lineOffsets = chatBoxAreaOffsets;
@@ -9927,7 +9927,7 @@ public class Game extends RSApplet {
 		boolean isPortrait = isModern && (ClientSettings.VIEWPORT_WIDTH < ClientSettings.VIEWPORT_HEIGHT);
 		int tooltipX = isModern ? (ClientSettings.ANDROID ? (isPortrait ? 16 : 72) : 8) : 4;
 		int tooltipY = isModern ? (ClientSettings.ANDROID ? 28 : 20) : 15;
-		if (HD117Pipeline.isGpuActive()) {
+		if (HD317Pipeline.isGpuActive()) {
 			chatTextDrawingArea.textLeftShadow(true, tooltipX, 0xffffff, s, tooltipY);
 		} else {
 			chatTextDrawingArea.method390(tooltipX, 0xffffff, s, loopCycle / 1000, tooltipY);
@@ -12385,20 +12385,20 @@ public class Game extends RSApplet {
 		Model.anInt1686 = super.mouseY - 4;
 		DrawingArea.setAllPixelsToZero();
 		if(graphicsEnabled){
-			if (ClientSettings.ANDROID || ClientSettings.HD_117) {
+			if (ClientSettings.ANDROID || ClientSettings.HD_317) {
 				DesktopHooks.initHdBackend();
 				if (myPlayer != null) {
 					WorldController.hdPlayerTileX = Math.max(0, Math.min(103, myPlayer.x >> 7));
 					WorldController.hdPlayerTileZ = Math.max(0, Math.min(103, myPlayer.y >> 7));
 					WorldController.hdCamDistToPlayer = (int) Math.hypot(xCameraPos - myPlayer.x, yCameraPos - myPlayer.y);
 				}
-				if (ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
-					HD117Pipeline.beginFrame(this, xCameraPos, zCameraPos, yCameraPos, yCameraCurve, xCameraCurve);
+				if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
+					HD317Pipeline.beginFrame(this, xCameraPos, zCameraPos, yCameraPos, yCameraCurve, xCameraCurve);
 				}
 			}
 			worldController.method313(xCameraPos, yCameraPos, xCameraCurve, zCameraPos, j, yCameraCurve);
-			if (ClientSettings.HD_117 && HD117Pipeline.isGpuActive()) {
-				HD117Pipeline.endFrame(DrawingArea.pixels, DrawingArea.width, DrawingArea.height);
+			if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
+				HD317Pipeline.endFrame(DrawingArea.pixels, DrawingArea.width, DrawingArea.height);
 			}
 			worldController.clearObj5Cache();
 			updateEntities();
@@ -13646,13 +13646,13 @@ public class Game extends RSApplet {
 		anInt1184 = 128;
 	}
 
-	public void setHD117Enabled(boolean enabled) {
+	public void setHD317Enabled(boolean enabled) {
 		DesktopHooks.initHdBackend();
-		ClientSettings.HD_117 = enabled;
-		HD117Pipeline.onToggle(enabled);
+		ClientSettings.HD_317 = enabled;
+		HD317Pipeline.onToggle(enabled);
 		PluginManager pm = PluginManager.get();
 		if (pm != null) {
-			pm.syncPluginEnabledState("117 HD", enabled);
+			pm.syncPluginEnabledState("317 HD", enabled);
 		}
 		try {
 			Texture.method367();

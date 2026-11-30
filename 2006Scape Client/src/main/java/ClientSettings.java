@@ -50,10 +50,10 @@ public class ClientSettings {
     }
 
     /**
-     * Flag indicating whether 117HD / RLHD graphics enhancements are active.
+     * Flag indicating whether 317HD / RLHD graphics enhancements are active.
      * Strictly gated for Android Mobile clients only.
      */
-    public static boolean HD_117 = false;
+    public static boolean HD_317 = false;
 
     /**
      * Viewport dimensions for 3D rendering.
