@@ -2911,8 +2911,10 @@ public class Game extends RSApplet {
 		sprite = null;
 		System.gc();
 		welcomeScreenRaised = true;
-		if (!ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
-			DesktopHooks.checkResize(getGameComponent());
+		if (!ClientSettings.ANDROID) {
+			if (ClientSettings.RESIZABLE) {
+				DesktopHooks.checkResize(getGameComponent());
+			}
 			DesktopHooks.updateLoginTile(aRSImageProducer_1110.anIntArray315, 0, 0, 128, 265);
 			DesktopHooks.updateLoginTile(aRSImageProducer_1111.anIntArray315, 637, 0, 128, 265);
 			DesktopHooks.updateLoginTile(aRSImageProducer_1107.anIntArray315, 128, 0, 509, 171);
@@ -3483,6 +3485,7 @@ public class Game extends RSApplet {
 			aRSImageProducer_1114.drawGraphics(171, super.graphics, 128);
 			aRSImageProducer_1115.drawGraphics(171, super.graphics, 562);
 		}
+		DesktopHooks.yieldUi();
 	}
 
 	public void method65(int i, int j, int k, int l, RSInterface class9, int i1, boolean flag, int j1) {
@@ -6032,11 +6035,49 @@ public class Game extends RSApplet {
 		applyWindowSize(w, h);
 	}
 
+	public synchronized void switchToFixedLayout() {
+		currentViewportWidth = 512;
+		currentViewportHeight = 334;
+		ClientSettings.VIEWPORT_WIDTH = 512;
+		ClientSettings.VIEWPORT_HEIGHT = 334;
+		ModernLayout.updateWindowSize(765, 503);
+		if (!loggedIn) {
+			aRSImageProducer_1165 = null;
+			aRSImageProducer_1166 = null;
+			resetImageProducers();
+			welcomeScreenRaised = true;
+			return;
+		}
+		aRSImageProducer_1165 = null;
+		aRSImageProducer_1166 = null;
+		resetImageProducers2();
+		Texture.method365(512, 334);
+		chatBoxAreaOffsets = Texture.lineOffsets;
+		int ai[] = new int[9];
+		for (int i8 = 0; i8 < 9; i8++) {
+			int k8 = 128 + i8 * 32 + 15;
+			int l8 = 600 + k8 * 3;
+			int i9 = Texture.anIntArray1470[k8];
+			ai[i8] = l8 * i9 >> 16;
+		}
+		WorldController.method310(500, 800, 512, 334, ai);
+		welcomeScreenRaised = true;
+		needDrawFrameBorders = true;
+		needDrawTabArea = true;
+		inputTaken = true;
+		tabAreaAltered = true;
+		aBoolean1233 = true;
+	}
+
 	public synchronized void applyWindowSize(int w, int h) {
 		ModernLayout.updateWindowSize(w, h);
 		int vpW = ClientSettings.isDesktopModern() ? w : 512;
 		int vpH = ClientSettings.isDesktopModern() ? h : 334;
 		updateViewportSize(vpW, vpH);
+		if (!loggedIn && ClientSettings.isDesktopModern()) {
+			DesktopHooks.redrawScaledLoginScreen(super.graphics);
+			return;
+		}
 		welcomeScreenRaised = true;
 		needDrawFrameBorders = !ClientSettings.isDesktopModern();
 		needDrawTabArea = true;
@@ -9091,6 +9132,7 @@ public class Game extends RSApplet {
 			anInt1213 = 0;
 			return;
 		}
+		DesktopHooks.checkResize(this);
 		if (!loggedIn) {
 			drawLoginScreen(false);
 		} else {
@@ -9885,7 +9927,11 @@ public class Game extends RSApplet {
 		boolean isPortrait = isModern && (ClientSettings.VIEWPORT_WIDTH < ClientSettings.VIEWPORT_HEIGHT);
 		int tooltipX = isModern ? (ClientSettings.ANDROID ? (isPortrait ? 16 : 72) : 8) : 4;
 		int tooltipY = isModern ? (ClientSettings.ANDROID ? 28 : 20) : 15;
-		chatTextDrawingArea.method390(tooltipX, 0xffffff, s, loopCycle / 1000, tooltipY);
+		if (HD117Pipeline.isGpuActive()) {
+			chatTextDrawingArea.textLeftShadow(true, tooltipX, 0xffffff, s, tooltipY);
+		} else {
+			chatTextDrawingArea.method390(tooltipX, 0xffffff, s, loopCycle / 1000, tooltipY);
+		}
 	}
 
 	public void drawMinimap() {
@@ -12327,6 +12373,9 @@ public class Game extends RSApplet {
 				aRSImageProducer_1165.initDrawingArea();
 				Texture.lineOffsets = chatBoxAreaOffsets;
 			}
+		} else if (aRSImageProducer_1165 != null) {
+			aRSImageProducer_1165.initDrawingArea();
+			Texture.lineOffsets = chatBoxAreaOffsets;
 		}
 
 		int k2 = Texture.anInt1481;

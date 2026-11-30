@@ -79,10 +79,23 @@ public final class HdSceneUploader {
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
 
+    public static final int CHUNKS_PER_AXIS = 4;
+    public static final int CHUNKS_PER_PLANE = CHUNKS_PER_AXIS * CHUNKS_PER_AXIS; // 16 chunks (26x26 tiles each)
+    public static final int CHUNK_TILE_SIZE = 26;
+    public static final float CHUNK_RADIUS = 19.0f * 128.0f;
+
     private final float[][] staticTerrainBuckets = new float[4][];
     private final int[] staticTerrainVertCount = new int[4];
+    private final float[][][] staticSceneryOpaqueBuckets = new float[4][CHUNKS_PER_PLANE][];
+    private final int[][] staticSceneryOpaqueVertCount = new int[4][CHUNKS_PER_PLANE];
+    private final float[][][] staticSceneryTransBuckets = new float[4][CHUNKS_PER_PLANE][];
+    private final int[][] staticSceneryTransVertCount = new int[4][CHUNKS_PER_PLANE];
+    private final int[][] staticSceneryChunkGen = new int[4][CHUNKS_PER_PLANE];
+    private final boolean[] dirtyChunks = new boolean[CHUNKS_PER_PLANE];
     private int terrainGenerationId = 0;
     private boolean staticTerrainBuilt = false;
+    private boolean staticSceneryBuilt = false;
+    private boolean buildingStaticScenery = false;
 
     public void setSceneContext(HdProceduralGenerator procGen, WorldController worldController) {
         this.procGen = procGen;
@@ -97,6 +110,64 @@ public final class HdSceneUploader {
 
     public int getStaticTerrainVertexCount(int bucket) {
         return (bucket >= 0 && bucket < 4) ? staticTerrainVertCount[bucket] : 0;
+    }
+
+    public float[] getStaticTerrainBucket(int bucket) {
+        return (bucket >= 0 && bucket < 4) ? staticTerrainBuckets[bucket] : null;
+    }
+
+    public float[] getOpaqueStaging() {
+        return opaqueStaging;
+    }
+
+    public float[] getTransStaging() {
+        return transStaging;
+    }
+
+    public int getStaticSceneryOpaqueCount(int bucket, int chunk) {
+        return (bucket >= 0 && bucket < 4 && chunk >= 0 && chunk < CHUNKS_PER_PLANE) ? staticSceneryOpaqueVertCount[bucket][chunk] : 0;
+    }
+
+    public int getStaticSceneryTransCount(int bucket, int chunk) {
+        return (bucket >= 0 && bucket < 4 && chunk >= 0 && chunk < CHUNKS_PER_PLANE) ? staticSceneryTransVertCount[bucket][chunk] : 0;
+    }
+
+    public float[] getStaticSceneryOpaqueBucket(int bucket, int chunk) {
+        return (bucket >= 0 && bucket < 4 && chunk >= 0 && chunk < CHUNKS_PER_PLANE) ? staticSceneryOpaqueBuckets[bucket][chunk] : null;
+    }
+
+    public float[] getStaticSceneryTransBucket(int bucket, int chunk) {
+        return (bucket >= 0 && bucket < 4 && chunk >= 0 && chunk < CHUNKS_PER_PLANE) ? staticSceneryTransBuckets[bucket][chunk] : null;
+    }
+
+    public int getStaticSceneryChunkGen(int bucket, int chunk) {
+        return (bucket >= 0 && bucket < 4 && chunk >= 0 && chunk < CHUNKS_PER_PLANE) ? staticSceneryChunkGen[bucket][chunk] : 0;
+    }
+
+    public void invalidateChunk(int tx, int tz) {
+        if (!staticSceneryBuilt || tx < 0 || tz < 0 || tx >= 104 || tz >= 104) return;
+        int cx = Math.min(CHUNKS_PER_AXIS - 1, tx / CHUNK_TILE_SIZE);
+        int cz = Math.min(CHUNKS_PER_AXIS - 1, tz / CHUNK_TILE_SIZE);
+        dirtyChunks[cx * CHUNKS_PER_AXIS + cz] = true;
+    }
+
+    public void rebuildDirtyChunks() {
+        if (!staticSceneryBuilt || worldController == null || worldController.groundArray == null) return;
+        for (int c = 0; c < CHUNKS_PER_PLANE; c++) {
+            if (dirtyChunks[c]) {
+                dirtyChunks[c] = false;
+                buildSingleSceneryChunk(c);
+            }
+        }
+    }
+
+    public FloatBuffer prepareStaticBuffer(float[] data, int vertexCount) {
+        if (data == null || vertexCount <= 0) return null;
+        int floatCount = vertexCount * FLOATS_PER_VERTEX;
+        FloatBuffer fb = ByteBuffer.allocateDirect(floatCount * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        fb.put(data, 0, floatCount);
+        ((Buffer) fb).position(0);
+        return fb;
     }
 
     public FloatBuffer prepareStaticTerrainBucket(int bucket) {
@@ -154,7 +225,145 @@ public final class HdSceneUploader {
         }
         terrainVertexCount = 0;
         staticTerrainBuilt = true;
+        if (HD117Pipeline.useStaticScenery) {
+            buildStaticScenery();
+        }
         terrainGenerationId++;
+    }
+
+    private void buildStaticScenery() {
+        staticSceneryBuilt = false;
+        for (int c = 0; c < CHUNKS_PER_PLANE; c++) {
+            dirtyChunks[c] = false;
+        }
+        if (worldController == null || worldController.groundArray == null) {
+            for (int b = 0; b < 4; b++) {
+                for (int c = 0; c < CHUNKS_PER_PLANE; c++) {
+                    staticSceneryOpaqueBuckets[b][c] = null;
+                    staticSceneryOpaqueVertCount[b][c] = 0;
+                    staticSceneryTransBuckets[b][c] = null;
+                    staticSceneryTransVertCount[b][c] = 0;
+                    staticSceneryChunkGen[b][c]++;
+                }
+            }
+            return;
+        }
+        for (int c = 0; c < CHUNKS_PER_PLANE; c++) {
+            buildSingleSceneryChunk(c);
+        }
+        staticSceneryBuilt = true;
+    }
+
+    private void buildSingleSceneryChunk(int chunkIdx) {
+        int cx = chunkIdx / CHUNKS_PER_AXIS;
+        int cz = chunkIdx % CHUNKS_PER_AXIS;
+        int startX = cx * CHUNK_TILE_SIZE;
+        int endX = (cx == CHUNKS_PER_AXIS - 1) ? 104 : startX + CHUNK_TILE_SIZE;
+        int startZ = cz * CHUNK_TILE_SIZE;
+        int endZ = (cz == CHUNKS_PER_AXIS - 1) ? 104 : startZ + CHUNK_TILE_SIZE;
+
+        buildingStaticScenery = true;
+        java.util.HashSet<Object5> seenObj5 = new java.util.HashSet<>();
+        int camX = WorldController.anInt455;
+        int camY = WorldController.anInt456;
+        int camZ = WorldController.anInt457;
+        java.util.ArrayList<float[]> opaqueChunks = new java.util.ArrayList<>();
+        java.util.ArrayList<float[]> transChunks = new java.util.ArrayList<>();
+
+        for (int bucket = 0; bucket < 4; bucket++) {
+            opaqueVertexCount = 0;
+            transVertexCount = 0;
+            opaqueChunks.clear();
+            transChunks.clear();
+            for (int p = 0; p < 4; p++) {
+                Ground[][] planeGrid = worldController.groundArray[p];
+                if (planeGrid == null) continue;
+                for (int tx = startX; tx < endX; tx++) {
+                    for (int tz = startZ; tz < endZ; tz++) {
+                        Ground g = planeGrid[tx][tz];
+                        if (g == null) continue;
+                        int minVis = Math.max(0, Math.min(3, g.anInt1321));
+                        if (minVis != bucket) continue;
+
+                        if (g.aClass30_Sub3_1329 != null) {
+                            appendTileScenery(g.aClass30_Sub3_1329, 0, camX, camY, camZ, seenObj5, startX, endX, startZ, endZ);
+                        }
+                        appendTileScenery(g, g.anInt1310, camX, camY, camZ, seenObj5, startX, endX, startZ, endZ);
+
+                        if (opaqueVertexCount >= MAX_OPAQUE_VERTICES - 20000) {
+                            opaqueChunks.add(Arrays.copyOf(opaqueStaging, opaqueVertexCount * FLOATS_PER_VERTEX));
+                            opaqueVertexCount = 0;
+                        }
+                        if (transVertexCount >= MAX_TRANS_VERTICES - 10000) {
+                            transChunks.add(Arrays.copyOf(transStaging, transVertexCount * FLOATS_PER_VERTEX));
+                            transVertexCount = 0;
+                        }
+                    }
+                }
+            }
+            staticSceneryOpaqueBuckets[bucket][chunkIdx] = mergeChunks(opaqueChunks, opaqueStaging, opaqueVertexCount);
+            staticSceneryOpaqueVertCount[bucket][chunkIdx] = (staticSceneryOpaqueBuckets[bucket][chunkIdx] != null)
+                    ? staticSceneryOpaqueBuckets[bucket][chunkIdx].length / FLOATS_PER_VERTEX : 0;
+            staticSceneryTransBuckets[bucket][chunkIdx] = mergeChunks(transChunks, transStaging, transVertexCount);
+            staticSceneryTransVertCount[bucket][chunkIdx] = (staticSceneryTransBuckets[bucket][chunkIdx] != null)
+                    ? staticSceneryTransBuckets[bucket][chunkIdx].length / FLOATS_PER_VERTEX : 0;
+            staticSceneryChunkGen[bucket][chunkIdx]++;
+        }
+        opaqueVertexCount = 0;
+        transVertexCount = 0;
+        buildingStaticScenery = false;
+    }
+
+    private void appendTileScenery(Ground g, int plane, int camX, int camY, int camZ, java.util.HashSet<Object5> seenObj5,
+                                   int startX, int endX, int startZ, int endZ) {
+        HD117Pipeline.drawingPlane = plane;
+        if (g.obj1 != null) {
+            Object1 o1 = g.obj1;
+            HD117Pipeline.drawingWall = true;
+            if (o1.aClass30_Sub2_Sub4_278 instanceof Model) {
+                appendModel((Model) o1.aClass30_Sub2_Sub4_278, 0, o1.anInt274 - camX, o1.anInt273 - camY, o1.anInt275 - camZ, o1.uid);
+            }
+            if (o1.aClass30_Sub2_Sub4_279 instanceof Model) {
+                appendModel((Model) o1.aClass30_Sub2_Sub4_279, 0, o1.anInt274 - camX, o1.anInt273 - camY, o1.anInt275 - camZ, o1.uid);
+            }
+            HD117Pipeline.drawingWall = false;
+        }
+        if (g.obj2 != null && g.obj2.aClass30_Sub2_Sub4_504 instanceof Model && (g.obj2.anInt502 & 0x300) == 0) {
+            Object2 o2 = g.obj2;
+            appendModel((Model) o2.aClass30_Sub2_Sub4_504, o2.anInt503, o2.anInt500 - camX, o2.anInt499 - camY, o2.anInt501 - camZ, o2.uid);
+        }
+        if (g.obj3 != null && g.obj3.aClass30_Sub2_Sub4_814 instanceof Model) {
+            Object3 o3 = g.obj3;
+            appendModel((Model) o3.aClass30_Sub2_Sub4_814, 0, o3.anInt812 - camX, o3.anInt811 - camY, o3.anInt813 - camZ, o3.uid);
+        }
+        for (int i = 0; i < g.anInt1317; i++) {
+            Object5 o5 = g.obj5Array[i];
+            if (o5 != null && o5.aClass30_Sub2_Sub4_521 instanceof Model
+                    && o5.anInt523 >= startX && o5.anInt523 < endX
+                    && o5.anInt525 >= startZ && o5.anInt525 < endZ
+                    && seenObj5.add(o5)) {
+                appendModel((Model) o5.aClass30_Sub2_Sub4_521, o5.anInt522, o5.anInt519 - camX, o5.anInt518 - camY, o5.anInt520 - camZ, o5.uid);
+            }
+        }
+    }
+
+    private static float[] mergeChunks(java.util.ArrayList<float[]> chunks, float[] tail, int tailVerts) {
+        int totalFloats = tailVerts * FLOATS_PER_VERTEX;
+        for (int i = 0; i < chunks.size(); i++) {
+            totalFloats += chunks.get(i).length;
+        }
+        if (totalFloats <= 0) return null;
+        float[] merged = new float[totalFloats];
+        int pos = 0;
+        for (int i = 0; i < chunks.size(); i++) {
+            float[] c = chunks.get(i);
+            System.arraycopy(c, 0, merged, pos, c.length);
+            pos += c.length;
+        }
+        if (tailVerts > 0) {
+            System.arraycopy(tail, 0, merged, pos, tailVerts * FLOATS_PER_VERTEX);
+        }
+        return merged;
     }
 
     public void clearModelCache() {
@@ -405,6 +614,9 @@ public final class HdSceneUploader {
         if (model == null || model.anInt1630 <= 0) return;
 
         boolean isStaticScenery = (uid != -1) && (uid == 0 || ((uid >>> 29) & 3) == 2);
+        if (HD117Pipeline.useStaticScenery && staticSceneryBuilt && !buildingStaticScenery && isStaticScenery) {
+            return;
+        }
         int baseSurfType = HD117Pipeline.drawingWall ? SURF_WALL : (isStaticScenery ? SURF_MODEL : SURF_ACTOR);
 
         int faceCount = model.anInt1630;

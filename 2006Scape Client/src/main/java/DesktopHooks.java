@@ -558,4 +558,12 @@ public final class DesktopHooks {
         modernTabComposite.setRGB(0, 0, 249, 343, modernTabPixels, 0, 249);
         g.drawImage(modernTabComposite, windowWidth - 249, windowHeight - 343, null);
     }
+
+    public static String httpGet(String url) throws java.io.IOException { return null; }
+    public static boolean saveExternalScript(String fileName, String content) { return false; }
+    public static boolean deleteExternalScript(String fileName) { return false; }
+    public static void yieldUi() {}
+    public static Object boxReflectValue(Object v, Class<?> declaredType) { return v; }
+    public static String loadPluginConfig() { return null; }
+    public static boolean savePluginConfig(String content) { return false; }
 }

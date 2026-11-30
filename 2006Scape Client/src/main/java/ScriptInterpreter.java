@@ -116,6 +116,8 @@ public class ScriptInterpreter {
     /**
      * Runtime execution environment holding functions, global variables, and evaluator.
      */
+    private static String lastEvalExpr = "";
+
     public static class Environment {
         private final Map<String, Object> globals = new HashMap<>();
         private final Map<String, FunctionDef> functions = new HashMap<>();
@@ -167,7 +169,7 @@ public class ScriptInterpreter {
             } catch (ReturnSignal r) {
                 return r.value;
             } catch (Throwable t) {
-                System.err.println("Script runtime error in function " + name + ": " + t.getMessage());
+                System.err.println("Script runtime error in function " + name + " [expr=" + lastEvalExpr + "]: " + t.getMessage());
                 t.printStackTrace();
                 return null;
             }
@@ -481,7 +483,7 @@ public class ScriptInterpreter {
             Object cur = scope.get(varName);
             Object rhs = evalExpression(right, scope, env);
             if (isAdd && (cur instanceof String || rhs instanceof String)) {
-                scope.set(varName, String.valueOf(cur) + String.valueOf(rhs));
+                scope.set(varName, safeToString(cur) + safeToString(rhs));
             } else if (isIntegral(cur) && isIntegral(rhs)) {
                 long res = isAdd ? (((Number) cur).longValue() + ((Number) rhs).longValue())
                         : (((Number) cur).longValue() - ((Number) rhs).longValue());
@@ -528,6 +530,7 @@ public class ScriptInterpreter {
     public static Object evalExpression(String expr, Scope scope, Environment env) {
         if (expr == null) return null;
         expr = expr.trim();
+        lastEvalExpr = expr;
         if (expr.isEmpty()) return null;
 
         // Parentheses
@@ -559,13 +562,13 @@ public class ScriptInterpreter {
         if (eqIdx != -1) {
             Object a = evalExpression(expr.substring(0, eqIdx), scope, env);
             Object b = evalExpression(expr.substring(eqIdx + 2), scope, env);
-            return Objects.equals(a, b);
+            return safeEquals(a, b);
         }
         int neIdx = findTopLevelOp(expr, "!=");
         if (neIdx != -1) {
             Object a = evalExpression(expr.substring(0, neIdx), scope, env);
             Object b = evalExpression(expr.substring(neIdx + 2), scope, env);
-            return !Objects.equals(a, b);
+            return !safeEquals(a, b);
         }
 
         // Comparison: <=, >=, <, >
@@ -600,7 +603,7 @@ public class ScriptInterpreter {
             Object a = evalExpression(expr.substring(0, addIdx), scope, env);
             Object b = evalExpression(expr.substring(addIdx + 1), scope, env);
             if (a instanceof String || b instanceof String) {
-                return String.valueOf(a) + String.valueOf(b);
+                return safeToString(a) + safeToString(b);
             }
             if (isIntegral(a) && isIntegral(b)) {
                 return toIntegralResult(a, b, ((Number) a).longValue() + ((Number) b).longValue());
@@ -779,12 +782,141 @@ public class ScriptInterpreter {
 
     private static Object invokeMethod(Object target, String methodName, List<Object> args) {
         if (target == null) return null;
+        if (target == Math.class) {
+            if ("max".equalsIgnoreCase(methodName) && args.size() == 2) {
+                double a = toDouble(args.get(0)), b = toDouble(args.get(1));
+                if (args.get(0) instanceof Double || args.get(1) instanceof Double || args.get(0) instanceof Float || args.get(1) instanceof Float) {
+                    return Math.max(a, b);
+                }
+                long la = (args.get(0) instanceof Number) ? ((Number) args.get(0)).longValue() : (long) a;
+                long lb = (args.get(1) instanceof Number) ? ((Number) args.get(1)).longValue() : (long) b;
+                return Math.max(la, lb);
+            }
+            if ("min".equalsIgnoreCase(methodName) && args.size() == 2) {
+                double a = toDouble(args.get(0)), b = toDouble(args.get(1));
+                if (args.get(0) instanceof Double || args.get(1) instanceof Double || args.get(0) instanceof Float || args.get(1) instanceof Float) {
+                    return Math.min(a, b);
+                }
+                long la = (args.get(0) instanceof Number) ? ((Number) args.get(0)).longValue() : (long) a;
+                long lb = (args.get(1) instanceof Number) ? ((Number) args.get(1)).longValue() : (long) b;
+                return Math.min(la, lb);
+            }
+            if ("abs".equalsIgnoreCase(methodName) && args.size() == 1) {
+                if (args.get(0) instanceof Double || args.get(0) instanceof Float) {
+                    return Math.abs(toDouble(args.get(0)));
+                }
+                long la = (args.get(0) instanceof Number) ? ((Number) args.get(0)).longValue() : (long) toDouble(args.get(0));
+                return Math.abs(la);
+            }
+            if ("round".equalsIgnoreCase(methodName) && args.size() == 1) {
+                return Math.round(toDouble(args.get(0)));
+            }
+            if ("floor".equalsIgnoreCase(methodName) && args.size() == 1) {
+                return Math.floor(toDouble(args.get(0)));
+            }
+            if ("ceil".equalsIgnoreCase(methodName) && args.size() == 1) {
+                return Math.ceil(toDouble(args.get(0)));
+            }
+            if ("sqrt".equalsIgnoreCase(methodName) && args.size() == 1) {
+                return Math.sqrt(toDouble(args.get(0)));
+            }
+            if ("pow".equalsIgnoreCase(methodName) && args.size() == 2) {
+                return Math.pow(toDouble(args.get(0)), toDouble(args.get(1)));
+            }
+            if ("hypot".equalsIgnoreCase(methodName) && args.size() == 2) {
+                return Math.hypot(toDouble(args.get(0)), toDouble(args.get(1)));
+            }
+            if ("random".equalsIgnoreCase(methodName) && args.isEmpty()) {
+                return Math.random();
+            }
+        }
+        if (target == System.class) {
+            if ("currentTimeMillis".equalsIgnoreCase(methodName) && args.isEmpty()) {
+                return System.currentTimeMillis();
+            }
+            if ("nanoTime".equalsIgnoreCase(methodName) && args.isEmpty()) {
+                return System.nanoTime();
+            }
+        }
+        if (target instanceof String) {
+            String s = (String) target;
+            if ("length".equals(methodName) && args.isEmpty()) return s.length();
+            if ("isEmpty".equals(methodName) && args.isEmpty()) return s.isEmpty();
+            if ("toLowerCase".equals(methodName) && args.isEmpty()) return s.toLowerCase();
+            if ("toUpperCase".equals(methodName) && args.isEmpty()) return s.toUpperCase();
+            if ("trim".equals(methodName) && args.isEmpty()) return s.trim();
+            if ("equals".equals(methodName) && args.size() == 1) return s.equals(safeToString(args.get(0)));
+            if ("equalsIgnoreCase".equals(methodName) && args.size() == 1) return s.equalsIgnoreCase(safeToString(args.get(0)));
+            if ("contains".equals(methodName) && args.size() == 1) return s.contains(safeToString(args.get(0)));
+            if ("startsWith".equals(methodName) && args.size() == 1) return s.startsWith(safeToString(args.get(0)));
+            if ("endsWith".equals(methodName) && args.size() == 1) return s.endsWith(safeToString(args.get(0)));
+            if ("indexOf".equals(methodName) && args.size() == 1) return s.indexOf(safeToString(args.get(0)));
+            if ("indexOf".equals(methodName) && args.size() == 2) return s.indexOf(safeToString(args.get(0)), (int) toDouble(args.get(1)));
+            if ("lastIndexOf".equals(methodName) && args.size() == 1) return s.lastIndexOf(safeToString(args.get(0)));
+            if ("substring".equals(methodName) && args.size() == 1) return s.substring((int) toDouble(args.get(0)));
+            if ("substring".equals(methodName) && args.size() == 2) return s.substring((int) toDouble(args.get(0)), (int) toDouble(args.get(1)));
+            if ("replace".equals(methodName) && args.size() == 2) return s.replace(safeToString(args.get(0)), safeToString(args.get(1)));
+            if ("charAt".equals(methodName) && args.size() == 1) return String.valueOf(s.charAt((int) toDouble(args.get(0))));
+            if ("split".equals(methodName) && args.size() == 1) return java.util.Arrays.asList(s.split(safeToString(args.get(0))));
+        }
+        if (target instanceof java.util.List<?>) {
+            @SuppressWarnings("unchecked")
+            java.util.List<Object> list = (java.util.List<Object>) target;
+            if ("size".equals(methodName) && args.isEmpty()) return list.size();
+            if ("isEmpty".equals(methodName) && args.isEmpty()) return list.isEmpty();
+            if ("get".equals(methodName) && args.size() == 1) return list.get((int) toDouble(args.get(0)));
+            if ("contains".equals(methodName) && args.size() == 1) return list.contains(args.get(0));
+            if ("indexOf".equals(methodName) && args.size() == 1) return list.indexOf(args.get(0));
+            if ("add".equals(methodName) && args.size() == 1) return list.add(args.get(0));
+            if ("set".equals(methodName) && args.size() == 2) return list.set((int) toDouble(args.get(0)), args.get(1));
+            if ("remove".equals(methodName) && args.size() == 1) {
+                Object arg = args.get(0);
+                return (arg instanceof Number) ? list.remove(((Number) arg).intValue()) : list.remove(arg);
+            }
+            if ("clear".equals(methodName) && args.isEmpty()) { list.clear(); return null; }
+        } else if (target instanceof java.util.Collection<?>) {
+            @SuppressWarnings("unchecked")
+            java.util.Collection<Object> col = (java.util.Collection<Object>) target;
+            if ("size".equals(methodName) && args.isEmpty()) return col.size();
+            if ("isEmpty".equals(methodName) && args.isEmpty()) return col.isEmpty();
+            if ("contains".equals(methodName) && args.size() == 1) return col.contains(args.get(0));
+            if ("add".equals(methodName) && args.size() == 1) return col.add(args.get(0));
+            if ("clear".equals(methodName) && args.isEmpty()) { col.clear(); return null; }
+        } else if (target instanceof java.util.Map<?, ?>) {
+            @SuppressWarnings("unchecked")
+            java.util.Map<Object, Object> map = (java.util.Map<Object, Object>) target;
+            if ("size".equals(methodName) && args.isEmpty()) return map.size();
+            if ("isEmpty".equals(methodName) && args.isEmpty()) return map.isEmpty();
+            if ("get".equals(methodName) && args.size() == 1) return map.get(args.get(0));
+            if ("put".equals(methodName) && args.size() == 2) return map.put(args.get(0), args.get(1));
+            if ("containsKey".equals(methodName) && args.size() == 1) return map.containsKey(args.get(0));
+            if ("containsValue".equals(methodName) && args.size() == 1) return map.containsValue(args.get(0));
+            if ("remove".equals(methodName) && args.size() == 1) return map.remove(args.get(0));
+            if ("clear".equals(methodName) && args.isEmpty()) { map.clear(); return null; }
+            if ("keySet".equals(methodName) && args.isEmpty()) return new ArrayList<>(map.keySet());
+            if ("values".equals(methodName) && args.isEmpty()) return new ArrayList<>(map.values());
+        } else if (target instanceof Number) {
+            Number n = (Number) target;
+            if ("intValue".equals(methodName) && args.isEmpty()) return n.intValue();
+            if ("longValue".equals(methodName) && args.isEmpty()) return n.longValue();
+            if ("doubleValue".equals(methodName) && args.isEmpty()) return n.doubleValue();
+            if ("floatValue".equals(methodName) && args.isEmpty()) return n.floatValue();
+            if ("byteValue".equals(methodName) && args.isEmpty()) return n.byteValue();
+            if ("shortValue".equals(methodName) && args.isEmpty()) return n.shortValue();
+            if ("toString".equals(methodName) && args.isEmpty()) return n.toString();
+        } else if (target instanceof Boolean) {
+            Boolean b = (Boolean) target;
+            if ("booleanValue".equals(methodName) && args.isEmpty()) return b.booleanValue();
+            if ("toString".equals(methodName) && args.isEmpty()) return b.toString();
+        }
         boolean isStaticClass = target instanceof Class<?>;
         Class<?> clazz = isStaticClass ? (Class<?>) target : target.getClass();
         Object invokeTarget = isStaticClass ? null : target;
 
+        Throwable lastErr = null;
         // 1. Exact fixed-arity match
         for (Method m : clazz.getMethods()) {
+            if (isStaticClass && !Modifier.isStatic(m.getModifiers())) continue;
             if (!m.isVarArgs() && m.getName().equalsIgnoreCase(methodName) && m.getParameterTypes().length == args.size()) {
                 try {
                     Class<?>[] pTypes = m.getParameterTypes();
@@ -793,14 +925,17 @@ public class ScriptInterpreter {
                         convertedArgs[i] = convertArg(args.get(i), pTypes[i]);
                     }
                     m.setAccessible(true);
-                    return m.invoke(invokeTarget, convertedArgs);
-                } catch (Throwable ignored) {
+                    Object res = m.invoke(invokeTarget, convertedArgs);
+                    return m.getReturnType() == void.class ? null : DesktopHooks.boxReflectValue(res, m.getReturnType());
+                } catch (Throwable t) {
+                    lastErr = t;
                 }
             }
         }
 
         // 2. Varargs match (e.g., depositAllExcept("Coins", "Bread"), named("Cow", "Calf"))
         for (Method m : clazz.getMethods()) {
+            if (isStaticClass && !Modifier.isStatic(m.getModifiers())) continue;
             if (m.isVarArgs() && m.getName().equalsIgnoreCase(methodName)) {
                 Class<?>[] pTypes = m.getParameterTypes();
                 int fixedCount = pTypes.length - 1;
@@ -818,22 +953,42 @@ public class ScriptInterpreter {
                     }
                     convertedArgs[fixedCount] = varArray;
                     m.setAccessible(true);
-                    return m.invoke(invokeTarget, convertedArgs);
+                    Object res = m.invoke(invokeTarget, convertedArgs);
+                    return m.getReturnType() == void.class ? null : DesktopHooks.boxReflectValue(res, m.getReturnType());
                 } catch (Throwable ignored) {
                 }
             }
         }
 
-        System.err.println("Method not found or error invoking: " + clazz.getSimpleName() + "." + methodName + " with " + args.size() + " args");
+        System.err.println("Method not found or error invoking: " + clazz.getSimpleName() + "." + methodName + " with " + args.size() + " args"
+                + (lastErr != null ? " (" + lastErr + (lastErr.getCause() != null ? " -> " + lastErr.getCause() : "") + ")" : ""));
         return null;
     }
 
+    private static String safeToString(Object o) {
+        if (o == null) return "null";
+        o = DesktopHooks.boxReflectValue(o, null);
+        if (o == null) return "null";
+        try {
+            return String.valueOf(o);
+        } catch (Throwable t) {
+            return "null";
+        }
+    }
+
     private static Object convertArg(Object arg, Class<?> targetType) {
-        if (arg == null) return null;
+        if (arg == null) {
+            if (targetType == int.class) return 0;
+            if (targetType == boolean.class) return false;
+            if (targetType == double.class) return 0.0;
+            if (targetType == float.class) return 0.0f;
+            if (targetType == long.class) return 0L;
+            return null;
+        }
         if (targetType.isInstance(arg)) return arg;
 
         if (targetType.isEnum()) {
-            String needle = arg.toString().trim();
+            String needle = safeToString(arg).trim();
             for (Object constant : targetType.getEnumConstants()) {
                 if (((Enum<?>) constant).name().equalsIgnoreCase(needle)) {
                     return constant;
@@ -842,22 +997,22 @@ public class ScriptInterpreter {
         }
 
         if (targetType == int.class || targetType == Integer.class) {
-            return (arg instanceof Number) ? ((Number) arg).intValue() : Integer.parseInt(arg.toString());
+            return (arg instanceof Number) ? ((Number) arg).intValue() : Integer.parseInt(safeToString(arg));
         }
         if (targetType == boolean.class || targetType == Boolean.class) {
-            return (arg instanceof Boolean) ? arg : Boolean.parseBoolean(arg.toString());
+            return (arg instanceof Boolean) ? arg : Boolean.parseBoolean(safeToString(arg));
         }
         if (targetType == double.class || targetType == Double.class) {
-            return (arg instanceof Number) ? ((Number) arg).doubleValue() : Double.parseDouble(arg.toString());
+            return (arg instanceof Number) ? ((Number) arg).doubleValue() : Double.parseDouble(safeToString(arg));
         }
         if (targetType == float.class || targetType == Float.class) {
-            return (arg instanceof Number) ? ((Number) arg).floatValue() : Float.parseFloat(arg.toString());
+            return (arg instanceof Number) ? ((Number) arg).floatValue() : Float.parseFloat(safeToString(arg));
         }
         if (targetType == long.class || targetType == Long.class) {
-            return (arg instanceof Number) ? ((Number) arg).longValue() : Long.parseLong(arg.toString());
+            return (arg instanceof Number) ? ((Number) arg).longValue() : Long.parseLong(safeToString(arg));
         }
         if (targetType == String.class) {
-            return arg.toString();
+            return safeToString(arg);
         }
         return arg;
     }
@@ -871,22 +1026,44 @@ public class ScriptInterpreter {
             // First check public field
             java.lang.reflect.Field f = clazz.getField(propertyName);
             f.setAccessible(true);
-            return f.get(fieldTarget);
+            return DesktopHooks.boxReflectValue(f.get(fieldTarget), f.getType());
         } catch (Throwable ignored) {
         }
         // Try getter method getX() or isX()
         String cap = Character.toUpperCase(propertyName.charAt(0)) + propertyName.substring(1);
         try {
             Method m = clazz.getMethod("get" + cap);
-            return m.invoke(fieldTarget);
+            return DesktopHooks.boxReflectValue(m.invoke(fieldTarget), m.getReturnType());
         } catch (Throwable ignored) {
         }
         try {
             Method m = clazz.getMethod("is" + cap);
-            return m.invoke(fieldTarget);
+            return DesktopHooks.boxReflectValue(m.invoke(fieldTarget), m.getReturnType());
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    private static boolean safeEquals(Object a, Object b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        if (a instanceof Number && b instanceof Number) {
+            if (a instanceof Double || a instanceof Float || b instanceof Double || b instanceof Float) {
+                return ((Number) a).doubleValue() == ((Number) b).doubleValue();
+            }
+            return ((Number) a).longValue() == ((Number) b).longValue();
+        }
+        if (a instanceof String && b instanceof String) {
+            return ((String) a).equals((String) b);
+        }
+        if (a instanceof Boolean && b instanceof Boolean) {
+            return ((Boolean) a).booleanValue() == ((Boolean) b).booleanValue();
+        }
+        try {
+            return a.equals(b);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static boolean isTruthy(Object o) {
@@ -913,7 +1090,7 @@ public class ScriptInterpreter {
         if (o instanceof Boolean) return ((Boolean) o) ? 1 : 0;
         if (o != null) {
             try {
-                return Double.parseDouble(o.toString());
+                return Double.parseDouble(safeToString(o));
             } catch (Exception ignored) {
             }
         }

@@ -181,16 +181,19 @@ public class PluginRepoClient {
                     busyEntryId = entry.id.isEmpty() ? entry.name : entry.id;
                     try {
                         String content = httpGet(entry.downloadUrl);
-                        File target = resolveTargetFile(entry, pm);
-                        if (target == null) {
-                            throw new IOException("Plugin directory unavailable");
-                        }
-                        File parent = target.getParentFile();
-                        if (parent != null && !parent.exists()) {
-                            parent.mkdirs();
-                        }
-                        try (FileOutputStream out = new FileOutputStream(target)) {
-                            out.write(content.getBytes(StandardCharsets.UTF_8));
+                        String safeName = new File(entry.fileName).getName();
+                        if (!DesktopHooks.saveExternalScript(safeName, content)) {
+                            File target = resolveTargetFile(entry, pm);
+                            if (target == null) {
+                                throw new IOException("Plugin directory unavailable");
+                            }
+                            File parent = target.getParentFile();
+                            if (parent != null && !parent.exists()) {
+                                parent.mkdirs();
+                            }
+                            try (FileOutputStream out = new FileOutputStream(target)) {
+                                out.write(content.getBytes(StandardCharsets.UTF_8));
+                            }
                         }
                         updatedCount++;
                     } catch (Throwable ex) {
@@ -226,16 +229,19 @@ public class PluginRepoClient {
         Thread t = new Thread(() -> {
             try {
                 String content = httpGet(entry.downloadUrl);
-                File target = resolveTargetFile(entry, pm);
-                if (target == null) {
-                    throw new IOException("Plugin directory unavailable");
-                }
-                File parent = target.getParentFile();
-                if (parent != null && !parent.exists()) {
-                    parent.mkdirs();
-                }
-                try (FileOutputStream out = new FileOutputStream(target)) {
-                    out.write(content.getBytes(StandardCharsets.UTF_8));
+                String safeName = new File(entry.fileName).getName();
+                if (!DesktopHooks.saveExternalScript(safeName, content)) {
+                    File target = resolveTargetFile(entry, pm);
+                    if (target == null) {
+                        throw new IOException("Plugin directory unavailable");
+                    }
+                    File parent = target.getParentFile();
+                    if (parent != null && !parent.exists()) {
+                        parent.mkdirs();
+                    }
+                    try (FileOutputStream out = new FileOutputStream(target)) {
+                        out.write(content.getBytes(StandardCharsets.UTF_8));
+                    }
                 }
                 pm.reloadExternal();
                 if (pm.getContext() != null) {
@@ -259,6 +265,14 @@ public class PluginRepoClient {
 
     public static boolean uninstall(RepoEntry entry, PluginManager pm) {
         if (entry == null || pm == null || entry.fileName.isEmpty()) return false;
+        String safeName = new File(entry.fileName).getName();
+        if (DesktopHooks.deleteExternalScript(safeName)) {
+            pm.reloadExternal();
+            if (pm.getContext() != null) {
+                pm.getContext().sendClientMessage("Removed " + entry.name + ".");
+            }
+            return true;
+        }
         File target = resolveTargetFile(entry, pm);
         if (target != null && target.exists() && target.delete()) {
             pm.reloadExternal();
@@ -313,6 +327,10 @@ public class PluginRepoClient {
     }
 
     private static String httpGetRaw(String urlStr) throws IOException {
+        String hookRes = DesktopHooks.httpGet(urlStr);
+        if (hookRes != null) {
+            return hookRes;
+        }
         HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setUseCaches(false);
         conn.setConnectTimeout(8000);

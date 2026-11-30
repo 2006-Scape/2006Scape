@@ -13,9 +13,11 @@ public final class HD117Pipeline {
                        int relX, int relY, int relZ, int uid);
         void endFrame(int[] dstPixels, int width, int height);
         void onToggle(boolean enabled);
+        default void onStaticChunkInvalidated(int tileX, int tileZ) {}
     }
 
     public static volatile HdRendererBackend backend = null;
+    public static boolean useStaticScenery = true;
     public static boolean drawingWall = false;
     public static int drawingPlane = 0;
 
@@ -85,6 +87,14 @@ public final class HD117Pipeline {
         HdRendererBackend b = backend;
         if (b != null) {
             b.onToggle(enabled);
+        }
+    }
+
+    public static void invalidateStaticChunk(int tileX, int tileZ) {
+        if (!useStaticScenery || !isGpuActive()) return;
+        HdRendererBackend b = backend;
+        if (b != null) {
+            b.onStaticChunkInvalidated(tileX, tileZ);
         }
     }
 

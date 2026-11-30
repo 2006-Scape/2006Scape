@@ -56,7 +56,8 @@ public final class ApolloHandler extends ChannelInboundHandlerAdapter {
 
 	@Override
 	public void exceptionCaught(ChannelHandlerContext ctx, Throwable e) {
-		if (!e.getMessage().contains("An existing connection was forcibly closed by the remote host") && !e.getMessage().contains("Connection reset by peer")) {
+		String msg = e.getMessage();
+		if (msg == null || (!msg.contains("An existing connection was forcibly closed by the remote host") && !msg.contains("Connection reset"))) {
 			logger.log(Level.WARNING, "Exception occured for channel: " + ctx.channel() + ", closing...", e);
 		}
 		ctx.channel().close();

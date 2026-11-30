@@ -220,6 +220,7 @@ public final class WorldController {
 		}
 
 		groundArray[k1][l][k].obj1 = object1;
+		HD117Pipeline.invalidateStaticChunk(l, k);
 	}
 
 	public void method283(int i, int j, int k, int i1, int j1, int k1, Animable class30_sub2_sub4, int l1, byte byte0, int i2, int j2) {
@@ -242,6 +243,7 @@ public final class WorldController {
 		}
 
 		groundArray[i1][l1][j].obj2 = class26;
+		HD117Pipeline.invalidateStaticChunk(l1, j);
 	}
 
 	public boolean method284(int i, byte byte0, int j, int k, Animable class30_sub2_sub4, int l, int i1, int j1, int k1, int l1) {
@@ -250,7 +252,11 @@ public final class WorldController {
 		} else {
 			int i2 = l1 * 128 + 64 * l;
 			int j2 = k1 * 128 + 64 * k;
-			return method287(i1, l1, k1, l, k, i2, j2, j, class30_sub2_sub4, j1, false, i, byte0);
+			boolean added = method287(i1, l1, k1, l, k, i2, j2, j, class30_sub2_sub4, j1, false, i, byte0);
+			if (added) {
+				HD117Pipeline.invalidateStaticChunk(l1, k1);
+			}
+			return added;
 		}
 	}
 
@@ -412,6 +418,7 @@ public final class WorldController {
 		}
 		if (class30_sub3 != null) {
 			class30_sub3.obj1 = null;
+			HD117Pipeline.invalidateStaticChunk(i, k);
 		}
 	}
 
@@ -419,6 +426,7 @@ public final class WorldController {
 		Ground class30_sub3 = groundArray[k][l][j];
 		if (class30_sub3 != null) {
 			class30_sub3.obj2 = null;
+			HD117Pipeline.invalidateStaticChunk(l, j);
 		}
 	}
 
@@ -431,6 +439,7 @@ public final class WorldController {
 			Object5 class28 = class30_sub3.obj5Array[j1];
 			if ((class28.uid >> 29 & 3) == 2 && class28.anInt523 == k && class28.anInt525 == l) {
 				method289(class28);
+				HD117Pipeline.invalidateStaticChunk(k, l);
 				return;
 			}
 		}
@@ -443,6 +452,7 @@ public final class WorldController {
 			return;
 		}
 		class30_sub3.obj3 = null;
+		HD117Pipeline.invalidateStaticChunk(k, j);
 	}
 
 	public void method295(int i, int j, int k) {
@@ -936,7 +946,7 @@ public final class WorldController {
 				for (int k2 = anInt451; k2 < anInt452; k2++) {
 					Ground class30_sub3 = aclass30_sub3[i2][k2];
 					if (class30_sub3 != null) {
-						if (class30_sub3.anInt1321 > i1 || (!ClientSettings.ANDROID && !hdGpu && !aBooleanArrayArray492[i2 - anInt453 + drawDistance][k2 - anInt454 + drawDistance]) && anIntArrayArrayArray440[k1][i2][k2] - l < 50) {
+						if (class30_sub3.anInt1321 > i1 || (!ClientSettings.ANDROID && !ClientSettings.RESIZABLE && !hdGpu && !aBooleanArrayArray492[i2 - anInt453 + drawDistance][k2 - anInt454 + drawDistance]) && anIntArrayArrayArray440[k1][i2][k2] - l < 50) {
 							class30_sub3.aBoolean1322 = false;
 							class30_sub3.aBoolean1323 = false;
 							class30_sub3.anInt1325 = 0;
@@ -1769,34 +1779,49 @@ public final class WorldController {
 		l4 = l3 * k - k2 * j >> 16;
 		k2 = l3 * j + k2 * k >> 16;
 		l3 = l4;
-		if (k2 < 50) {
-			return;
-		}
 		l4 = j2 * l + i3 * i1 >> 16;
 		j2 = j2 * i1 - i3 * l >> 16;
 		i3 = l4;
 		l4 = i4 * k - j2 * j >> 16;
 		j2 = i4 * j + j2 * k >> 16;
 		i4 = l4;
-		if (j2 < 50) {
-			return;
-		}
 		l4 = k3 * l + l2 * i1 >> 16;
 		k3 = k3 * i1 - l2 * l >> 16;
 		l2 = l4;
 		l4 = j4 * k - k3 * j >> 16;
 		k3 = j4 * j + k3 * k >> 16;
 		j4 = l4;
-		if (k3 < 50) {
-			return;
-		}
 		l4 = j3 * l + l1 * i1 >> 16;
 		j3 = j3 * i1 - l1 * l >> 16;
 		l1 = l4;
 		l4 = k4 * k - j3 * j >> 16;
 		j3 = k4 * j + j3 * k >> 16;
 		k4 = l4;
-		if (j3 < 50) {
+		if (k2 < 48 && j2 < 48 && k3 < 48 && j3 < 48) {
+			return;
+		}
+		if (k2 < 48 || j2 < 48 || k3 < 48 || j3 < 48) {
+			Texture.anInt1465 = 0;
+			int texId = class43.anInt720;
+			if (texId == -1) {
+				if (class43.anInt718 != 0xbc614e) {
+					emitClippedTileTriangle(l2, j4, k3, class43.anInt718, l1, k4, j3, class43.anInt719, i3, i4, j2, class43.anInt717, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+				}
+				if (class43.anInt716 != 0xbc614e) {
+					emitClippedTileTriangle(i2, l3, k2, class43.anInt716, i3, i4, j2, class43.anInt717, l1, k4, j3, class43.anInt719, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+				}
+			} else if (!lowMem) {
+				if (class43.aBoolean721) {
+					emitClippedTileTriangle(l2, j4, k3, class43.anInt718, l1, k4, j3, class43.anInt719, i3, i4, j2, class43.anInt717, texId, i2, i3, l1, l3, i4, k4, k2, j2, j3);
+				} else {
+					emitClippedTileTriangle(l2, j4, k3, class43.anInt718, l1, k4, j3, class43.anInt719, i3, i4, j2, class43.anInt717, texId, l2, l1, i3, j4, k4, i4, k3, j3, j2);
+				}
+				emitClippedTileTriangle(i2, l3, k2, class43.anInt716, i3, i4, j2, class43.anInt717, l1, k4, j3, class43.anInt719, texId, i2, i3, l1, l3, i4, k4, k2, j2, j3);
+			} else {
+				int i7 = anIntArray485[texId];
+				emitClippedTileTriangle(l2, j4, k3, method317(i7, class43.anInt718), l1, k4, j3, method317(i7, class43.anInt719), i3, i4, j2, method317(i7, class43.anInt717), -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+				emitClippedTileTriangle(i2, l3, k2, method317(i7, class43.anInt716), i3, i4, j2, method317(i7, class43.anInt717), l1, k4, j3, method317(i7, class43.anInt719), -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+			}
 			return;
 		}
 		int i5 = Texture.textureInt1 + (i2 << 9) / k2;
@@ -1808,7 +1833,7 @@ public final class WorldController {
 		int k6 = Texture.textureInt1 + (l1 << 9) / j3;
 		int l6 = Texture.textureInt2 + (k4 << 9) / j3;
 		Texture.anInt1465 = 0;
-		if ((i6 - k6) * (l5 - l6) - (j6 - l6) * (k5 - k6) > 0) {
+		if ((long) (i6 - k6) * (l5 - l6) - (long) (j6 - l6) * (k5 - k6) > 0) {
 			Texture.aBoolean1462 = i6 < 0 || k6 < 0 || k5 < 0 || i6 > DrawingArea.centerX || k6 > DrawingArea.centerX || k5 > DrawingArea.centerX;
 			if (aBoolean467 && method318(anInt468, anInt469, j6, l6, l5, i6, k6, k5)) {
 				anInt470 = j1;
@@ -1829,7 +1854,7 @@ public final class WorldController {
 				Texture.method374(j6, l6, l5, i6, k6, k5, method317(i7, class43.anInt718), method317(i7, class43.anInt719), method317(i7, class43.anInt717));
 			}
 		}
-		if ((i5 - k5) * (l6 - l5) - (j5 - l5) * (k6 - k5) > 0) {
+		if ((long) (i5 - k5) * (l6 - l5) - (long) (j5 - l5) * (k6 - k5) > 0) {
 			Texture.aBoolean1462 = i5 < 0 || k5 < 0 || k6 < 0 || i5 > DrawingArea.centerX || k5 > DrawingArea.centerX || k6 > DrawingArea.centerX;
 			if (aBoolean467 && method318(anInt468, anInt469, j5, l5, l6, i5, k5, k6)) {
 				anInt470 = j1;
@@ -1900,6 +1925,11 @@ public final class WorldController {
 		}
 
 		int k1 = class40.anIntArray673.length;
+		int[] vx = new int[k1];
+		int[] vy = new int[k1];
+		int[] vz = new int[k1];
+		boolean anyVisible = false;
+		boolean anyNear = false;
 		for (int l1 = 0; l1 < k1; l1++) {
 			int i2 = class40.anIntArray673[l1] - anInt455;
 			int k2 = class40.anIntArray674[l1] - anInt456;
@@ -1910,16 +1940,51 @@ public final class WorldController {
 			k3 = k2 * l - i3 * j >> 16;
 			i3 = k2 * j + i3 * l >> 16;
 			k2 = k3;
-			if (i3 < 50) {
-				return;
+			vx[l1] = i2;
+			vy[l1] = k2;
+			vz[l1] = i3;
+			if (i3 >= 48) {
+				anyVisible = true;
+			} else {
+				anyNear = true;
 			}
 			if (class40.anIntArray682 != null) {
 				Class40.anIntArray690[l1] = i2;
 				Class40.anIntArray691[l1] = k2;
 				Class40.anIntArray692[l1] = i3;
 			}
-			Class40.anIntArray688[l1] = Texture.textureInt1 + (i2 << 9) / i3;
-			Class40.anIntArray689[l1] = Texture.textureInt2 + (k2 << 9) / i3;
+			if (i3 >= 48) {
+				Class40.anIntArray688[l1] = Texture.textureInt1 + (i2 << 9) / i3;
+				Class40.anIntArray689[l1] = Texture.textureInt2 + (k2 << 9) / i3;
+			}
+		}
+		if (!anyVisible) {
+			return;
+		}
+		if (anyNear) {
+			Texture.anInt1465 = 0;
+			int triCount = class40.anIntArray679.length;
+			for (int j2 = 0; j2 < triCount; j2++) {
+				int v0 = class40.anIntArray679[j2];
+				int v1 = class40.anIntArray680[j2];
+				int v2 = class40.anIntArray681[j2];
+				int texId = (class40.anIntArray682 != null) ? class40.anIntArray682[j2] : -1;
+				if (texId == -1) {
+					if (class40.anIntArray676[j2] != 0xbc614e) {
+						emitClippedTileTriangle(vx[v0], vy[v0], vz[v0], class40.anIntArray676[j2], vx[v1], vy[v1], vz[v1], class40.anIntArray677[j2], vx[v2], vy[v2], vz[v2], class40.anIntArray678[j2], -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+					}
+				} else if (!lowMem) {
+					if (class40.aBoolean683) {
+						emitClippedTileTriangle(vx[v0], vy[v0], vz[v0], class40.anIntArray676[j2], vx[v1], vy[v1], vz[v1], class40.anIntArray677[j2], vx[v2], vy[v2], vz[v2], class40.anIntArray678[j2], texId, vx[0], vx[1], vx[3], vy[0], vy[1], vy[3], vz[0], vz[1], vz[3]);
+					} else {
+						emitClippedTileTriangle(vx[v0], vy[v0], vz[v0], class40.anIntArray676[j2], vx[v1], vy[v1], vz[v1], class40.anIntArray677[j2], vx[v2], vy[v2], vz[v2], class40.anIntArray678[j2], texId, vx[v0], vx[v1], vx[v2], vy[v0], vy[v1], vy[v2], vz[v0], vz[v1], vz[v2]);
+					}
+				} else {
+					int k5 = anIntArray485[texId];
+					emitClippedTileTriangle(vx[v0], vy[v0], vz[v0], method317(k5, class40.anIntArray676[j2]), vx[v1], vy[v1], vz[v1], method317(k5, class40.anIntArray677[j2]), vx[v2], vy[v2], vz[v2], method317(k5, class40.anIntArray678[j2]), -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+				}
+			}
+			return;
 		}
 
 		Texture.anInt1465 = 0;
@@ -1934,7 +1999,7 @@ public final class WorldController {
 			int l4 = Class40.anIntArray689[l2];
 			int i5 = Class40.anIntArray689[j3];
 			int j5 = Class40.anIntArray689[l3];
-			if ((i4 - j4) * (j5 - i5) - (l4 - i5) * (k4 - j4) > 0) {
+			if ((long) (i4 - j4) * (j5 - i5) - (long) (l4 - i5) * (k4 - j4) > 0) {
 				Texture.aBoolean1462 = i4 < 0 || j4 < 0 || k4 < 0 || i4 > DrawingArea.centerX || j4 > DrawingArea.centerX || k4 > DrawingArea.centerX;
 				if (aBoolean467 && method318(anInt468, anInt469, l4, i5, j5, i4, j4, k4)) {
 					anInt470 = i;
@@ -1957,6 +2022,70 @@ public final class WorldController {
 			}
 		}
 
+	}
+
+	private void emitClippedTileTriangle(
+			int x0, int y0, int z0, int c0,
+			int x1, int y1, int z1, int c1,
+			int x2, int y2, int z2, int c2,
+			int texId,
+			int tx0, int tx1, int tx2,
+			int ty0, int ty1, int ty2,
+			int tz0, int tz1, int tz2) {
+		final int NEAR_Z = 48;
+		int[] px = { x0, x1, x2 };
+		int[] py = { y0, y1, y2 };
+		int[] pz = { z0, z1, z2 };
+		int[] pc = { c0, c1, c2 };
+		int[] rx = new int[4];
+		int[] ry = new int[4];
+		int[] rz = new int[4];
+		int[] rc = new int[4];
+		int count = 0;
+		for (int i = 0; i < 3; i++) {
+			int j = (i + 1) % 3;
+			boolean inA = pz[i] >= NEAR_Z;
+			boolean inB = pz[j] >= NEAR_Z;
+			if (inA) {
+				rx[count] = px[i];
+				ry[count] = py[i];
+				rz[count] = pz[i];
+				rc[count] = pc[i];
+				count++;
+			}
+			if (inA != inB) {
+				int dz = pz[j] - pz[i];
+				rx[count] = px[i] + (int) (((long) (px[j] - px[i]) * (NEAR_Z - pz[i])) / dz);
+				ry[count] = py[i] + (int) (((long) (py[j] - py[i]) * (NEAR_Z - pz[i])) / dz);
+				rz[count] = NEAR_Z;
+				rc[count] = pc[i];
+				count++;
+			}
+		}
+		if (count < 3) return;
+		int[] sx = new int[count];
+		int[] sy = new int[count];
+		for (int i = 0; i < count; i++) {
+			sx[i] = Texture.textureInt1 + (rx[i] << 9) / rz[i];
+			sy[i] = Texture.textureInt2 + (ry[i] << 9) / rz[i];
+		}
+		for (int i = 1; i < count - 1; i++) {
+			int ax = sx[0], ay = sy[0], ac = rc[0];
+			int bx = sx[i], by = sy[i], bc = rc[i];
+			int cx = sx[i + 1], cy = sy[i + 1], cc = rc[i + 1];
+			if (ax < -16000 || ax > 16000 || bx < -16000 || bx > 16000 || cx < -16000 || cx > 16000
+					|| ay < -16000 || ay > 16000 || by < -16000 || by > 16000 || cy < -16000 || cy > 16000) {
+				continue;
+			}
+			if ((long) (ax - bx) * (cy - by) - (long) (ay - by) * (cx - bx) > 0) {
+				Texture.aBoolean1462 = ax < 0 || bx < 0 || cx < 0 || ax > DrawingArea.centerX || bx > DrawingArea.centerX || cx > DrawingArea.centerX;
+				if (texId == -1) {
+					Texture.method374(ay, by, cy, ax, bx, cx, ac, bc, cc);
+				} else {
+					Texture.method378(ay, by, cy, ax, bx, cx, ac, bc, cc, tx0, tx1, tx2, ty0, ty1, ty2, Math.max(NEAR_Z, tz0), Math.max(NEAR_Z, tz1), Math.max(NEAR_Z, tz2), texId);
+				}
+			}
+		}
 	}
 
 	private int method317(int j, int k) {

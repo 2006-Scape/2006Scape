@@ -1103,6 +1103,12 @@ public class PluginContext {
         if (destLx < 0 || destLx >= 104 || destLy < 0 || destLy >= 104) {
             return false;
         }
+        if (!suppressWalkToPathUpdate) {
+            List<int[]> preview = findPath(worldX, worldY, 20, true, false);
+            if (preview.isEmpty()) {
+                lastComputedPath = Collections.singletonList(new int[] { worldX, worldY });
+            }
+        }
         int myLx = getPlayerLocalX();
         int myLy = getPlayerLocalY();
         boolean ok = game.doWalkTo(0, 0, 0, 0, myLy, 0, 0, destLy, myLx, true, destLx);
@@ -1314,20 +1320,38 @@ public class PluginContext {
         if (!isLoggedIn()) return false;
         int tabId = (game.tabInterfaceIDs != null && game.tabInterfaceIDs.length > 0) ? game.tabInterfaceIDs[0] : -1;
         if (tabId > 0 && tabId < RSInterface.interfaceCache.length) {
+            RSInterface tabRoot = RSInterface.interfaceCache[tabId];
             List<RSInterface> buttons = new ArrayList<>();
-            collectDialogChildren(RSInterface.interfaceCache[tabId], 1, buttons);
+            collectDialogChildren(tabRoot, 1, buttons);
+            collectDialogChildren(tabRoot, 4, buttons);
+            collectDialogChildren(tabRoot, 5, buttons);
             for (RSInterface btn : buttons) {
                 String tip = btn.tooltip != null ? MenuEntry.stripColorTags(btn.tooltip).toLowerCase() : "";
-                if (tip.contains("special")) {
+                String txt = btn.disabledText != null ? MenuEntry.stripColorTags(btn.disabledText).toLowerCase() : "";
+                String enTxt = btn.enabledText != null ? MenuEntry.stripColorTags(btn.enabledText).toLowerCase() : "";
+                if (tip.contains("special") || txt.contains("special") || enTxt.contains("special") || hasAction(btn.actions, "Use")) {
                     invokeMenuAction("Use Special Attack", 315, 0, 0, btn.id);
                     return true;
                 }
             }
+            int[] specButtonIds = {7487, 7562, 7587, 7612, 7637, 7662, 7687, 7712, 7737, 7812, 8481, 12323};
+            for (int id : specButtonIds) {
+                if (id < RSInterface.interfaceCache.length && RSInterface.interfaceCache[id] != null && containsChildId(tabRoot, id)) {
+                    invokeMenuAction("Use Special Attack", 315, 0, 0, id);
+                    return true;
+                }
+            }
         }
-        int[] specButtonIds = {7562, 7587, 7612, 7637, 7662, 7687, 7712, 7737, 7812, 8481, 12323};
-        for (int id : specButtonIds) {
-            if (id < RSInterface.interfaceCache.length && RSInterface.interfaceCache[id] != null) {
-                invokeMenuAction("Use Special Attack", 315, 0, 0, id);
+        ScriptLogger.logActiveAction("toggleSpecialAttack() -> false (tabId=" + tabId + ", energy=" + getSpecialEnergy() + ", active=" + isSpecialAttackActive() + ")");
+        return false;
+    }
+
+    private boolean containsChildId(RSInterface parent, int targetId) {
+        if (parent == null || parent.children == null) return false;
+        for (int childId : parent.children) {
+            if (childId == targetId) return true;
+            if (childId >= 0 && childId < RSInterface.interfaceCache.length
+                    && containsChildId(RSInterface.interfaceCache[childId], targetId)) {
                 return true;
             }
         }
@@ -1629,7 +1653,7 @@ public class PluginContext {
         return false;
     }
 
-    private static boolean hasAction(String[] actions, String action) {
+    public static boolean hasAction(String[] actions, String action) {
         if (actions == null || action == null) return false;
         String trimmed = action.trim();
         for (String act : actions) {
@@ -1954,7 +1978,11 @@ public class PluginContext {
     }
 
     public boolean canContinueDialogue() {
-        return !getActiveDialogChildren(6).isEmpty();
+        boolean res = !getActiveDialogChildren(6).isEmpty();
+        if (res) {
+            System.out.println("[PC] canContinueDialogue=true backDialogID=" + game.backDialogID + " dialogID=" + game.dialogID);
+        }
+        return res;
     }
 
     public boolean continueDialogue() {
@@ -2379,7 +2407,13 @@ public class PluginContext {
             if (wp == null || wp.length < 2) continue;
             int dist = distanceTo(wp[0], wp[1]);
             if (dist <= 16 && dist > 1 && canReach(wp[0], wp[1], 18, false)) {
-                return walkTo(wp[0], wp[1]);
+                updateWalkPathOverlay(waypoints, i);
+                suppressWalkToPathUpdate = true;
+                try {
+                    return walkTo(wp[0], wp[1]);
+                } finally {
+                    suppressWalkToPathUpdate = false;
+                }
             }
         }
 
@@ -2389,12 +2423,33 @@ public class PluginContext {
             if (wp == null || wp.length < 2) continue;
             int dist = distanceTo(wp[0], wp[1]);
             if (dist <= 16 && dist > 1) {
-                return walkTo(wp[0], wp[1]);
+                updateWalkPathOverlay(waypoints, i);
+                suppressWalkToPathUpdate = true;
+                try {
+                    return walkTo(wp[0], wp[1]);
+                } finally {
+                    suppressWalkToPathUpdate = false;
+                }
             }
         }
 
         int[] nextWp = waypoints[lastWalkPathIndex];
         return nextWp != null && nextWp.length >= 2 && walkToSmart(nextWp[0], nextWp[1]);
+    }
+
+    private void updateWalkPathOverlay(int[][] waypoints, int startIdx) {
+        List<int[]> path = new ArrayList<>();
+        if (startIdx >= 0 && startIdx < waypoints.length && waypoints[startIdx] != null && waypoints[startIdx].length >= 2) {
+            List<int[]> local = findPath(waypoints[startIdx][0], waypoints[startIdx][1], 18, true, false);
+            path.addAll(local);
+        }
+        for (int i = Math.max(0, startIdx + (path.isEmpty() ? 0 : 1)); i < waypoints.length; i++) {
+            int[] wp = waypoints[i];
+            if (wp != null && wp.length >= 2) {
+                path.add(new int[] { wp[0], wp[1] });
+            }
+        }
+        lastComputedPath = path.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(path);
     }
 
     public WorldArea createArea(int x1, int y1, int x2, int y2) {
@@ -2566,6 +2621,7 @@ public class PluginContext {
     }
 
     private volatile List<int[]> lastComputedPath = Collections.emptyList();
+    private boolean suppressWalkToPathUpdate = false;
     private long lastAutoDoorTime = 0;
     private int committedGoalX = -1;
     private int committedGoalY = -1;

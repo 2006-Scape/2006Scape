@@ -348,17 +348,56 @@ public class PluginManager {
     // =========================================================================
 
     private void loadConfig() {
+        String webCfg = DesktopHooks.loadPluginConfig();
+        if (webCfg != null) {
+            parseConfigLines(webCfg);
+            return;
+        }
         if (!configFile.exists()) return;
-        try (FileInputStream fis = new FileInputStream(configFile)) {
-            configProps.load(fis);
+        try (FileInputStream fis = new FileInputStream(configFile);
+             java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(fis, java.nio.charset.StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+            parseConfigLines(sb.toString());
         } catch (IOException e) {
             System.err.println("Failed to load plugin config: " + e.getMessage());
         }
     }
 
+    private void parseConfigLines(String text) {
+        if (text == null || text.isEmpty()) return;
+        for (String line : text.split("\r?\n")) {
+            if (line.isEmpty() || line.charAt(0) == '#' || line.charAt(0) == '!') continue;
+            int eq = line.indexOf('=');
+            if (eq > 0) {
+                String k = line.substring(0, eq).trim();
+                String v = line.substring(eq + 1).replace("\\=", "=").replace("\\n", "\n").replace("\\r", "\r").replace("\\\\", "\\");
+                configProps.setProperty(k, v);
+            }
+        }
+    }
+
     public synchronized void saveConfig() {
-        try (FileOutputStream fos = new FileOutputStream(configFile)) {
-            configProps.store(fos, "2006Scape Plugin System Configuration");
+        StringBuilder sb = new StringBuilder();
+        sb.append("#2006Scape Plugin System Configuration\n");
+        for (String k : configProps.stringPropertyNames()) {
+            String v = configProps.getProperty(k, "").replace("\\", "\\\\").replace("\r", "\\r").replace("\n", "\\n");
+            sb.append(k).append('=').append(v).append('\n');
+        }
+        String serialized = sb.toString();
+        if (DesktopHooks.savePluginConfig(serialized)) {
+            return;
+        }
+        File parent = configFile.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
+        try (FileOutputStream fos = new FileOutputStream(configFile);
+             java.io.OutputStreamWriter writer = new java.io.OutputStreamWriter(fos, java.nio.charset.StandardCharsets.UTF_8)) {
+            writer.write(serialized);
         } catch (IOException e) {
             System.err.println("Failed to save plugin config: " + e.getMessage());
         }

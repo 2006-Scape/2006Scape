@@ -268,6 +268,12 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
     // GPU Buffers & Framebuffers
     private final int[] terrainVbos = new int[4];
     private final int[] terrainBucketCounts = new int[4];
+    private final int[][] staticOpaqueVbos = new int[4][HdSceneUploader.CHUNKS_PER_PLANE];
+    private final int[][] staticOpaqueCounts = new int[4][HdSceneUploader.CHUNKS_PER_PLANE];
+    private final int[][] staticTransVbos = new int[4][HdSceneUploader.CHUNKS_PER_PLANE];
+    private final int[][] staticTransCounts = new int[4][HdSceneUploader.CHUNKS_PER_PLANE];
+    private final int[][] uploadedChunkGen = new int[4][HdSceneUploader.CHUNKS_PER_PLANE];
+    private final boolean[] chunkVisible = new boolean[HdSceneUploader.CHUNKS_PER_PLANE];
     private int uploadedTerrainGenId = -1;
     private int sceneVbo = 0;
     private int transVbo = 0;
@@ -401,6 +407,8 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             gles.glBindVertexArray(vaoId);
         }
 
+        sceneUploader.rebuildDirtyChunks();
+
         int curTerrainGen = sceneUploader.getTerrainGenerationId();
         if (curTerrainGen != uploadedTerrainGenId) {
             for (int b = 0; b < 4; b++) {
@@ -415,6 +423,33 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
                 }
             }
             uploadedTerrainGenId = curTerrainGen;
+        }
+
+        for (int b = 0; b < 4; b++) {
+            for (int c = 0; c < HdSceneUploader.CHUNKS_PER_PLANE; c++) {
+                int gen = sceneUploader.getStaticSceneryChunkGen(b, c);
+                if (gen != uploadedChunkGen[b][c]) {
+                    uploadedChunkGen[b][c] = gen;
+                    int soCnt = sceneUploader.getStaticSceneryOpaqueCount(b, c);
+                    staticOpaqueCounts[b][c] = soCnt;
+                    if (soCnt > 0) {
+                        FloatBuffer sb = sceneUploader.prepareStaticBuffer(sceneUploader.getStaticSceneryOpaqueBucket(b, c), soCnt);
+                        if (sb != null) {
+                            gles.glBindBuffer(GL_ARRAY_BUFFER, staticOpaqueVbos[b][c]);
+                            gles.glBufferData(GL_ARRAY_BUFFER, (long) soCnt * HdSceneUploader.BYTES_PER_VERTEX, sb, GL_STATIC_DRAW);
+                        }
+                    }
+                    int stCnt = sceneUploader.getStaticSceneryTransCount(b, c);
+                    staticTransCounts[b][c] = stCnt;
+                    if (stCnt > 0) {
+                        FloatBuffer stb = sceneUploader.prepareStaticBuffer(sceneUploader.getStaticSceneryTransBucket(b, c), stCnt);
+                        if (stb != null) {
+                            gles.glBindBuffer(GL_ARRAY_BUFFER, staticTransVbos[b][c]);
+                            gles.glBufferData(GL_ARRAY_BUFFER, (long) stCnt * HdSceneUploader.BYTES_PER_VERTEX, stb, GL_STATIC_DRAW);
+                        }
+                    }
+                }
+            }
         }
 
         int opaqueCount = sceneUploader.getOpaqueVertexCount();
@@ -440,10 +475,32 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
                     shadowMapSize, shadowMapSize, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, null);
         }
 
+        int maxPlane = WorldController.hdMaxPlane;
+        float maxChunkDist = fogMax + HdSceneUploader.CHUNK_RADIUS;
+        float maxChunkDistSq = maxChunkDist * maxChunkDist;
+        boolean hasStaticOpaque = false;
+        boolean hasStaticTrans = false;
+        for (int c = 0; c < HdSceneUploader.CHUNKS_PER_PLANE; c++) {
+            int cx = c / HdSceneUploader.CHUNKS_PER_AXIS;
+            int cz = c % HdSceneUploader.CHUNKS_PER_AXIS;
+            float centerX = (cx * HdSceneUploader.CHUNK_TILE_SIZE + HdSceneUploader.CHUNK_TILE_SIZE * 0.5f) * 128.0f;
+            float centerZ = (cz * HdSceneUploader.CHUNK_TILE_SIZE + HdSceneUploader.CHUNK_TILE_SIZE * 0.5f) * 128.0f;
+            float dx = centerX - camX;
+            float dz = centerZ - camZ;
+            boolean vis = (dx * dx + dz * dz) <= maxChunkDistSq;
+            chunkVisible[c] = vis;
+            if (vis) {
+                for (int b = 0; b <= maxPlane; b++) {
+                    if (staticOpaqueCounts[b][c] > 0) hasStaticOpaque = true;
+                    if (staticTransCounts[b][c] > 0) hasStaticTrans = true;
+                }
+            }
+        }
+
         // =====================================================================
         // PASS 1: Directional Sun Shadow Map Depth Pass (Models Only)
         // =====================================================================
-        if (shadowsOn && opaqueCount > 0) {
+        if (shadowsOn && (opaqueCount > 0 || hasStaticOpaque)) {
             gles.glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo);
             gles.glViewport(0, 0, shadowMapSize, shadowMapSize);
             gles.glEnable(GL_DEPTH_TEST);
@@ -461,15 +518,32 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
             gles.glBindTexture(GL_TEXTURE_2D_ARRAY, diffuseArrayTex);
             gles.glUniform1i(uShadowDiffuseArray, 0);
 
-            gles.glBindBuffer(GL_ARRAY_BUFFER, sceneVbo);
-            gles.glEnableVertexAttribArray(0);
-            gles.glVertexAttribPointer(0, 3, GL_FLOAT, false, HdSceneUploader.BYTES_PER_VERTEX, Pointer.createConstant(0));
-            gles.glEnableVertexAttribArray(2);
-            gles.glVertexAttribPointer(2, 2, GL_FLOAT, false, HdSceneUploader.BYTES_PER_VERTEX, Pointer.createConstant(6 * 4));
-            gles.glEnableVertexAttribArray(4);
-            gles.glVertexAttribPointer(4, 4, GL_FLOAT, false, HdSceneUploader.BYTES_PER_VERTEX, Pointer.createConstant(12 * 4));
-
-            gles.glDrawArrays(GL_TRIANGLES, 0, opaqueCount);
+            for (int b = 0; b <= maxPlane; b++) {
+                for (int c = 0; c < HdSceneUploader.CHUNKS_PER_PLANE; c++) {
+                    if (!chunkVisible[c]) continue;
+                    int soCnt = staticOpaqueCounts[b][c];
+                    if (soCnt > 0) {
+                        gles.glBindBuffer(GL_ARRAY_BUFFER, staticOpaqueVbos[b][c]);
+                        gles.glEnableVertexAttribArray(0);
+                        gles.glVertexAttribPointer(0, 3, GL_FLOAT, false, HdSceneUploader.BYTES_PER_VERTEX, Pointer.createConstant(0));
+                        gles.glEnableVertexAttribArray(2);
+                        gles.glVertexAttribPointer(2, 2, GL_FLOAT, false, HdSceneUploader.BYTES_PER_VERTEX, Pointer.createConstant(6 * 4));
+                        gles.glEnableVertexAttribArray(4);
+                        gles.glVertexAttribPointer(4, 4, GL_FLOAT, false, HdSceneUploader.BYTES_PER_VERTEX, Pointer.createConstant(12 * 4));
+                        gles.glDrawArrays(GL_TRIANGLES, 0, soCnt);
+                    }
+                }
+            }
+            if (opaqueCount > 0) {
+                gles.glBindBuffer(GL_ARRAY_BUFFER, sceneVbo);
+                gles.glEnableVertexAttribArray(0);
+                gles.glVertexAttribPointer(0, 3, GL_FLOAT, false, HdSceneUploader.BYTES_PER_VERTEX, Pointer.createConstant(0));
+                gles.glEnableVertexAttribArray(2);
+                gles.glVertexAttribPointer(2, 2, GL_FLOAT, false, HdSceneUploader.BYTES_PER_VERTEX, Pointer.createConstant(6 * 4));
+                gles.glEnableVertexAttribArray(4);
+                gles.glVertexAttribPointer(4, 4, GL_FLOAT, false, HdSceneUploader.BYTES_PER_VERTEX, Pointer.createConstant(12 * 4));
+                gles.glDrawArrays(GL_TRIANGLES, 0, opaqueCount);
+            }
 
             gles.glDisableVertexAttribArray(0);
             gles.glDisableVertexAttribArray(2);
@@ -488,16 +562,12 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         gles.glDepthFunc(GL_LEQUAL);
         gles.glDepthMask(true);
 
-        int maxPlane = WorldController.hdMaxPlane;
         boolean hasTerrain = false;
         for (int b = 0; b <= maxPlane; b++) {
-            if (terrainBucketCounts[b] > 0) {
-                hasTerrain = true;
-                break;
-            }
+            if (terrainBucketCounts[b] > 0) { hasTerrain = true; break; }
         }
 
-        if (hasTerrain || opaqueCount > 0 || transCount > 0) {
+        if (hasTerrain || hasStaticOpaque || hasStaticTrans || opaqueCount > 0 || transCount > 0) {
             gles.glEnable(GL_BLEND);
             gles.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -551,11 +621,37 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
                 }
             }
 
+            for (int b = 0; b <= maxPlane; b++) {
+                for (int c = 0; c < HdSceneUploader.CHUNKS_PER_PLANE; c++) {
+                    if (!chunkVisible[c]) continue;
+                    int soCnt = staticOpaqueCounts[b][c];
+                    if (soCnt > 0) {
+                        gles.glBindBuffer(GL_ARRAY_BUFFER, staticOpaqueVbos[b][c]);
+                        bindSceneVertexAttribs();
+                        gles.glDrawArrays(GL_TRIANGLES, 0, soCnt);
+                    }
+                }
+            }
+
             if (opaqueCount > 0) {
                 gles.glBindBuffer(GL_ARRAY_BUFFER, sceneVbo);
                 bindSceneVertexAttribs();
                 gles.glDepthMask(true);
                 gles.glDrawArrays(GL_TRIANGLES, 0, opaqueCount);
+            }
+
+            for (int b = 0; b <= maxPlane; b++) {
+                for (int c = 0; c < HdSceneUploader.CHUNKS_PER_PLANE; c++) {
+                    if (!chunkVisible[c]) continue;
+                    int stCnt = staticTransCounts[b][c];
+                    if (stCnt > 0) {
+                        gles.glBindBuffer(GL_ARRAY_BUFFER, staticTransVbos[b][c]);
+                        bindSceneVertexAttribs();
+                        gles.glDepthMask(false);
+                        gles.glDrawArrays(GL_TRIANGLES, 0, stCnt);
+                        gles.glDepthMask(true);
+                    }
+                }
             }
 
             if (transCount > 0) {
@@ -593,6 +689,11 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         gles.glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, readbackByteBuffer);
         ((Buffer) readbackIntBuffer).position(0);
         readbackIntBuffer.get(dstPixels, 0, width * height);
+    }
+
+    @Override
+    public void onStaticChunkInvalidated(int tileX, int tileZ) {
+        sceneUploader.invalidateChunk(tileX, tileZ);
     }
 
     @Override
@@ -1122,8 +1223,10 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         uPostSceneTex        = gles.glGetUniformLocation(postProgram, "uSceneTex");
         uPostTexelSize       = gles.glGetUniformLocation(postProgram, "uTexelSize");
 
-        int[] vbos = new int[7];
-        gles.glGenBuffers(7, vbos);
+        int staticCount = 4 * HdSceneUploader.CHUNKS_PER_PLANE;
+        int totalVbos = 7 + staticCount * 2;
+        int[] vbos = new int[totalVbos];
+        gles.glGenBuffers(totalVbos, vbos);
         terrainVbos[0] = vbos[0];
         terrainVbos[1] = vbos[1];
         terrainVbos[2] = vbos[2];
@@ -1131,6 +1234,13 @@ public final class DesktopHd117Renderer implements HD117Pipeline.HdRendererBacke
         sceneVbo = vbos[4];
         transVbo = vbos[5];
         quadVbo = vbos[6];
+        int idx = 7;
+        for (int b = 0; b < 4; b++) {
+            for (int c = 0; c < HdSceneUploader.CHUNKS_PER_PLANE; c++) {
+                staticOpaqueVbos[b][c] = vbos[idx++];
+                staticTransVbos[b][c] = vbos[idx++];
+            }
+        }
 
         float[] quadVerts = {
                 -1.0f, -1.0f,
