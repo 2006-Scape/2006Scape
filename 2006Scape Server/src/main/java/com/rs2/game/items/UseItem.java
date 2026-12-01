@@ -197,10 +197,13 @@ public class UseItem {
 		}
 		int firemakingItems[] = {590, 7329, 7330, 7331};
 		for (int i = 0; i < firemakingItems.length; i++) {
-			if (itemUsed == firemakingItems[i] || useWith == firemakingItems[i] && player.isFiremaking == false) {
-				Firemaking.attemptFire(player, itemUsed, useWith, player.absX, player.absY, false);
-			} else if (itemUsed == firemakingItems[i] || useWith == firemakingItems[i] && player.isFiremaking) {
-				player.getPacketSender().sendMessage("You can't do that, you are already firemaking.");
+			if (itemUsed == firemakingItems[i] || useWith == firemakingItems[i]) {
+				if (!player.isFiremaking) {
+					Firemaking.attemptFire(player, itemUsed, useWith, player.absX, player.absY, false);
+				} else {
+					player.getPacketSender().sendMessage("You can't do that, you are already firemaking.");
+				}
+				break;
 			}
 		}
 		if (itemUsed == 1733 || useWith == 1733) {

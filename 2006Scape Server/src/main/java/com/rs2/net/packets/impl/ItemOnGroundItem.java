@@ -32,8 +32,8 @@ public class ItemOnGroundItem implements PacketType {
 
 		player.endCurrentTask();
 
-		boolean reached = player.goodDistance(player.getX(), player.getY(), gItemX, gItemY, 1)
-				&& (player.getX() == gItemX && player.getY() == gItemY || Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, gItemX, gItemY, 1));
+		final boolean requiresSameTile = isFiremakingItem(itemUsed);
+		boolean reached = isInRange(player, gItemX, gItemY, requiresSameTile);
 		if (reached) {
 			handleItemOnGround(player, itemUsed, groundItem, gItemX, gItemY);
 			return;
@@ -50,9 +50,7 @@ public class ItemOnGroundItem implements PacketType {
 					container.stop();
 					return;
 				}
-				boolean inRange = player.goodDistance(player.getX(), player.getY(), gItemX, gItemY, 1)
-						&& (player.getX() == gItemX && player.getY() == gItemY || Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, gItemX, gItemY, 1));
-				if (inRange) {
+				if (isInRange(player, gItemX, gItemY, requiresSameTile)) {
 					player.stopMovement();
 					handleItemOnGround(player, itemUsed, groundItem, gItemX, gItemY);
 					container.stop();
@@ -68,6 +66,20 @@ public class ItemOnGroundItem implements PacketType {
 			public void stop() {
 			}
 		}, 1);
+	}
+
+	private static boolean isFiremakingItem(int itemId) {
+		return itemId == TINDERBOX || itemId == BLUE_FIRELIGHTER
+				|| itemId == GREEN_FIRELIGHTER || itemId == RED_FIRELIGHTER;
+	}
+
+	private static boolean isInRange(Player player, int gItemX, int gItemY, boolean requiresSameTile) {
+		if (requiresSameTile) {
+			return player.getX() == gItemX && player.getY() == gItemY;
+		}
+		return player.goodDistance(player.getX(), player.getY(), gItemX, gItemY, 1)
+				&& (player.getX() == gItemX && player.getY() == gItemY
+				|| Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, gItemX, gItemY, 1));
 	}
 
 	private void handleItemOnGround(Player player, int itemUsed, int groundItem, int gItemX, int gItemY) {
