@@ -9,7 +9,7 @@ import java.util.*;
  */
 public class PluginRepoClient {
 
-    public static final String PLUGIN_REPO_SLUG = "Dark98/2006scape-plugins";
+    public static final String PLUGIN_REPO_SLUG = "2006-Scape/Client-Extensions";
     public static final String PLUGIN_REPO_BRANCH = "main";
     public static final String PLUGIN_REPO_URL = "https://github.com/" + PLUGIN_REPO_SLUG;
     public static final String PLUGIN_REPO_RAW_BASE =
