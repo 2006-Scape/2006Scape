@@ -4,8 +4,8 @@ import com.rs2.event.EventContext
 import com.rs2.event.EventSubscriber
 import com.rs2.event.SubscribesTo
 import com.rs2.event.impl.ButtonActionEvent
-import com.rs2.game.items.DeprecatedItems
 import com.rs2.game.players.Player
+import org.apollo.cache.def.ItemDefinition
 
 @SubscribesTo(ButtonActionEvent::class)
 class AutocastCancelButtonPlugin : EventSubscriber<ButtonActionEvent> {
@@ -14,7 +14,12 @@ class AutocastCancelButtonPlugin : EventSubscriber<ButtonActionEvent> {
     override fun subscribe(context: EventContext, player: Player, event: ButtonActionEvent) {
         if (player.isDead) return
         val weaponId = player.playerEquipment[player.playerWeapon]
-        player.itemAssistant.sendWeapon(weaponId, DeprecatedItems.getItemName(weaponId))
+        val weaponName = if (weaponId == -1) {
+            "Unarmed"
+        } else {
+            ItemDefinition.lookup(weaponId)?.name ?: "Unarmed"
+        }
+        player.itemAssistant.sendWeapon(weaponId, weaponName)
         if (!player.autocasting) {
             player.packetSender.sendFrame36(43, player.fightMode)
         }
