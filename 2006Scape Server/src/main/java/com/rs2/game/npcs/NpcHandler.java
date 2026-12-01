@@ -28,6 +28,7 @@ import com.rs2.game.players.PlayerHandler;
 import com.rs2.util.Misc;
 import com.rs2.util.NpcSpawn;
 import com.rs2.world.Boundary;
+import com.rs2.world.clip.PathFinder;
 import com.rs2.world.clip.Region;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -151,15 +152,15 @@ public class NpcHandler {
         for (int i = 0; i < maxListedNPCs; i++) {
             NpcList[i] = null;
         }
-        loadNPCList();
-        loadSpawnList();
-        NPCDropsHandler.loadItemDropData();
         try {
             NPCDefinition.init();
         } catch (Exception e) {
             System.out.println("npc def error: ");
             e.printStackTrace();
         }
+        loadNPCList();
+        loadSpawnList();
+        NPCDropsHandler.loadItemDropData();
     }
 
     public static boolean isUndead(int index) {
@@ -593,17 +594,25 @@ public class NpcHandler {
                     npcs[i].underAttackBy = 0;
                 }
 
+                if (Player.postNpcTick(i, npcs[i])) {
+                    continue;
+                }
+
                 if ((npcs[i].killerId > 0 || npcs[i].underAttack) && !npcs[i].walkingHome && retaliates(npcs[i].npcType)) {
                     if (!npcs[i].isDead) {
                         int p = npcs[i].killerId;
                         if (PlayerHandler.players[p] != null) {
                             Player c = (Client) PlayerHandler.players[p];
-                            followPlayer(i, c);
+                            boolean playerInside = NpcData.inNpc(npcs[i].absX, npcs[i].absY, npcs[i].getSize(), c.getX(), c.getY());
+                            if (playerInside) {
+                                stepAway(c, i);
+                            } else {
+                                followPlayer(i, c);
+                            }
                             if (npcs[i] == null) {
                                 continue;
                             }
-                            stepAway(c, i);
-                            if (npcs[i].attackTimer == 0) {
+                            if (npcs[i].attackTimer == 0 && !NpcData.inNpc(npcs[i].absX, npcs[i].absY, npcs[i].getSize(), c.getX(), c.getY())) {
                                 NpcCombat.attackPlayer(c, i);
                             }
                         } else {
@@ -653,10 +662,25 @@ public class NpcHandler {
                         if (npcs[i].walkingHome && npcs[i].absX == npcs[i].makeX
                                 && npcs[i].absY == npcs[i].makeY) {
                             npcs[i].walkingHome = false;
+                            npcs[i].walkingHomeStuckTicks = 0;
                         } else if (npcs[i].walkingHome) {
                             npcs[i].moveX = GetMove(npcs[i].absX, npcs[i].makeX);
                             npcs[i].moveY = GetMove(npcs[i].absY, npcs[i].makeY);
                             handleClipping(i);
+                            if (npcs[i].moveX == 0 && npcs[i].moveY == 0) {
+                                npcs[i].walkingHomeStuckTicks++;
+                                if (npcs[i].walkingHomeStuckTicks >= 10) {
+                                    npcs[i].absX = npcs[i].makeX;
+                                    npcs[i].absY = npcs[i].makeY;
+                                    npcs[i].walkingHome = false;
+                                    npcs[i].walkingHomeStuckTicks = 0;
+                                    npcs[i].getNextNPCMovement(i);
+                                    npcs[i].updateRequired = true;
+                                    continue;
+                                }
+                            } else {
+                                npcs[i].walkingHomeStuckTicks = 0;
+                            }
                             npcs[i].getNextNPCMovement(i);
                             npcs[i].updateRequired = true;
                         }
@@ -713,15 +737,13 @@ public class NpcHandler {
                                 }
 
                                 if (MoveX == 1) {
-                                    if (npcs[i].absX + MoveX < npcs[i].makeX + 1) {
+                                    if (npcs[i].absX + MoveX <= npcs[i].makeX + 1) {
                                         npcs[i].moveX = MoveX;
                                     } else {
                                         npcs[i].moveX = 0;
                                     }
-                                }
-
-                                if (MoveX == -1) {
-                                    if (npcs[i].absX - MoveX > npcs[i].makeX - 1) {
+                                } else if (MoveX == -1) {
+                                    if (npcs[i].absX + MoveX >= npcs[i].makeX - 1) {
                                         npcs[i].moveX = MoveX;
                                     } else {
                                         npcs[i].moveX = 0;
@@ -729,22 +751,19 @@ public class NpcHandler {
                                 }
 
                                 if (MoveY == 1) {
-                                    if (npcs[i].absY + MoveY < npcs[i].makeY + 1) {
+                                    if (npcs[i].absY + MoveY <= npcs[i].makeY + 1) {
                                         npcs[i].moveY = MoveY;
                                     } else {
                                         npcs[i].moveY = 0;
                                     }
-                                }
-
-                                if (MoveY == -1) {
-                                    if (npcs[i].absY - MoveY > npcs[i].makeY - 1) {
+                                } else if (MoveY == -1) {
+                                    if (npcs[i].absY + MoveY >= npcs[i].makeY - 1) {
                                         npcs[i].moveY = MoveY;
                                     } else {
                                         npcs[i].moveY = 0;
                                     }
                                 }
                                 handleClipping(i);
-                                // NpcData.handleClipping(i);
                                 npcs[i].getNextNPCMovement(i);
                                 npcs[i].updateRequired = true;
                             }
@@ -830,8 +849,8 @@ public class NpcHandler {
                         if (npcs[i].npcType > BAT && npcs[i].npcType < ZOMBIE_419) {
                             player.golemSpawned = false;
                         }
-                        if (npcs[i].npcType == COUNT_DRAYNOR && player.vampSlayer == 3) {
-                            player.vampSlayer = 4;
+                        if (npcs[i].npcType == COUNT_DRAYNOR && player.vampSlayer == 2) {
+                            com.rs2.game.content.quests.QuestRewards.vampFinish(player);
                         }
                         if (npcs[i].npcType > BIG_FISH && npcs[i].npcType < COW_397) {
                             RiverTroll.hasRiverTroll = false;
@@ -952,131 +971,49 @@ public class NpcHandler {
     }
 
     private void stepAway(Player c, int i) {
-        int otherX = NpcHandler.npcs[i].getX();
-        int otherY = NpcHandler.npcs[i].getY();
-        if (otherX == c.getX() && otherY == c.getY()) {
-            if (Region.getClipping(c.getX() - 1, c.getY(), c.heightLevel, -1, 0)) {
-                npcs[i].moveX = -1;
-            } else if (Region.getClipping(c.getX() + 1, c.getY(), c.heightLevel, 1, 0)) {
-                npcs[i].moveX = 1;
-            } else if (Region.getClipping(c.getX(), c.getY() - 1, c.heightLevel, 0, -1)) {
-                npcs[i].moveY = -1;
-            } else if (Region.getClipping(c.getX(), c.getY() + 1, c.heightLevel, 0, 1)) {
-                npcs[i].moveY = 1;
+        Npc npc = NpcHandler.npcs[i];
+        if (npc == null || c == null) {
+            return;
+        }
+        int size = npc.getSize();
+        if (NpcData.inNpc(npc.absX, npc.absY, size, c.getX(), c.getY())) {
+            int[] deltaX = { -1, 1, 0, 0 };
+            int[] deltaY = { 0, 0, -1, 1 };
+            for (int d = 0; d < 4; d++) {
+                int nextX = npc.absX + deltaX[d];
+                int nextY = npc.absY + deltaY[d];
+                if (!NpcData.inNpc(nextX, nextY, size, c.getX(), c.getY())
+                        && Region.canMove(npc.absX, npc.absY, nextX, nextY, npc.heightLevel, size, size)) {
+                    npc.moveX = deltaX[d];
+                    npc.moveY = deltaY[d];
+                    npc.getNextNPCMovement(i);
+                    npc.updateRequired = true;
+                    return;
+                }
             }
-            npcs[i].getNextNPCMovement(i);
-            npcs[i].updateRequired = true;
         }
     }
 
     public static void handleClipping(int i) {
         Npc npc = npcs[i];
-        if (npc == null) {
+        if (npc == null || (npc.moveX == 0 && npc.moveY == 0)) {
             return;
         }
         int size = npc.getSize();
-        if (size == 1) {
-            if (npc.moveX == 1 && npc.moveY == 1) {
-                if ((Region
-                        .getClipping(npc.absX + 1, npc.absY + 1, npc.heightLevel) & 0x12801e0) != 0) {
-                    npc.moveX = 0;
-                    npc.moveY = 0;
-                    if ((Region
-                            .getClipping(npc.absX, npc.absY + 1, npc.heightLevel) & 0x1280120) == 0) {
-                        npc.moveY = 1;
-                    } else {
-                        npc.moveX = 1;
-                    }
-                }
-            } else if (npc.moveX == -1 && npc.moveY == -1) {
-                if ((Region
-                        .getClipping(npc.absX - 1, npc.absY - 1, npc.heightLevel) & 0x128010e) != 0) {
-                    npc.moveX = 0;
-                    npc.moveY = 0;
-                    if ((Region
-                            .getClipping(npc.absX, npc.absY - 1, npc.heightLevel) & 0x1280102) == 0) {
-                        npc.moveY = -1;
-                    } else {
-                        npc.moveX = -1;
-                    }
-                }
-            } else if (npc.moveX == 1 && npc.moveY == -1) {
-                if ((Region
-                        .getClipping(npc.absX + 1, npc.absY - 1, npc.heightLevel) & 0x1280183) != 0) {
-                    npc.moveX = 0;
-                    npc.moveY = 0;
-                    if ((Region
-                            .getClipping(npc.absX, npc.absY - 1, npc.heightLevel) & 0x1280102) == 0) {
-                        npc.moveY = -1;
-                    } else {
-                        npc.moveX = 1;
-                    }
-                }
-            } else if (npc.moveX == -1 && npc.moveY == 1) {
-                if ((Region
-                        .getClipping(npc.absX - 1, npc.absY + 1, npc.heightLevel) & 0x1280138) != 0) {
-                    npc.moveX = 0;
-                    npc.moveY = 0;
-                    if ((Region
-                            .getClipping(npc.absX, npc.absY + 1, npc.heightLevel) & 0x1280120) == 0) {
-                        npc.moveY = 1;
-                    } else {
-                        npc.moveX = -1;
-                    }
-                }
-            } // Checking Diagonal movement.
-
-            if (npc.moveY == -1) {
-                if ((Region.getClipping(npc.absX, npc.absY - 1, npc.heightLevel) & 0x1280102) != 0) {
-                    npc.moveY = 0;
-                }
-            } else if (npc.moveY == 1) {
-                if ((Region.getClipping(npc.absX, npc.absY + 1, npc.heightLevel) & 0x1280120) != 0) {
-                    npc.moveY = 0;
-                }
-            } // Checking Y movement.
-            if (npc.moveX == 1) {
-                if ((Region.getClipping(npc.absX + 1, npc.absY, npc.heightLevel) & 0x1280180) != 0) {
-                    npc.moveX = 0;
-                }
-            } else if (npc.moveX == -1) {
-                if ((Region.getClipping(npc.absX - 1, npc.absY, npc.heightLevel) & 0x1280108) != 0) {
-                    npc.moveX = 0;
-                }
-            } // Checking X movement.
-        } else {
-            // Multi-tile NPC clipping
-            if (npc.moveY == -1) {
-                for (int offset = 0; offset < size; offset++) {
-                    if ((Region.getClipping(npc.absX + offset, npc.absY - 1, npc.heightLevel) & 0x1280102) != 0) {
-                        npc.moveY = 0;
-                        break;
-                    }
-                }
-            } else if (npc.moveY == 1) {
-                for (int offset = 0; offset < size; offset++) {
-                    if ((Region.getClipping(npc.absX + offset, npc.absY + size, npc.heightLevel) & 0x1280120) != 0) {
-                        npc.moveY = 0;
-                        break;
-                    }
-                }
-            } // Checking Y movement.
-            if (npc.moveX == 1) {
-                for (int offset = 0; offset < size; offset++) {
-                    if ((Region.getClipping(npc.absX + size, npc.absY + offset, npc.heightLevel) & 0x1280180) != 0) {
-                        npc.moveX = 0;
-                        break;
-                    }
-                }
-            } else if (npc.moveX == -1) {
-                for (int offset = 0; offset < size; offset++) {
-                    if ((Region.getClipping(npc.absX - 1, npc.absY + offset, npc.heightLevel) & 0x1280108) != 0) {
-                        npc.moveX = 0;
-                        break;
-                    }
-                }
-            } // Checking X movement.
+        if (Region.canMove(npc.absX, npc.absY, npc.absX + npc.moveX, npc.absY + npc.moveY, npc.heightLevel, size, size)) {
+            return;
         }
+        if (npc.moveX != 0 && npc.moveY != 0) {
+            if (Region.canMove(npc.absX, npc.absY, npc.absX + npc.moveX, npc.absY, npc.heightLevel, size, size)) {
+                npc.moveY = 0;
+                return;
+            } else if (Region.canMove(npc.absX, npc.absY, npc.absX, npc.absY + npc.moveY, npc.heightLevel, size, size)) {
+                npc.moveX = 0;
+                return;
+            }
+        }
+        npc.moveX = 0;
+        npc.moveY = 0;
     }
 
     /**
@@ -1142,12 +1079,12 @@ public class NpcHandler {
                     }
                     break;
                 case RAT:
-                    if (c.witchspot == 1 || c.romeojuliet > 0 && c.romeojuliet < 9) {
+                    if (c.witchspot == 1 || c.romeojuliet > 0 && c.romeojuliet < 100) {
                         GameEngine.itemHandler.createGroundItem(c, StaticItemList.RATS_TAIL, npcs[i].absX, npcs[i].absY, 1, c.playerId);
                     }
                     break;
                 case JONNY_THE_BEARD:
-                    if (c.shieldArrav == 5) {
+                    if (c.shieldArrav == 4) {
                         GameEngine.itemHandler.createGroundItem(c, StaticItemList.SCROLL, npcs[i].absX, npcs[i].absY, 1, c.playerId);
                     }
                     break;
@@ -1285,7 +1222,15 @@ public class NpcHandler {
         npcs[i].randomWalk = false;
         int reqDist = distanceRequired(i);
         if (NpcData.goodDistanceNpc(i, playerX, playerY, reqDist)) {
-            if (reqDist > 1 || npcs[i].getSize() > 1 || playerX == npcs[i].getX() || playerY == npcs[i].getY()) {
+            boolean inReach;
+            if (reqDist > 1) {
+                int targetX = Math.max(npcs[i].getX(), Math.min(playerX, npcs[i].getX() + npcs[i].getSize() - 1));
+                int targetY = Math.max(npcs[i].getY(), Math.min(playerY, npcs[i].getY() + npcs[i].getSize() - 1));
+                inReach = PathFinder.isProjectilePathClear(targetX, targetY, npcs[i].heightLevel, playerX, playerY);
+            } else {
+                inReach = Region.canReachNpcMelee(playerX, playerY, npcs[i].heightLevel, npcs[i].getX(), npcs[i].getY(), npcs[i].getSize());
+            }
+            if (inReach) {
                 return;
             }
         }
@@ -1302,38 +1247,54 @@ public class NpcHandler {
                 if (player != null && npc != null) {
                     int targetX = Math.max(x, Math.min(playerX, x + npc.getSize() - 1));
                     int targetY = Math.max(y, Math.min(playerY, y + npc.getSize() - 1));
+                    int size = npc.getSize();
                     if (targetX == playerX && targetY == playerY) {
-                        int dxToCenter = playerX * 2 - (2 * x + npc.getSize() - 1);
-                        int dyToCenter = playerY * 2 - (2 * y + npc.getSize() - 1);
+                        int dxToCenter = playerX * 2 - (2 * x + size - 1);
+                        int dyToCenter = playerY * 2 - (2 * y + size - 1);
+                        int stepX = dxToCenter >= 0 ? -1 : 1;
+                        int stepY = dyToCenter >= 0 ? -1 : 1;
                         if (Math.abs(dxToCenter) >= Math.abs(dyToCenter)) {
-                            npc.moveX = dxToCenter >= 0 ? -1 : 1;
+                            if (Region.canMove(x, y, x + stepX, y, npc.heightLevel, size, size)) {
+                                npc.moveX = stepX;
+                            } else if (Region.canMove(x, y, x, y + stepY, npc.heightLevel, size, size)) {
+                                npc.moveY = stepY;
+                            }
                         } else {
-                            npc.moveY = dyToCenter >= 0 ? -1 : 1;
+                            if (Region.canMove(x, y, x, y + stepY, npc.heightLevel, size, size)) {
+                                npc.moveY = stepY;
+                            } else if (Region.canMove(x, y, x + stepX, y, npc.heightLevel, size, size)) {
+                                npc.moveX = stepX;
+                            }
                         }
-                    } else if (playerX > targetX && playerY < targetY) {
-                        npc.moveX = GetMove(targetX, playerX); // Diagonal bottom right
-                    } else if (playerX < targetX && playerY < targetY) {
-                        npc.moveY = GetMove(targetY, playerY); // Diagonal bottom left
-                    } else if (playerX < targetX && playerY > targetY) {
-                        npc.moveX = GetMove(targetX, playerX); // Diagonal top left
-                    } else if (playerX > targetX && playerY > targetY) {
-                        npc.moveY = GetMove(targetY, playerY); // Diagonal top right
-                    } else if (playerY < targetY) {
-                        npc.moveX = GetMove(targetX, playerX); // Move South to player
-                        npc.moveY = GetMove(targetY, playerY);
-                    } else if (playerY > targetY) {
-                        npc.moveX = GetMove(targetX, playerX); // Move North to player
-                        npc.moveY = GetMove(targetY, playerY);
-                    } else if (playerX < targetX) {
-                        npc.moveX = GetMove(targetX, playerX); // Move West to player
-                        npc.moveY = GetMove(targetY, playerY);
-                    } else if (playerX > targetX) {
-                        npc.moveX = GetMove(targetX, playerX); // Move East to player
+                    } else if (Math.abs(playerX - targetX) == 1 && Math.abs(playerY - targetY) == 1) {
+                        int stepX = GetMove(targetX, playerX);
+                        int stepY = GetMove(targetY, playerY);
+                        boolean preferX = (playerX > targetX && playerY < targetY) || (playerX < targetX && playerY > targetY);
+                        if (preferX) {
+                            if (Region.canMove(x, y, x + stepX, y, npc.heightLevel, size, size)) {
+                                npc.moveX = stepX;
+                            } else if (Region.canMove(x, y, x, y + stepY, npc.heightLevel, size, size)) {
+                                npc.moveY = stepY;
+                            }
+                        } else {
+                            if (Region.canMove(x, y, x, y + stepY, npc.heightLevel, size, size)) {
+                                npc.moveY = stepY;
+                            } else if (Region.canMove(x, y, x + stepX, y, npc.heightLevel, size, size)) {
+                                npc.moveX = stepX;
+                            }
+                        }
+                    } else {
+                        npc.moveX = GetMove(targetX, playerX);
                         npc.moveY = GetMove(targetY, playerY);
                     }
                     npc.facePlayer(player);
                     handleClipping(i);
-                    npc.getRandomAndHomeNPCWalking(i);
+                    if (!NpcData.inNpc(x, y, npc.getSize(), playerX, playerY)
+                            && NpcData.inNpc(x + npc.moveX, y + npc.moveY, npc.getSize(), playerX, playerY)) {
+                        npc.moveX = 0;
+                        npc.moveY = 0;
+                    }
+                    npc.getNextNPCMovement(i);
                     npc.updateRequired = true;
                 }
             }

@@ -2,6 +2,7 @@ package com.rs2.world.clip;
 
 import java.util.ArrayList;
 
+import com.rs2.util.Misc;
 import org.apollo.cache.def.ObjectDefinition;
 
 import com.rs2.game.objects.Objects;
@@ -114,13 +115,6 @@ public class Region {
 		clips[height][x - regionAbsX][y - regionAbsY] = 0;
 	}
 
-	/**
-	 * Nothing calls this...
-	 * 
-	 * @param x
-	 * @param y
-	 * @param height
-	 */
 	public void removeClipping(int x, int y, int height) {
 		for (Region r : RegionFactory.getRegions()) {
 			if (r.id() == getRegionId(x,y)) {
@@ -128,6 +122,42 @@ public class Region {
 				break;
 			}
 		}
+	}
+
+	public static void removeClipping(int x, int y, int height, int shift) {
+		for (Region r : RegionFactory.getRegions()) {
+			if (r.id() == getRegionId(x, y)) {
+				r.removeClip(x, y, height, shift);
+				break;
+			}
+		}
+	}
+
+	private void removeClip(int x, int y, int height, int shift) {
+		int regionAbsX = (id >> 8) * 64;
+		int regionAbsY = (id & 0xff) * 64;
+		if (clips[height] == null) {
+			return;
+		}
+		clips[height][x - regionAbsX][y - regionAbsY] &= ~shift;
+	}
+
+	public static void removeProjectileClipping(int x, int y, int height, int shift) {
+		for (Region r : RegionFactory.getRegions()) {
+			if (r.id() == getRegionId(x, y)) {
+				r.removeProjectileClip(x, y, height, shift);
+				break;
+			}
+		}
+	}
+
+	private void removeProjectileClip(int x, int y, int height, int shift) {
+		int regionAbsX = (id >> 8) * 64;
+		int regionAbsY = (id & 0xff) * 64;
+		if (projectileClips[height] == null) {
+			return;
+		}
+		projectileClips[height][x - regionAbsX][y - regionAbsY] &= ~shift;
 	}
 
 	private void addProjectileClip(int x, int y, int height, int shift) {
@@ -603,40 +633,38 @@ public class Region {
 	 * @param startUp
 	 */
 	public static void addObject(int objectId, int x, int y, int height, int type, int direction, boolean startUp) {
-		if (ObjectDefinition.lookup(objectId) == null) {
+		ObjectDefinition def = ObjectDefinition.lookup(objectId);
+		if (def == null) {
+			return;
 		}
 		int xLength;
 		int yLength;
 		if (direction != 1 && direction != 3) {
-			xLength = ObjectDefinition.lookup(objectId).getWidth();
-			yLength = ObjectDefinition.lookup(objectId).getLength();
+			xLength = def.getWidth();
+			yLength = def.getLength();
 		} else {
-			xLength = ObjectDefinition.lookup(objectId).getLength();
-			yLength = ObjectDefinition.lookup(objectId).getWidth();
+			xLength = def.getLength();
+			yLength = def.getWidth();
 		}
 		if (type == 22) {
-			if (ObjectDefinition.lookup(objectId).isInteractive()
-					&& ObjectDefinition.lookup(objectId).isSolid()) {
+			if (def.isInteractive() && def.isSolid()) {
 				addClipping(x, y, height, 0x200000);
-				if (ObjectDefinition.lookup(objectId).isImpenetrable()) {
+				if (def.isImpenetrable()) {
 					addProjectileClipping(x, y, height, 0x200000);
 				}
 			}
 		} else if (type >= 9) {
-			if (ObjectDefinition.lookup(objectId).isSolid()) {
-				addClippingForSolidObject(x, y, height, xLength, yLength,
-						ObjectDefinition.lookup(objectId).isClipped());
-				if (ObjectDefinition.lookup(objectId).isImpenetrable()) {
-					addProjectileClippingForSolidObject(x, y, height, xLength, yLength,
-							ObjectDefinition.lookup(objectId).isClipped());
+			if (def.isSolid()) {
+				addClippingForSolidObject(x, y, height, xLength, yLength, def.isClipped());
+				if (def.isImpenetrable()) {
+					addProjectileClippingForSolidObject(x, y, height, xLength, yLength, def.isClipped());
 				}
 			}
 		} else if (type >= 0 && type <= 3) {
-			if (ObjectDefinition.lookup(objectId).isSolid()) {
-				addClippingForVariableObject(x, y, height, type, direction,
-						ObjectDefinition.lookup(objectId).isClipped());
-				if (ObjectDefinition.lookup(objectId).isImpenetrable()) {
-					addProjectileClippingForVariableObject(x, y, height, type, direction, ObjectDefinition.lookup(objectId).isClipped());
+			if (def.isSolid()) {
+				addClippingForVariableObject(x, y, height, type, direction, def.isClipped());
+				if (def.isImpenetrable()) {
+					addProjectileClippingForVariableObject(x, y, height, type, direction, def.isClipped());
 				}
 			}
 		}
@@ -646,6 +674,289 @@ public class Region {
 		        r.realObjects.add(new Objects(objectId, x, y, height, direction, type, 0));
 		    else if (!objectExists(objectId, x, y, height))
 		        r.realObjects.add(new Objects(objectId, x, y, height, direction, type, 0));
+		}
+	}
+
+	private static void removeClippingForSolidObject(int x, int y, int height,
+			int xLength, int yLength, boolean flag) {
+		int clipping = 256;
+		if (flag) {
+			clipping += 0x20000;
+		}
+		for (int i = x; i < x + xLength; i++) {
+			for (int i2 = y; i2 < y + yLength; i2++) {
+				removeClipping(i, i2, height, clipping);
+			}
+		}
+	}
+
+	private static void removeProjectileClippingForSolidObject(int x, int y, int height,
+			int xLength, int yLength, boolean flag) {
+		int clipping = 256;
+		if (flag) {
+			clipping += 0x20000;
+		}
+		for (int i = x; i < x + xLength; i++) {
+			for (int i2 = y; i2 < y + yLength; i2++) {
+				removeProjectileClipping(i, i2, height, clipping);
+			}
+		}
+	}
+
+	private static void removeClippingForVariableObject(int x, int y, int height,
+			int type, int direction, boolean flag) {
+		if (type == 0) {
+			if (direction == 0) {
+				removeClipping(x, y, height, 128);
+				removeClipping(x - 1, y, height, 8);
+			} else if (direction == 1) {
+				removeClipping(x, y, height, 2);
+				removeClipping(x, y + 1, height, 32);
+			} else if (direction == 2) {
+				removeClipping(x, y, height, 8);
+				removeClipping(x + 1, y, height, 128);
+			} else if (direction == 3) {
+				removeClipping(x, y, height, 32);
+				removeClipping(x, y - 1, height, 2);
+			}
+		} else if (type == 1 || type == 3) {
+			if (direction == 0) {
+				removeClipping(x, y, height, 1);
+				removeClipping(x - 1, y, height, 16);
+			} else if (direction == 1) {
+				removeClipping(x, y, height, 4);
+				removeClipping(x + 1, y + 1, height, 64);
+			} else if (direction == 2) {
+				removeClipping(x, y, height, 16);
+				removeClipping(x + 1, y - 1, height, 1);
+			} else if (direction == 3) {
+				removeClipping(x, y, height, 64);
+				removeClipping(x - 1, y - 1, height, 4);
+			}
+		} else if (type == 2) {
+			if (direction == 0) {
+				removeClipping(x, y, height, 130);
+				removeClipping(x - 1, y, height, 8);
+				removeClipping(x, y + 1, height, 32);
+			} else if (direction == 1) {
+				removeClipping(x, y, height, 10);
+				removeClipping(x, y + 1, height, 32);
+				removeClipping(x + 1, y, height, 128);
+			} else if (direction == 2) {
+				removeClipping(x, y, height, 40);
+				removeClipping(x + 1, y, height, 128);
+				removeClipping(x, y - 1, height, 2);
+			} else if (direction == 3) {
+				removeClipping(x, y, height, 160);
+				removeClipping(x, y - 1, height, 2);
+				removeClipping(x - 1, y, height, 8);
+			}
+		}
+		if (flag) {
+			if (type == 0) {
+				if (direction == 0) {
+					removeClipping(x, y, height, 65536);
+					removeClipping(x - 1, y, height, 4096);
+				} else if (direction == 1) {
+					removeClipping(x, y, height, 1024);
+					removeClipping(x, y + 1, height, 16384);
+				} else if (direction == 2) {
+					removeClipping(x, y, height, 4096);
+					removeClipping(x + 1, y, height, 65536);
+				} else if (direction == 3) {
+					removeClipping(x, y, height, 16384);
+					removeClipping(x, y - 1, height, 1024);
+				}
+			}
+			if (type == 1 || type == 3) {
+				if (direction == 0) {
+					removeClipping(x, y, height, 512);
+					removeClipping(x - 1, y + 1, height, 8192);
+				} else if (direction == 1) {
+					removeClipping(x, y, height, 2048);
+					removeClipping(x + 1, y + 1, height, 32768);
+				} else if (direction == 2) {
+					removeClipping(x, y, height, 8192);
+					removeClipping(x + 1, y + 1, height, 512);
+				} else if (direction == 3) {
+					removeClipping(x, y, height, 32768);
+					removeClipping(x - 1, y - 1, height, 2048);
+				}
+			} else if (type == 2) {
+				if (direction == 0) {
+					removeClipping(x, y, height, 66560);
+					removeClipping(x - 1, y, height, 4096);
+					removeClipping(x, y + 1, height, 16384);
+				} else if (direction == 1) {
+					removeClipping(x, y, height, 5120);
+					removeClipping(x, y + 1, height, 16384);
+					removeClipping(x + 1, y, height, 65536);
+				} else if (direction == 2) {
+					removeClipping(x, y, height, 20480);
+					removeClipping(x + 1, y, height, 65536);
+					removeClipping(x, y - 1, height, 1024);
+				} else if (direction == 3) {
+					removeClipping(x, y, height, 81920);
+					removeClipping(x, y - 1, height, 1024);
+					removeClipping(x - 1, y, height, 4096);
+				}
+			}
+		}
+	}
+
+	private static void removeProjectileClippingForVariableObject(int x, int y, int height,
+			int type, int direction, boolean flag) {
+		if (type == 0) {
+			if (direction == 0) {
+				removeProjectileClipping(x, y, height, 128);
+				removeProjectileClipping(x - 1, y, height, 8);
+			} else if (direction == 1) {
+				removeProjectileClipping(x, y, height, 2);
+				removeProjectileClipping(x, y + 1, height, 32);
+			} else if (direction == 2) {
+				removeProjectileClipping(x, y, height, 8);
+				removeProjectileClipping(x + 1, y, height, 128);
+			} else if (direction == 3) {
+				removeProjectileClipping(x, y, height, 32);
+				removeProjectileClipping(x, y - 1, height, 2);
+			}
+		} else if (type == 1 || type == 3) {
+			if (direction == 0) {
+				removeProjectileClipping(x, y, height, 1);
+				removeProjectileClipping(x - 1, y, height, 16);
+			} else if (direction == 1) {
+				removeProjectileClipping(x, y, height, 4);
+				removeProjectileClipping(x + 1, y + 1, height, 64);
+			} else if (direction == 2) {
+				removeProjectileClipping(x, y, height, 16);
+				removeProjectileClipping(x + 1, y - 1, height, 1);
+			} else if (direction == 3) {
+				removeProjectileClipping(x, y, height, 64);
+				removeProjectileClipping(x - 1, y - 1, height, 4);
+			}
+		} else if (type == 2) {
+			if (direction == 0) {
+				removeProjectileClipping(x, y, height, 130);
+				removeProjectileClipping(x - 1, y, height, 8);
+				removeProjectileClipping(x, y + 1, height, 32);
+			} else if (direction == 1) {
+				removeProjectileClipping(x, y, height, 10);
+				removeProjectileClipping(x, y + 1, height, 32);
+				removeProjectileClipping(x + 1, y, height, 128);
+			} else if (direction == 2) {
+				removeProjectileClipping(x, y, height, 40);
+				removeProjectileClipping(x + 1, y, height, 128);
+				removeProjectileClipping(x, y - 1, height, 2);
+			} else if (direction == 3) {
+				removeProjectileClipping(x, y, height, 160);
+				removeProjectileClipping(x, y - 1, height, 2);
+				removeProjectileClipping(x - 1, y, height, 8);
+			}
+		}
+		if (flag) {
+			if (type == 0) {
+				if (direction == 0) {
+					removeProjectileClipping(x, y, height, 65536);
+					removeProjectileClipping(x - 1, y, height, 4096);
+				} else if (direction == 1) {
+					removeProjectileClipping(x, y, height, 1024);
+					removeProjectileClipping(x, y + 1, height, 16384);
+				} else if (direction == 2) {
+					removeProjectileClipping(x, y, height, 4096);
+					removeProjectileClipping(x + 1, y, height, 65536);
+				} else if (direction == 3) {
+					removeProjectileClipping(x, y, height, 16384);
+					removeProjectileClipping(x, y - 1, height, 1024);
+				}
+			}
+			if (type == 1 || type == 3) {
+				if (direction == 0) {
+					removeProjectileClipping(x, y, height, 512);
+					removeProjectileClipping(x - 1, y + 1, height, 8192);
+				} else if (direction == 1) {
+					removeProjectileClipping(x, y, height, 2048);
+					removeProjectileClipping(x + 1, y + 1, height, 32768);
+				} else if (direction == 2) {
+					removeProjectileClipping(x, y, height, 8192);
+					removeProjectileClipping(x + 1, y + 1, height, 512);
+				} else if (direction == 3) {
+					removeProjectileClipping(x, y, height, 32768);
+					removeProjectileClipping(x - 1, y - 1, height, 2048);
+				}
+			} else if (type == 2) {
+				if (direction == 0) {
+					removeProjectileClipping(x, y, height, 66560);
+					removeProjectileClipping(x - 1, y, height, 4096);
+					removeProjectileClipping(x, y + 1, height, 16384);
+				} else if (direction == 1) {
+					removeProjectileClipping(x, y, height, 5120);
+					removeProjectileClipping(x, y + 1, height, 16384);
+					removeProjectileClipping(x + 1, y, height, 65536);
+				} else if (direction == 2) {
+					removeProjectileClipping(x, y, height, 20480);
+					removeProjectileClipping(x + 1, y, height, 65536);
+					removeProjectileClipping(x, y - 1, height, 1024);
+				} else if (direction == 3) {
+					removeProjectileClipping(x, y, height, 81920);
+					removeProjectileClipping(x, y - 1, height, 1024);
+					removeProjectileClipping(x - 1, y, height, 4096);
+				}
+			}
+		}
+	}
+
+	public static void removeObject(int objectId, int x, int y, int height, int type, int direction) {
+		ObjectDefinition def = ObjectDefinition.lookup(objectId);
+		if (def == null) {
+			return;
+		}
+		int xLength;
+		int yLength;
+		if (direction != 1 && direction != 3) {
+			xLength = def.getWidth();
+			yLength = def.getLength();
+		} else {
+			xLength = def.getLength();
+			yLength = def.getWidth();
+		}
+		if (type == 22) {
+			if (def.isInteractive() && def.isSolid()) {
+				removeClipping(x, y, height, 0x200000);
+				if (def.isImpenetrable()) {
+					removeProjectileClipping(x, y, height, 0x200000);
+				}
+			}
+		} else if (type >= 9) {
+			if (def.isSolid()) {
+				removeClippingForSolidObject(x, y, height, xLength, yLength, def.isClipped());
+				if (def.isImpenetrable()) {
+					removeProjectileClippingForSolidObject(x, y, height, xLength, yLength, def.isClipped());
+				}
+			}
+		} else if (type >= 0 && type <= 3) {
+			if (def.isSolid()) {
+				removeClippingForVariableObject(x, y, height, type, direction, def.isClipped());
+				if (def.isImpenetrable()) {
+					removeProjectileClippingForVariableObject(x, y, height, type, direction, def.isClipped());
+				}
+			}
+		}
+		Region r = getRegion(x, y);
+		if (r != null) {
+			r.realObjects.removeIf(o -> o.objectId == objectId && o.objectX == x && o.objectY == y && o.objectHeight == height);
+		}
+	}
+
+	public static void removeObject(Objects o) {
+		if (o != null) {
+			removeObject(o.objectId, o.objectX, o.objectY, o.objectHeight, o.objectType, o.objectFace);
+		}
+	}
+
+	public static void removeObject(int id, int x, int y, int height) {
+		Objects o = getObject(id, x, y, height);
+		if (o != null) {
+			removeObject(o);
 		}
 	}
 
@@ -679,41 +990,340 @@ public class Region {
 			if (height > 3) {
 				height = 0;
 			}
-			int checkX = x + moveTypeX;
-			int checkY = y + moveTypeY;
-			if (moveTypeX == -1 && moveTypeY == 0) {
-				return (getClipping(x, y, height) & 0x1280108) == 0;
-			} else if (moveTypeX == 1 && moveTypeY == 0) {
-				return (getClipping(x, y, height) & 0x1280180) == 0;
-			} else if (moveTypeX == 0 && moveTypeY == -1) {
-				return (getClipping(x, y, height) & 0x1280102) == 0;
-			} else if (moveTypeX == 0 && moveTypeY == 1) {
-				return (getClipping(x, y, height) & 0x1280120) == 0;
-			} else if (moveTypeX == -1 && moveTypeY == -1) {
-				return (getClipping(x, y, height) & 0x128010e) == 0
-						&& (getClipping(checkX - 1, checkY, height) & 0x1280108) == 0
-						&& (getClipping(checkX - 1, checkY, height) & 0x1280102) == 0;
-			} else if (moveTypeX == 1 && moveTypeY == -1) {
-				return (getClipping(x, y, height) & 0x1280183) == 0
-						&& (getClipping(checkX + 1, checkY, height) & 0x1280180) == 0
-						&& (getClipping(checkX, checkY - 1, height) & 0x1280102) == 0;
-			} else if (moveTypeX == -1 && moveTypeY == 1) {
-				return (getClipping(x, y, height) & 0x1280138) == 0
-						&& (getClipping(checkX - 1, checkY, height) & 0x1280108) == 0
-						&& (getClipping(checkX, checkY + 1, height) & 0x1280120) == 0;
-			} else if (moveTypeX == 1 && moveTypeY == 1) {
-				return (getClipping(x, y, height) & 0x12801e0) == 0
-						&& (getClipping(checkX + 1, checkY, height) & 0x1280180) == 0
-						&& (getClipping(checkX, checkY + 1, height) & 0x1280120) == 0;
-			} else {
-				System.out.println("[FATAL ERROR]: At getClipping: " + x + ", "
-						+ y + ", " + height + ", " + moveTypeX + ", "
-						+ moveTypeY);
-				return false;
+			if (moveTypeX == 0 && moveTypeY == 0) {
+				return true;
 			}
+			int dir = Misc.directionFromDelta(moveTypeX, moveTypeY);
+			return canMove(x, y, height, dir);
 		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	public static boolean canReach(int playerX, int playerY, int height,
+								   int objX, int objY, int sizeX, int sizeY,
+								   int type, int face, int walkToMask) {
+		if (type == 22) {
+			return playerX >= objX && playerX <= objX + sizeX - 1
+					&& playerY >= objY && playerY <= objY + sizeY - 1;
+		}
+		if ((type >= 0 && type <= 3) || type == 9) {
+			return canReachWall(playerX, playerY, height, objX, objY, type, face);
+		}
+		if (type >= 6 && type <= 8) {
+			return canReachWallDecoration(playerX, playerY, height, objX, objY, type, face);
+		}
+		if (type == 10 || type == 11) {
+			int rotatedMask = (face != 0) ? ((walkToMask << face & 0xf) | (walkToMask >> (4 - face))) : walkToMask;
+			return canReachObject(playerX, playerY, height, objX, objY, sizeX, sizeY, rotatedMask);
+		}
+		return canReachObject(playerX, playerY, height, objX, objY, sizeX, sizeY, walkToMask);
+	}
+
+	public static boolean canReachWall(int playerX, int playerY, int height,
+									   int objX, int objY, int type, int face) {
+		if (playerX == objX && playerY == objY) {
 			return true;
 		}
+		if (type == 0) {
+			if (face == 0) {
+				if (playerX == objX - 1 && playerY == objY) {
+					return true;
+				}
+				if (playerX == objX + 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280180) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY + 1 && (getClipping(playerX, playerY, height) & 0x1280120) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY - 1 && (getClipping(playerX, playerY, height) & 0x1280102) == 0) {
+					return true;
+				}
+			} else if (face == 1) {
+				if (playerX == objX && playerY == objY + 1) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY - 1 && (getClipping(playerX, playerY, height) & 0x1280102) == 0) {
+					return true;
+				}
+				if (playerX == objX - 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280108) == 0) {
+					return true;
+				}
+				if (playerX == objX + 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280180) == 0) {
+					return true;
+				}
+			} else if (face == 2) {
+				if (playerX == objX + 1 && playerY == objY) {
+					return true;
+				}
+				if (playerX == objX - 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280108) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY + 1 && (getClipping(playerX, playerY, height) & 0x1280120) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY - 1 && (getClipping(playerX, playerY, height) & 0x1280102) == 0) {
+					return true;
+				}
+			} else if (face == 3) {
+				if (playerX == objX && playerY == objY - 1) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY + 1 && (getClipping(playerX, playerY, height) & 0x1280120) == 0) {
+					return true;
+				}
+				if (playerX == objX - 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280108) == 0) {
+					return true;
+				}
+				if (playerX == objX + 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280180) == 0) {
+					return true;
+				}
+			}
+		}
+		if (type == 2) {
+			if (face == 0) {
+				if (playerX == objX - 1 && playerY == objY) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY + 1) {
+					return true;
+				}
+				if (playerX == objX + 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280180) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY - 1 && (getClipping(playerX, playerY, height) & 0x1280102) == 0) {
+					return true;
+				}
+			} else if (face == 1) {
+				if (playerX == objX - 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280108) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY + 1) {
+					return true;
+				}
+				if (playerX == objX + 1 && playerY == objY) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY - 1 && (getClipping(playerX, playerY, height) & 0x1280102) == 0) {
+					return true;
+				}
+			} else if (face == 2) {
+				if (playerX == objX - 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280108) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY + 1 && (getClipping(playerX, playerY, height) & 0x1280120) == 0) {
+					return true;
+				}
+				if (playerX == objX + 1 && playerY == objY) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY - 1) {
+					return true;
+				}
+			} else if (face == 3) {
+				if (playerX == objX - 1 && playerY == objY) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY + 1 && (getClipping(playerX, playerY, height) & 0x1280120) == 0) {
+					return true;
+				}
+				if (playerX == objX + 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x1280180) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY - 1) {
+					return true;
+				}
+			}
+		}
+		if (type == 9) {
+			if (playerX == objX && playerY == objY + 1 && (getClipping(playerX, playerY, height) & 0x20) == 0) {
+				return true;
+			}
+			if (playerX == objX && playerY == objY - 1 && (getClipping(playerX, playerY, height) & 2) == 0) {
+				return true;
+			}
+			if (playerX == objX - 1 && playerY == objY && (getClipping(playerX, playerY, height) & 8) == 0) {
+				return true;
+			}
+			if (playerX == objX + 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x80) == 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean canReachWallDecoration(int playerX, int playerY, int height,
+												 int objX, int objY, int type, int face) {
+		if (playerX == objX && playerY == objY) {
+			return true;
+		}
+		if (type == 6 || type == 7) {
+			if (type == 7) {
+				face = (face + 2) & 3;
+			}
+			if (face == 0) {
+				if (playerX == objX + 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x80) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY - 1 && (getClipping(playerX, playerY, height) & 2) == 0) {
+					return true;
+				}
+			} else if (face == 1) {
+				if (playerX == objX - 1 && playerY == objY && (getClipping(playerX, playerY, height) & 8) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY - 1 && (getClipping(playerX, playerY, height) & 2) == 0) {
+					return true;
+				}
+			} else if (face == 2) {
+				if (playerX == objX - 1 && playerY == objY && (getClipping(playerX, playerY, height) & 8) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY + 1 && (getClipping(playerX, playerY, height) & 0x20) == 0) {
+					return true;
+				}
+			} else if (face == 3) {
+				if (playerX == objX + 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x80) == 0) {
+					return true;
+				}
+				if (playerX == objX && playerY == objY + 1 && (getClipping(playerX, playerY, height) & 0x20) == 0) {
+					return true;
+				}
+			}
+		}
+		if (type == 8) {
+			if (playerX == objX && playerY == objY + 1 && (getClipping(playerX, playerY, height) & 0x20) == 0) {
+				return true;
+			}
+			if (playerX == objX && playerY == objY - 1 && (getClipping(playerX, playerY, height) & 2) == 0) {
+				return true;
+			}
+			if (playerX == objX - 1 && playerY == objY && (getClipping(playerX, playerY, height) & 8) == 0) {
+				return true;
+			}
+			if (playerX == objX + 1 && playerY == objY && (getClipping(playerX, playerY, height) & 0x80) == 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean canReachObject(int playerX, int playerY, int height,
+										 int objX, int objY, int sizeX, int sizeY, int walkToMask) {
+		int objMaxX = objX + sizeX - 1;
+		int objMaxY = objY + sizeY - 1;
+
+		if (playerX >= objX && playerX <= objMaxX && playerY >= objY && playerY <= objMaxY) {
+			return true;
+		}
+
+		if (playerX == objX - 1 && playerY >= objY && playerY <= objMaxY
+				&& (getClipping(playerX, playerY, height) & 8) == 0 && (walkToMask & 8) == 0) {
+			return true;
+		}
+		if (playerX == objMaxX + 1 && playerY >= objY && playerY <= objMaxY
+				&& (getClipping(playerX, playerY, height) & 0x80) == 0 && (walkToMask & 2) == 0) {
+			return true;
+		}
+		if (playerY == objY - 1 && playerX >= objX && playerX <= objMaxX
+				&& (getClipping(playerX, playerY, height) & 2) == 0 && (walkToMask & 4) == 0) {
+			return true;
+		}
+		if (playerY == objMaxY + 1 && playerX >= objX && playerX <= objMaxX
+				&& (getClipping(playerX, playerY, height) & 0x20) == 0 && (walkToMask & 1) == 0) {
+			return true;
+		}
+		return false;
+	}
+
+	public static boolean canReachNpcMelee(int playerX, int playerY, int height,
+										   int npcX, int npcY, int npcSize) {
+		int npcMaxX = npcX + npcSize - 1;
+		int npcMaxY = npcY + npcSize - 1;
+
+		if (playerX >= npcX && playerX <= npcMaxX && playerY >= npcY && playerY <= npcMaxY) {
+			return false;
+		}
+
+		if (playerX == npcX - 1 && playerY >= npcY && playerY <= npcMaxY
+				&& (getClipping(playerX, playerY, height) & 8) == 0
+				&& (getClipping(npcX, playerY, height) & 0x80) == 0) {
+			return true;
+		}
+		if (playerX == npcMaxX + 1 && playerY >= npcY && playerY <= npcMaxY
+				&& (getClipping(playerX, playerY, height) & 0x80) == 0
+				&& (getClipping(npcMaxX, playerY, height) & 8) == 0) {
+			return true;
+		}
+		if (playerY == npcY - 1 && playerX >= npcX && playerX <= npcMaxX
+				&& (getClipping(playerX, playerY, height) & 2) == 0
+				&& (getClipping(playerX, npcY, height) & 0x20) == 0) {
+			return true;
+		}
+		if (playerY == npcMaxY + 1 && playerX >= npcX && playerX <= npcMaxX
+				&& (getClipping(playerX, playerY, height) & 0x20) == 0
+				&& (getClipping(playerX, npcMaxY, height) & 2) == 0) {
+			return true;
+		}
+
+		return false;
+	}
+
+	public static boolean canReachNpc(int playerX, int playerY, int height,
+									  int npcX, int npcY, int npcSize) {
+		if (canReachNpcMelee(playerX, playerY, height, npcX, npcY, npcSize)) {
+			return true;
+		}
+
+		int npcMaxX = npcX + npcSize - 1;
+		int npcMaxY = npcY + npcSize - 1;
+
+		if (playerX == npcX - 2 && playerY >= npcY && playerY <= npcMaxY) {
+			if ((getClipping(playerX, playerY, height) & 8) == 0
+					&& PathFinder.isProjectilePathClear(playerX, playerY, height, npcX, playerY)) {
+				return true;
+			}
+		}
+		if (playerX == npcMaxX + 2 && playerY >= npcY && playerY <= npcMaxY) {
+			if ((getClipping(playerX, playerY, height) & 0x80) == 0
+					&& PathFinder.isProjectilePathClear(playerX, playerY, height, npcMaxX, playerY)) {
+				return true;
+			}
+		}
+		if (playerY == npcY - 2 && playerX >= npcX && playerX <= npcMaxX) {
+			if ((getClipping(playerX, playerY, height) & 2) == 0
+					&& PathFinder.isProjectilePathClear(playerX, playerY, height, playerX, npcY)) {
+				return true;
+			}
+		}
+		if (playerY == npcMaxY + 2 && playerX >= npcX && playerX <= npcMaxX) {
+			if ((getClipping(playerX, playerY, height) & 0x20) == 0
+					&& PathFinder.isProjectilePathClear(playerX, playerY, height, playerX, npcMaxY)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	public static boolean canReachHalberd(int playerX, int playerY, int height,
+										  int npcX, int npcY, int npcSize) {
+		if (canReachNpcMelee(playerX, playerY, height, npcX, npcY, npcSize)) {
+			return true;
+		}
+		int npcMaxX = npcX + npcSize - 1;
+		int npcMaxY = npcY + npcSize - 1;
+		if (playerX >= npcX && playerX <= npcMaxX && playerY >= npcY && playerY <= npcMaxY) {
+			return false;
+		}
+		int closestX = Math.max(npcX, Math.min(playerX, npcMaxX));
+		int closestY = Math.max(npcY, Math.min(playerY, npcMaxY));
+		int dx = Math.abs(playerX - closestX);
+		int dy = Math.abs(playerY - closestY);
+		if (Math.max(dx, dy) <= 2) {
+			return PathFinder.isProjectilePathClear(playerX, playerY, height, closestX, closestY);
+		}
+		return false;
 	}
 
 }

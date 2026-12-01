@@ -55,7 +55,7 @@ public class LostCity {
 					"Swamp through the use of a Dramen staff, which I can craft", 8149);
 			client.getPacketSender().sendString(
 					"by obtaining logs from a Spirit Tree.", 8149);
-		} else if (client.lostCity == 3) {
+		} else if (client.lostCity >= 6) {
 			client.getPacketSender().sendString("Lost City", 8144);
 			client.getPacketSender().sendString(
 					"@str@I defeated the Spirit Tree", 8147);

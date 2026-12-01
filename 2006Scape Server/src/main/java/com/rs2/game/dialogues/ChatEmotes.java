@@ -19,6 +19,7 @@ public enum ChatEmotes {
 		DISTRESSED2(597),
 		ALMOST_CRYING(598),
 		BOWS_HEAD_SAD(598),
+		SAD_599(599),
 		DRUNK_LEFT(600),
 		DRUNK_RIGHT(601),
 		NOT_INTERESTED(602),
@@ -44,7 +45,7 @@ public enum ChatEmotes {
 		
 		private int animId;
 		
-		static int getAnimId(ChatEmotes ce) {
+		public static int getAnimId(ChatEmotes ce) {
 			return ce.animId;
 		}
 	}

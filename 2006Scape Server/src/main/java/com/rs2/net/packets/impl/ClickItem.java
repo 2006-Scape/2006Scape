@@ -285,7 +285,7 @@ public class ClickItem implements PacketType {
 			player.getItemAssistant().addItem(995, 450);
 			player.getItemAssistant().addItem(1639, 1);
 			player.getItemAssistant().addItem(1635, 1);
-			player.pirateTreasure = 6;
+			player.pirateTreasure = 4;
 			break;
 		}
 		

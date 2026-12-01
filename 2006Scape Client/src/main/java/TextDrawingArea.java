@@ -83,6 +83,40 @@ public final class TextDrawingArea extends DrawingArea {
 		textLeft(i, s, k, l - method384(s) / 2);
 	}
 
+	public void textLeftAlpha(int _color, String s, int _y, int _x, int alpha, boolean _shadow) {
+		if (s == null) {
+			return;
+		}
+		_y -= anInt1497;
+		int shadowAlpha = (alpha * 192) / 256;
+		for (int i1 = 0; i1 < s.length(); i1++) {
+			if (s.charAt(i1) == '@' && i1 + 4 < s.length() && s.charAt(i1 + 4) == '@') {
+				int j1 = getColorByName(s.substring(i1 + 1, i1 + 4));
+				if (j1 != -1) {
+					_color = j1;
+				}
+				i1 += 4;
+			} else {
+				char c = s.charAt(i1);
+				if (c != ' ') {
+					if (_shadow && shadowAlpha > 0) {
+						method394(shadowAlpha, _x + anIntArray1494[c] + 1, aByteArrayArray1491[c], anIntArray1492[c], _y + anIntArray1495[c] + 1, anIntArray1493[c], 0);
+					}
+					if (alpha >= 255) {
+						method392(aByteArrayArray1491[c], _x + anIntArray1494[c], _y + anIntArray1495[c], anIntArray1492[c], anIntArray1493[c], _color);
+					} else {
+						method394(alpha, _x + anIntArray1494[c], aByteArrayArray1491[c], anIntArray1492[c], _y + anIntArray1495[c], anIntArray1493[c], _color);
+					}
+				}
+				_x += anIntArray1496[c];
+			}
+		}
+	}
+
+	public void textCenterAlpha(int _color, String s, int _y, int _x, int alpha, boolean _shadow) {
+		textLeftAlpha(_color, s, _y, _x - getTextWidth(s) / 2, alpha, _shadow);
+	}
+
 	public void textCenterShadow(int _color, int _x, String s, int _y, boolean _shadow) {
 		textLeftShadow(_shadow, _x - getTextWidth(s) / 2, _color, s, _y);
 	}
@@ -309,6 +343,9 @@ public final class TextDrawingArea extends DrawingArea {
 	}
 
 	private void method392(byte abyte0[], int i, int j, int k, int l, int i1) {
+		if (i1 == 0) {
+			i1 = 1;
+		}
 		int j1 = i + j * DrawingArea.width;
 		int k1 = DrawingArea.width - k;
 		int l1 = 0;
@@ -385,6 +422,9 @@ public final class TextDrawingArea extends DrawingArea {
 	}
 
 	private void method394(int i, int j, byte abyte0[], int k, int l, int i1, int j1) {
+		if (j1 == 0) {
+			j1 = 1;
+		}
 		int k1 = j + l * DrawingArea.width;
 		int l1 = DrawingArea.width - k;
 		int i2 = 0;

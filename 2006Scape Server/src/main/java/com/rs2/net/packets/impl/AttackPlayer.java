@@ -27,7 +27,7 @@ public class AttackPlayer implements PacketType {
 		 **/
 		case ATTACK_PLAYER:
 			player.playerIndex = packet.readSignedWordBigEndian();
-			if (PlayerHandler.players[player.playerIndex] == null) {
+			if (player.playerIndex < 0 || player.playerIndex >= PlayerHandler.players.length || PlayerHandler.players[player.playerIndex] == null) {
 				break;
 			}
 			
@@ -40,7 +40,7 @@ public class AttackPlayer implements PacketType {
 				break;
 			}
 
-			if (player.autocastId > 0) {
+			if (player.autocastId >= 0) {
 				player.autocasting = true;
 			}
 
@@ -97,13 +97,12 @@ public class AttackPlayer implements PacketType {
 				}
 			}
 
-			if ((usingBow || player.autocasting) && player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[player.playerIndex].getX(), PlayerHandler.players[player.playerIndex].getY(), 6)) {
-				player.usingBow = true;
-				player.stopMovement();
-			}
-
-			if (usingOtherRangeWeapons && player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[player.playerIndex].getX(), PlayerHandler.players[player.playerIndex].getY(), 3)) {
-				player.usingRangeWeapon = true;
+			if (player.isUsingProjectileCombat() && player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[player.playerIndex].getX(), PlayerHandler.players[player.playerIndex].getY(), player.getAttackDistance())) {
+				if (usingBow) {
+					player.usingBow = true;
+				} else if (usingOtherRangeWeapons) {
+					player.usingRangeWeapon = true;
+				}
 				player.stopMovement();
 			}
 			if (!usingBow) {
@@ -113,11 +112,11 @@ public class AttackPlayer implements PacketType {
 				player.usingRangeWeapon = false;
 			}
 
-			if (!usingCross && !usingArrows && usingBow && player.playerEquipment[player.playerWeapon] < 4212 && player.playerEquipment[player.playerWeapon] > 4223) {
+			if (!usingCross && !usingArrows && usingBow && !RangeData.usingCrystalBow(player)) {
 				player.getPacketSender().sendMessage("You have run out of arrows!");
 				return;
 			}
-			if (RangeData.correctBowAndArrows(player) < player.playerEquipment[player.playerArrows]
+			if (RangeData.correctBowAndArrows(player) < RangeData.getBaseArrowId(player.playerEquipment[player.playerArrows])
 					&& CombatConstants.CORRECT_ARROWS
 					&& usingBow
 					&& !RangeData.usingCrystalBow(player)
@@ -135,10 +134,8 @@ public class AttackPlayer implements PacketType {
 			}
 			if (player.getCombatAssistant().checkReqs()) {
 				player.followPlayerId = player.playerIndex;
-				if (!player.usingMagic && !usingBow && !usingOtherRangeWeapons) {
-					player.followDistance = 1;
-					player.getPlayerAssistant().followPlayer();
-				}
+				player.followDistance = player.getAttackDistance();
+				player.getPlayerAssistant().followPlayer();
 			}
 			break;
 
@@ -158,7 +155,7 @@ public class AttackPlayer implements PacketType {
 
 			boolean teleother = CastOnOther.castOnOtherSpells(castingSpellId);
 
-			if (PlayerHandler.players[player.playerIndex] == null) {
+			if (player.playerIndex < 0 || player.playerIndex >= PlayerHandler.players.length || PlayerHandler.players[player.playerIndex] == null) {
 				break;
 			}
 

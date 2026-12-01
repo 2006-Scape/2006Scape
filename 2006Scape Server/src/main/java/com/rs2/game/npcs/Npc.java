@@ -35,6 +35,7 @@ public class Npc {
             combatLevel;
     public boolean applyDead, isDead, needRespawn, respawns, aggressive;
     public boolean walkingHome, underAttack;
+    public int walkingHomeStuckTicks;
     public int freezeTimer, attackTimer, killerId, killedBy, oldIndex,
             underAttackBy;
     public long lastDamageTaken;
@@ -49,6 +50,7 @@ public class Npc {
     public String forcedText;
     public boolean transformUpdateRequired = false, isTransformed = false;
     public int transformId;
+    public boolean teleported = false;
 
     public Npc(int _npcId, int _npcType) {
         npcId = _npcId;
@@ -217,8 +219,13 @@ public class Npc {
     }
 
     public int getNextWalkingDirection2() {
-        int dir;
-        dir = Misc.direction(absX, absY, absX + moveX, absY + moveY);
+        if (moveX == 0 && moveY == 0) {
+            return -1;
+        }
+        int dir = Misc.direction(absX, absY, absX + moveX, absY + moveY);
+        if (dir == -1) {
+            return -1;
+        }
         dir >>= 1;
         absX += moveX;
         absY += moveY;
@@ -340,29 +347,41 @@ public class Npc {
         focusPointX = -1;
         focusPointY = -1;
         turnUpdateRequired = false;
+        teleported = false;
     }
 
     public int getNextWalkingDirection() {
+        if (moveX == 0 && moveY == 0) {
+            return -1;
+        }
         int nextX = absX + moveX;
         int nextY = absY + moveY;
         int dir;
         dir = Misc.direction(absX, absY, absX + moveX, absY + moveY);
+        int mySize = getSize();
         for (Npc npc : NpcHandler.npcs) {
-            if (npc == null) {
+            if (npc == null || npc == this) {
                 continue;
             }
-            if (npc.absX == nextX && npc.absY == nextY
-                    && npc.heightLevel == heightLevel) {
-                return -1;
+            if (npc.heightLevel == heightLevel) {
+                int otherSize = npc.getSize();
+                if (nextX < npc.absX + otherSize && nextX + mySize > npc.absX
+                        && nextY < npc.absY + otherSize && nextY + mySize > npc.absY) {
+                    return -1;
+                }
             }
         }
         for (Player p : PlayerHandler.players) {
             if (p == null) {
                 continue;
             }
-            if (p.absX == nextX && p.absY == nextY
-                    && p.heightLevel == heightLevel) {
-                return -1;
+            if (p.heightLevel == heightLevel) {
+                boolean alreadyOverlapping = p.absX >= absX && p.absX < absX + mySize
+                        && p.absY >= absY && p.absY < absY + mySize;
+                if (!alreadyOverlapping && p.absX >= nextX && p.absX < nextX + mySize
+                        && p.absY >= nextY && p.absY < nextY + mySize) {
+                    return -1;
+                }
             }
         }
         if (dir == -1) {

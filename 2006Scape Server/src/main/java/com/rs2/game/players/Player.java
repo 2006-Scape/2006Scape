@@ -9,6 +9,7 @@ import com.rs2.game.content.combat.CombatAssistant;
 import com.rs2.game.content.combat.CombatConstants;
 import com.rs2.game.content.combat.Specials;
 import com.rs2.game.content.combat.magic.Enchanting;
+import com.rs2.game.content.combat.magic.MagicData;
 import com.rs2.game.content.combat.prayer.PrayerData;
 import com.rs2.game.content.combat.prayer.PrayerDrain;
 import com.rs2.game.content.combat.range.DwarfCannon;
@@ -37,6 +38,9 @@ import com.rs2.game.content.skills.smithing.SmithingInterface;
 import com.rs2.game.content.traveling.DesertCactus;
 import com.rs2.game.content.traveling.DesertHeat;
 import com.rs2.game.dialogues.DialogueHandler;
+import com.rs2.game.dialogues.factory.DialogueFactory;
+import com.rs2.game.dialogues.factory.Dialogue;
+import com.rs2.game.dialogues.factory.OptionDialogue;
 import com.rs2.game.globalworldobjects.DoubleGates;
 import com.rs2.game.globalworldobjects.GateHandler;
 import com.rs2.game.globalworldobjects.SingleGates;
@@ -46,7 +50,9 @@ import com.rs2.game.items.impl.Greegree.MonkeyData;
 import com.rs2.game.items.impl.PotionMixing;
 import com.rs2.game.items.impl.Teles;
 import com.rs2.game.npcs.Npc;
+import com.rs2.world.clip.PathFinder;
 import com.rs2.game.npcs.NpcActions;
+import com.rs2.game.npcs.NpcData;
 import com.rs2.game.npcs.NpcHandler;
 import com.rs2.game.npcs.impl.Pets;
 import com.rs2.game.objects.ObjectsActions;
@@ -61,6 +67,7 @@ import com.rs2.util.Misc;
 import com.rs2.util.Stream;
 import com.rs2.world.Boundary;
 import com.rs2.world.ObjectManager;
+import com.rs2.world.clip.Region;
 
 import io.netty.buffer.Unpooled;
 
@@ -122,6 +129,10 @@ public abstract class Player {
 	private final Slayer slayer = new Slayer(this);
 	private final PacketSender packetSender = new PacketSender(this);
 	private final DialogueHandler dialogues = new DialogueHandler(this);
+	private final DialogueFactory dialogueFactory = new DialogueFactory(this);
+	private final PlayerPluginData pluginData = new PlayerPluginData();
+	private Optional<Dialogue> dialogue = Optional.empty();
+	private Optional<OptionDialogue> optionDialogue = Optional.empty();
 	private final GnomeAgility gnomeStrongHold = new GnomeAgility(this);
 	private final WildernessAgility wildernessAgility = new WildernessAgility(this);
 	private final BarbarianAgility barbarianAgility = new BarbarianAgility(this);
@@ -317,6 +328,30 @@ public abstract class Player {
 
 	public DialogueHandler getDialogueHandler() {
 		return dialogues;
+	}
+
+	public DialogueFactory getDialogueFactory() {
+		return dialogueFactory;
+	}
+
+	public PlayerPluginData getPluginData() {
+		return pluginData;
+	}
+
+	public Optional<Dialogue> getDialogue() {
+		return dialogue;
+	}
+
+	public void setDialogue(Optional<Dialogue> dialogue) {
+		this.dialogue = dialogue;
+	}
+
+	public Optional<OptionDialogue> getOptionDialogue() {
+		return optionDialogue;
+	}
+
+	public void setOptionDialogue(Optional<OptionDialogue> optionDialogue) {
+		this.optionDialogue = optionDialogue;
 	}
 
 	public PacketSender getPacketSender() {
@@ -752,6 +787,10 @@ public abstract class Player {
 	 */
 	public static <E extends Event> void postGlobal(E event) {
 		eventProvider.post(null, event);
+	}
+
+	public static boolean postNpcTick(int index, Npc npc) {
+		return eventProvider.postNpcTick(index, npc);
 	}
 
 	/**
@@ -1389,7 +1428,7 @@ public abstract class Player {
 			canSpeak = true, ignoreFrog, ratdied2,
 			fishingWhirlPool, lostDuel, diedOnTut, storing, rope, rope2,
 			canWalkTutorial, closeTutorialInterface, isCrafting, showedUnfire,
-			showedFire, isPotCrafting, isFiremaking, playerIsFletching, milking,
+			showedFire, isPotCrafting, isFiremaking, playerIsFletching,
 			stopPlayerPacket, spiritTree, isSmelting,
 			isSmithing, hasPaid, canTeleport, magicCharge,
 			clickedVamp, allowFading, otherBank,
@@ -1400,14 +1439,14 @@ public abstract class Player {
 			randomEventsEnabled, debugMode, clickToTele = false;
 
 	public int votePoints, saveDelay, playerKilled, gertCat, restGhost,
-			romeojuliet, runeMist, lostCity, vampSlayer, cookAss, doricQuest, blackKnight, shieldArrav,
-			sheepShear, impsC, princeAli, randomActions,
+			romeojuliet, runeMist, lostCity, vampSlayer, doricQuest, blackKnight, shieldArrav,
+			sheepShear, impsC, princeAli, randomActions, questVarpVersion = 0,
 			totalPlayerDamageDealt, killedBy, lastChatId = 1, privateChat,
 			dialogueId, randomCoffin, newLocation, specEffect,
 			specBarId, attackLevelReq, defenceLevelReq, strengthLevelReq,
 			rangeLevelReq, magicLevelReq, slayerLevelReq, agilityLevelReq,
 			followPlayerId, skullTimer, nextChat = 0, talkingNpc = -1,
-			dialogueAction = 0, autocastId, followDistance, followNpcId,
+			dialogueAction = 0, autocastId = -1, followDistance, followNpcId,
 			barrageCount = 0, delayedDamage = 0, delayedDamage2 = 0,
 			pcPoints = 0, magePoints = 0, desertTreasure = 0, skillAmount,
 			lastArrowUsed = -1, autoRet = 1, pcDamage = 0, xInterfaceId = 0,
@@ -1423,7 +1462,7 @@ public abstract class Player {
 			newItem, newXp, doingHerb, herbAmount, treeX, treeY, lastH, easterEvent, ectoTokens,
 			cookingItem, smeltingItem, cookingObject, summonId, npcId2 = 0, leatherType = -1,
 			weightCarried, teleotherType, rockX, rockY, itemUsing, tzKekTimer,
-			bananas, flourAmount, grain, questPoints, questStages,
+			bananas, questPoints, questStages,
 			teleGrabItem, teleGrabX, teleGrabY, duelCount, underAttackBy,
 			underAttackBy2, wildLevel, teleTimer, respawnTimer, saveTimer = 0,
 			teleBlockLength, poisonDelay, slayerPoints, blackMarks,
@@ -1539,6 +1578,7 @@ public abstract class Player {
 
 	public String properName;
 	public int lastX, lastY;
+	public int prevX, prevY;
 	public int[] voidStatus = new int[5];
 	public int[] itemKeptId = new int[4];
 	public int[] pouches = new int[4];
@@ -1573,38 +1613,6 @@ public abstract class Player {
 			return npcs.get(Misc.random(npcs.size() - 1));
 		} else {
 			return null; // No near npcs :C
-		}
-	}
-
-	public boolean isAutoButton(int button) {
-		for (int j = 0; j < autocastIds.length; j += 2) {
-			if (autocastIds[j] == button) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	public int[] autocastIds = { 51133, 32, 51185, 33, 51091, 34, 24018, 35,
-			51159, 36, 51211, 37, 51111, 38, 51069, 39, 51146, 40, 51198, 41,
-			51102, 42, 51058, 43, 51172, 44, 51224, 45, 51122, 46, 51080, 47,
-			7038, 0, 7039, 1, 7040, 2, 7041, 3, 7042, 4, 7043, 5, 7044, 6,
-			7045, 7, 7046, 8, 7047, 9, 7048, 10, 7049, 11, 7050, 12, 7051, 13,
-			7052, 14, 7053, 15, 47019, 27, 47020, 25, 47021, 12, 47022, 13,
-			47023, 14, 47024, 15 };
-
-	// public String spellName = "Select Spell";
-	public void assignAutocast(int button) {
-		for (int j = 0; j < autocastIds.length; j++) {
-			if (autocastIds[j] == button) {
-				Client c = (Client) PlayerHandler.players[playerId];
-				autocasting = true;
-				autocastId = autocastIds[j + 1];
-				c.getPacketSender().sendConfig(108, 1);
-				c.getPacketSender().setSidebarInterface(0, 328);
-				c = null;
-				break;
-			}
 		}
 	}
 
@@ -2095,26 +2103,84 @@ public abstract class Player {
 		wQueueWritePtr = next;
 	}
 
+	public boolean isUsingMagic() {
+		return usingMagic || castingMagic || autocasting || autocastId >= 0 || spellId > 0;
+	}
+
+	public boolean isUsingBow() {
+		if (usingBow || RangeData.usingCrystalBow(this)) {
+			return true;
+		}
+		int weapon = playerEquipment[playerWeapon];
+		for (int bowId : RangeData.BOWS) {
+			if (weapon == bowId) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public boolean isUsingOtherRange() {
+		if (usingRangeWeapon) {
+			return true;
+		}
+		int weapon = playerEquipment[playerWeapon];
+		for (int otherRangeId : RangeData.OTHER_RANGE_WEAPONS) {
+			if (weapon == otherRangeId) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public boolean isUsingHally() {
+		return RangeData.usingHally(this);
+	}
+
+	public boolean isUsingProjectileCombat() {
+		return isUsingMagic() || isUsingBow() || isUsingOtherRange();
+	}
+
+	public boolean isMeleeCombat() {
+		return !isUsingProjectileCombat();
+	}
+
+	public int getAttackDistance() {
+		if (isUsingMagic()) {
+			return CombatConstants.MAGIC_ATTACK_DISTANCE;
+		}
+		if (isUsingBow()) {
+			return gatherRangeDistance(CombatConstants.BOW_DEFAULT_DISTANCE);
+		}
+		if (isUsingOtherRange()) {
+			return gatherRangeDistance(CombatConstants.OTHER_RANGE_DEFAULT_DISTANCE);
+		}
+		if (isUsingHally()) {
+			return CombatConstants.HALBERD_ATTACK_DISTANCE;
+		}
+		return CombatConstants.MELEE_ATTACK_DISTANCE;
+	}
+
 	public boolean checkRangeDistance() {
-		return (usingRangeWeapon || usingBow);
+		return isUsingOtherRange() || isUsingBow();
 	}
 
 	public int gatherRangeDistance(int distance) {
 		//dart (non long range)
-		if (usingRangeWeapon && RangeData.usingDart(this) && fightMode != 3) {
-			distance = 3;
+		if (isUsingOtherRange() && RangeData.usingDart(this) && fightMode != 3) {
+			distance = CombatConstants.DART_DEFAULT_DISTANCE;
 			//longbow (long range)
-		} else if (usingBow && fightMode == 3 && RangeData.usingLongbow(this)) {
-			distance = 10;
+		} else if (isUsingBow() && fightMode == 3 && RangeData.usingLongbow(this)) {
+			distance = CombatConstants.LONGBOW_LONGRANGE_DISTANCE;
 			//longbow (non long range)
-		} else if (usingBow && fightMode != 3 && RangeData.usingLongbow(this)) {
-			distance = RangeData.usingCrystalBow(this) ? 10 : 8;
+		} else if (isUsingBow() && fightMode != 3 && RangeData.usingLongbow(this)) {
+			distance = RangeData.usingCrystalBow(this) ? CombatConstants.CRYSTAL_BOW_DISTANCE : CombatConstants.LONGBOW_DEFAULT_DISTANCE;
 			//dart, knife, throwing axe (long range)
-		} else if (usingRangeWeapon && fightMode == 3) {
-			distance = RangeData.usingDart(this) ? 5 : 6;
+		} else if (isUsingOtherRange() && fightMode == 3) {
+			distance = RangeData.usingDart(this) ? CombatConstants.DART_LONGRANGE_DISTANCE : CombatConstants.THROWN_LONGRANGE_DISTANCE;
 			//short bow
-		} else if (usingBow && !RangeData.usingLongbow(this)) {
-			distance = fightMode == 3 ? 7 : 9;
+		} else if (isUsingBow() && !RangeData.usingLongbow(this)) {
+			distance = fightMode == 3 ? CombatConstants.SHORTBOW_LONGRANGE_DISTANCE : CombatConstants.SHORTBOW_DEFAULT_DISTANCE;
 		}
 		return distance;
 	}
@@ -2150,10 +2216,39 @@ public abstract class Player {
 			return -1;
 		}
 		dir >>= 1;
+
+		int targetNpc = npcIndex > 0 ? npcIndex : (followNpcId > 0 ? followNpcId : (clickNpcType > 0 ? npcClickIndex : 0));
+		if (targetNpc > 0 && targetNpc < NpcHandler.npcs.length && NpcHandler.npcs[targetNpc] != null) {
+			if (isMeleeCombat()) {
+				int nextX = absX + Misc.directionDeltaX[dir];
+				int nextY = absY + Misc.directionDeltaY[dir];
+				if (!NpcData.inNpc(targetNpc, absX, absY) && NpcData.inNpc(targetNpc, nextX, nextY)) {
+					resetWalkingQueue();
+					return -1;
+				}
+			} else if (npcIndex > 0 && targetNpc == npcIndex) {
+				Npc npc = NpcHandler.npcs[targetNpc];
+				int targetX = Math.max(npc.getX(), Math.min(absX, npc.getX() + npc.getSize() - 1));
+				int targetY = Math.max(npc.getY(), Math.min(absY, npc.getY() + npc.getSize() - 1));
+				if (NpcData.goodDistanceNpc(targetNpc, absX, absY, getAttackDistance())
+						&& PathFinder.isProjectilePathClear(absX, absY, heightLevel, targetX, targetY)) {
+					resetWalkingQueue();
+					return -1;
+				}
+			}
+		}
+
+		int nextStepX = absX + Misc.directionDeltaX[dir];
+		int nextStepY = absY + Misc.directionDeltaY[dir];
+		if (!Region.canMove(absX, absY, nextStepX, nextStepY, heightLevel, 1, 1)) {
+			resetWalkingQueue();
+			return -1;
+		}
+
+		prevX = absX;
+		prevY = absY;
 		currentX += Misc.directionDeltaX[dir];
 		currentY += Misc.directionDeltaY[dir];
-		/*if (!Region.canMove(absX, absY, (absX + Misc.directionDeltaX[dir]), (absY + Misc.directionDeltaY[dir]), heightLevel, 1, 1))
-			return -1;*/
 		absX += Misc.directionDeltaX[dir];
 		absY += Misc.directionDeltaY[dir];
 		updateWalkEntities();
@@ -2205,6 +2300,8 @@ public abstract class Player {
 			if (heightLevel != newHeight)
 				GameEngine.itemHandler.reloadItems(this);
 			heightLevel = newHeight;
+			prevX = absX;
+			prevY = Region.canMove(absX, absY, absX, absY - 1, heightLevel, 1, 1) ? absY - 1 : absY;
 			resetWalkingQueue();
 
 			teleportToX = teleportToY = teleHeight = -1;

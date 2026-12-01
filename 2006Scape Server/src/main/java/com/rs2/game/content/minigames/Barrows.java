@@ -94,12 +94,21 @@ public class Barrows {
 			c.getDialogueHandler().sendDialogues(1007, c.npcType);
 		} else if (c.absX == 3005 && c.absY == 3376) {
 			c.getDialogueHandler().sendDialogues(1007, c.npcType);
-		} else if (c.absX == 2999 && c.absY == 3383 && c.pirateTreasure == 4) {
-			NpcHandler.spawnNpc(c, 1217, c.absX + Misc.random(1), c.absY + Misc.random(1), c.heightLevel, 0, 10, 2, 5, 5, true, true);
-			c.getDialogueHandler().sendNpcChat1("First moles, now this! Take this, vanda!", c.talkingNpc, "Gardener");
-			c.pirateTreasure = 5;
-		} else if (c.absX == 2999 && c.absY == 3383 && c.pirateTreasure == 5) {
+		} else if (c.absX == 2999 && c.absY == 3383 && c.pirateTreasure == 3) {
+			boolean gardenerAlive = false;
+			for (int i = 0; i < NpcHandler.MAX_NPCS; i++) {
+				if (NpcHandler.npcs[i] != null && !NpcHandler.npcs[i].isDead && NpcHandler.npcs[i].npcType == 1217 && NpcHandler.npcs[i].spawnedBy == c.playerId) {
+					gardenerAlive = true;
+					break;
+				}
+			}
+			if (!gardenerAlive && !c.clickedVamp) {
+				NpcHandler.spawnNpc(c, 1217, c.absX + Misc.random(1), c.absY + Misc.random(1), c.heightLevel, 0, 10, 2, 5, 5, true, true);
+				c.getDialogueHandler().sendNpcChat1("First moles, now this! Take this, vanda!", c.talkingNpc, "Gardener");
+				c.clickedVamp = true;
+			} else {
 				QuestRewards.pirateFinish(c);
+			}
 		} else {
 			c.getPacketSender().sendMessage("You don't find anything...");
 		}
@@ -157,7 +166,7 @@ public class Barrows {
 				}
 				c.getPacketSender().closeAllWindows();
 			} else if (c.barrowsKillCount == 5) {
-				NpcHandler.spawnNpc(c, 2026, c.getX(), c.getY()-1, 3, 0, 120, 25, 200, 200, true, true);
+				NpcHandler.spawnNpc(c, 2026, c.getX()-1, c.getY(), 3, 0, 120, 25, 200, 200, true, true);
 				c.getPacketSender().closeAllWindows();
 			} else if (c.barrowsKillCount > 5) {
 					c.getPlayerAssistant().movePlayer(3551, 9694, 0);

@@ -1,7 +1,6 @@
 package com.rs2.game.content.quests;
 
 import com.rs2.game.content.quests.impl.BlackKnightsFortress;
-import com.rs2.game.content.quests.impl.CooksAssistant;
 import com.rs2.game.content.quests.impl.DoricsQuest;
 import com.rs2.game.content.quests.impl.GertrudesCat;
 import com.rs2.game.content.quests.impl.ImpCatcher;
@@ -16,6 +15,7 @@ import com.rs2.game.content.quests.impl.VampyreSlayer;
 import com.rs2.game.content.quests.impl.WitchsPotion;
 import com.rs2.game.content.quests.impl.LostCity;
 import com.rs2.game.players.Player;
+import com.rs2.event.impl.QuestStatusEvent;
 
 /**
  * Quest Assistant
@@ -24,18 +24,19 @@ import com.rs2.game.players.Player;
 
 public class QuestAssistant {
 
-	public static final int MAXIMUM_QUESTPOINTS = 26;
+	public static final int MAXIMUM_QUESTPOINTS = 30;
+	public static final String STAGE_KEY = "stage";
 
 	public static void sendStages(Player player) {
 		player.getPacketSender().sendString("QP: " + player.questPoints + " ", 3985);
 		for (Quests quests : Quests.values()) {
-			if (!quests.questStatus() && quests.getStringId() > 0) {
+			if (!quests.isImplemented() && quests.getStringId() > 0) {
 				player.getPacketSender().sendString("", quests.getStringId());
 			}
 		}
 		if (player.pirateTreasure == 0) {
 			player.getPacketSender().sendString("Pirate's Treasure", 7341);
-		} else if (player.pirateTreasure == 6) {
+		} else if (player.pirateTreasure >= 4) {
 			player.getPacketSender().sendString("@gre@Pirate's Treasure", 7341);
 		} else {
 			player.getPacketSender().sendString("@yel@Pirate's Treasure", 7341);
@@ -49,23 +50,23 @@ public class QuestAssistant {
 		}
 		if (player.romeojuliet == 0) {
 			player.getPacketSender().sendString("Romeo and Juliet", 7343);
-		} else if (player.romeojuliet < 9) {
+		} else if (player.romeojuliet < 100) {
 			player.getPacketSender().sendString("@yel@Romeo and Juliet",
 					7343);
-		} else if (player.romeojuliet >= 9) {
+		} else if (player.romeojuliet >= 100) {
 			player.getPacketSender().sendString("@gre@Romeo and Juliet",
 					7343);
 		}
 		if (player.vampSlayer == 0) {
 			player.getPacketSender().sendString("Vampyre Slayer", 7347);
-		} else if (player.vampSlayer == 5) {
+		} else if (player.vampSlayer >= 3) {
 			player.getPacketSender().sendString("@gre@Vampyre Slayer", 7347);
 		} else {
 			player.getPacketSender().sendString("@yel@Vampyre Slayer", 7347);
 		}
 		if (player.doricQuest == 0) {
 			player.getPacketSender().sendString("Doric's Quest", 7336);
-		} else if (player.doricQuest == 3) {
+		} else if (player.doricQuest >= 100) {
 			player.getPacketSender().sendString("@gre@Doric's Quest", 7336);
 		} else {
 			player.getPacketSender().sendString("@yel@Doric's Quest", 7336);
@@ -86,60 +87,68 @@ public class QuestAssistant {
 		}
 		if (player.gertCat == 0) {
 			player.getPacketSender().sendString("Gertrudes Cat", 7360);
-		} else if (player.gertCat == 7) {
+		} else if (player.gertCat >= 6) {
 			player.getPacketSender().sendString("@gre@Gertrudes Cat", 7360);
 		} else {
 			player.getPacketSender().sendString("@yel@Gertrudes Cat", 7360);
 		}
 		if (player.sheepShear == 0) {
 			player.getPacketSender().sendString("Sheep Shearer", 7344);
-		} else if (player.sheepShear == 2) {
+		} else if (player.sheepShear >= 21) {
 			player.getPacketSender().sendString("@gre@Sheep Shearer", 7344);
 		} else {
 			player.getPacketSender().sendString("@yel@Sheep Shearer", 7344);
 		}
 		if (player.runeMist == 0) {
 			player.getPacketSender().sendString("Rune Mysteries", 7335);
-		} else if (player.runeMist == 4) {
+		} else if (player.runeMist >= 6) {
 			player.getPacketSender().sendString("@gre@Rune Mysteries", 7335);
 		} else {
 			player.getPacketSender().sendString("@yel@Rune Mysteries", 7335);
 		}
 		if (player.knightS == 0) {
 			player.getPacketSender().sendString("The Knight's Sword", 7346);
-		} else if (player.knightS < 9) {
+		} else if (player.knightS < 7) {
 			player.getPacketSender().sendString("@yel@The Knight's Sword", 7346);
-		} else if (player.knightS == 9) {
+		} else if (player.knightS >= 7) {
 			player.getPacketSender().sendString("@gre@The Knight's Sword", 7346);
-		}
-		if (player.cookAss == 0) {
-			player.getPacketSender().sendString("Cook's Assistant", 7333);
-		} else if (player.cookAss == 3) {
-			player.getPacketSender().sendString("@gre@Cook's Assistant", 7333);
-		} else if (player.cookAss > 0 && player.cookAss < 3) {
-			player.getPacketSender().sendString("@yel@Cook's Assistant", 7333);
 		}
 		if (player.blackKnight == 0) {
 			player.getPacketSender().sendString("Black Knights' Fortress", 7332);
-		} else if (player.blackKnight == 3) {
+		} else if (player.blackKnight >= 4) {
 			player.getPacketSender().sendString("@gre@Black Knights' Fortress", 7332);
 		} else {
 			player.getPacketSender().sendString("@yel@Black Knights' Fortress", 7332);
 		}
 		if (player.shieldArrav == 0) {
 			player.getPacketSender().sendString("Shield of Arrav", 7345);
-		} else if (player.shieldArrav == 8) {
+		} else if (player.shieldArrav >= 7) {
 			player.getPacketSender().sendString("@gre@Shield of Arrav", 7345);
 		} else {
 			player.getPacketSender().sendString("@yel@Shield of Arrav", 7345);
 		}
 		if (player.lostCity == 0) {
 			player.getPacketSender().sendString("Lost City", 7367);
-		} else if (player.lostCity == 3) {
+		} else if (player.lostCity >= 6) {
 			player.getPacketSender().sendString("@gre@Lost City", 7367);
 		} else {
 			player.getPacketSender().sendString("@yel@Lost City", 7367);
 		}
+		player.getPacketSender().sendConfig(71, player.pirateTreasure);
+		player.getPacketSender().sendConfig(67, player.witchspot);
+		player.getPacketSender().sendConfig(144, player.romeojuliet);
+		player.getPacketSender().sendConfig(178, player.vampSlayer);
+		player.getPacketSender().sendConfig(31, player.doricQuest);
+		player.getPacketSender().sendConfig(107, player.restGhost);
+		player.getPacketSender().sendConfig(160, player.impsC);
+		player.getPacketSender().sendConfig(180, player.gertCat);
+		player.getPacketSender().sendConfig(179, player.sheepShear);
+		player.getPacketSender().sendConfig(63, player.runeMist);
+		player.getPacketSender().sendConfig(122, player.knightS);
+		player.getPacketSender().sendConfig(130, player.blackKnight);
+		player.getPacketSender().sendConfig(145, player.shieldArrav);
+		player.getPacketSender().sendConfig(147, player.lostCity);
+		player.post(new QuestStatusEvent());
 	}
 
 	public enum Quests {
@@ -169,7 +178,7 @@ public class QuestAssistant {
 		DEATH(32246, 8438, "Death Plateau", false), 
 		CREATURE(47097, 12129, "Creature of Fenkenstrain", false), 
 		DESERT_TREASURE(50052, 12852, "Desert Treasure", false), 
-		DRUDIC_RITUAL(28187, 7355, "Drudic Ritual", false), 
+		DRUDIC_RITUAL(28187, 7355, "Druidic Ritual", true), 
 		DWARF_CANNON(28188, 7356, "Dwarf Cannon", false), 
 		EADGARS_RUSE(33231, 8679, "Eadgars Ruse", false), 
 		DEVIOUS(61225, 15841, "Devious Minds", false), 
@@ -250,21 +259,21 @@ public class QuestAssistant {
 
 		private final int button, string;
 		private final String name;
-		private final boolean questStatus;
+		private final boolean implemented;
 
-		private Quests(final int button, final int string, final String name, final boolean questStatus) {
+		private Quests(final int button, final int string, final String name, final boolean implemented) {
 			this.button = button;
 			this.name = name;
 			this.string = string;
-			this.questStatus = questStatus;
+			this.implemented = implemented;
 		}
 		
 		public int getStringId() {
 			return string;
 		}
 		
-		public boolean questStatus() {
-			return questStatus;
+		public boolean isImplemented() {
+			return implemented;
 		}
 
 		public int getButton() {
@@ -288,9 +297,6 @@ public class QuestAssistant {
 	public static void questButtons(Player player, int buttonId) {
 		switch (buttonId) {
 
-		case 28165:
-			CooksAssistant.showInformation(player);
-			break;
 		case 28167:
 			RuneMysteries.showInformation(player);
 			break;
@@ -336,8 +342,9 @@ public class QuestAssistant {
 
 
 		default:
-			if (Quests.forButton(buttonId) != null) {
-				player.getPacketSender().sendMessage("The quest " + Quests.forButton(buttonId).getName() + " is currently disabled.");
+			Quests quest = Quests.forButton(buttonId);
+			if (quest != null && !quest.isImplemented()) {
+				player.getPacketSender().sendMessage("The quest " + quest.getName() + " is currently disabled.");
 			}
 			break;
 		}

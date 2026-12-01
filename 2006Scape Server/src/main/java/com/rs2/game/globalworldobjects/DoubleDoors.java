@@ -14,6 +14,9 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import com.rs2.world.clip.Region;
+
+import static com.rs2.game.content.StaticObjectList.*;
 
 /**
  * @author Killamess
@@ -37,15 +40,24 @@ public class DoubleDoors {
         doorFile = new File(file);
     }
 
-    private DoubleDoors getDoor(int id, int x, int y, int z) {
+    public DoubleDoors getDoor(int id, int x, int y, int z) {
         for (DoubleDoors d : doors) {
-            if (d.doorId == id) {
-                if (d.x == x && d.y == y && d.z == z) {
+            if ((d.doorId == id || d.originalId == id) && d.z == z) {
+                if ((d.x == x && d.y == y) || (d.originalX == x && d.originalY == y)) {
                     return d;
                 }
             }
         }
         return null;
+    }
+
+    public boolean canReachDoor(Player player, int id, int x, int y, int z) {
+        DoubleDoors d = getDoor(id, x, y, z);
+        if (d == null) {
+            return false;
+        }
+        return player.distanceToPoint(d.x, d.y) <= 1
+                || player.distanceToPoint(d.originalX, d.originalY) <= 1;
     }
 
     public boolean handleDoor(Player player, int id, int x, int y, int z) {
@@ -55,6 +67,9 @@ public class DoubleDoors {
             //System.out.println("Door: " + id + " null debug at x: " + x + " y: " + y + ".");
             //GameEngine.objectHandler.placeObject(new Objects(-1, x, y, z, 0, 0, 0));
             return true;
+        }
+        if (!canReachDoor(player, id, x, y, z)) {
+            return false;
         }
         if (doorClicked.doorId > 15000) {
             //	System.out.println("Door: " + id + " clicking debug x: " + x + " y: " + y + ".");
@@ -85,8 +100,9 @@ public class DoubleDoors {
                     changeRightDoor(eastDoor);
                 }
             } else if (doorClicked.originalFace == 2) {
-                DoubleDoors lowerDoor = getDoor(id - 3, x, y + 1, z);
-                DoubleDoors upperDoor = getDoor(id + 3, x, y - 1, z);
+                int step = isAdjacentDoubleDoorId(id) ? ADJACENT_PAIR_STEP : DEFAULT_PAIR_STEP;
+                DoubleDoors lowerDoor = getDoor(id - step, x, y + 1, z);
+                DoubleDoors upperDoor = getDoor(id + step, x, y - 1, z);
                 if (lowerDoor != null) {
                     changeLeftDoor(lowerDoor);
                     changeRightDoor(doorClicked);
@@ -175,6 +191,7 @@ public class DoubleDoors {
                 xAdjustment = -1;
             }
         }
+        Region.removeObject(d.doorId, d.x, d.y, d.z, 0, d.currentFace);
         if (xAdjustment != 0 || yAdjustment != 0) {
             GameEngine.objectHandler.placeObject(new Objects(-1, d.x, d.y, d.z, 0, 0, 0));
         }
@@ -186,20 +203,10 @@ public class DoubleDoors {
             d.x = d.originalX;
             d.y = d.originalY;
         }
-        if (d.doorId == d.originalId) {
-            if (d.open == 0) {
-                d.doorId += 1;
-            } else if (d.open == 1) {
-                d.doorId -= 1;
-            }
-        } else if (d.doorId != d.originalId) {
-            if (d.open == 0) {
-                d.doorId = d.originalId;
-            } else if (d.open == 1) {
-                d.doorId = d.originalId;
-            }
-        }
-        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.x, d.y, d.z, getNextLeftFace(d), 0, 0));
+        updateDoorId(d);
+        int nextFace = getNextLeftFace(d);
+        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.x, d.y, d.z, nextFace, 0, 0));
+        Region.addObject(d.doorId, d.x, d.y, d.z, 0, nextFace, false);
     }
 
     private int getNextLeftFace(DoubleDoors d) {
@@ -258,6 +265,7 @@ public class DoubleDoors {
                 xAdjustment = -1;
             }
         }
+        Region.removeObject(d.doorId, d.x, d.y, d.z, 0, d.currentFace);
         if (xAdjustment != 0 || yAdjustment != 0) {
             GameEngine.objectHandler.placeObject(new Objects(-1, d.x, d.y, d.z, 0, 0, 0));
         }
@@ -269,20 +277,10 @@ public class DoubleDoors {
             d.x = d.originalX;
             d.y = d.originalY;
         }
-        if (d.doorId == d.originalId) {
-            if (d.open == 0) {
-                d.doorId += 1;
-            } else if (d.open == 1) {
-                d.doorId -= 1;
-            }
-        } else if (d.doorId != d.originalId) {
-            if (d.open == 0) {
-                d.doorId = d.originalId;
-            } else if (d.open == 1) {
-                d.doorId = d.originalId;
-            }
-        }
-        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.x, d.y, d.z, getNextRightFace(d), 0, 0));
+        updateDoorId(d);
+        int nextFace = getNextRightFace(d);
+        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.x, d.y, d.z, nextFace, 0, 0));
+        Region.addObject(d.doorId, d.x, d.y, d.z, 0, nextFace, false);
     }
 
     private int getNextRightFace(DoubleDoors d) {
@@ -348,6 +346,28 @@ public class DoubleDoors {
             }
         }
         return false;
+    }
+
+    private static final int ADJACENT_PAIR_STEP = 1;
+    private static final int DEFAULT_PAIR_STEP = 3;
+    private static final int ADJACENT_OPEN_ID_STEP = 2;
+    private static final int DEFAULT_OPEN_ID_STEP = 1;
+
+    private static boolean isAdjacentDoubleDoorId(int id) {
+        return id == DOOR_14751 || id == DOOR_14752 || id == DOOR_14753 || id == DOOR_14754;
+    }
+
+    private static void updateDoorId(DoubleDoors d) {
+        int idStep = isAdjacentDoubleDoorId(d.originalId) ? ADJACENT_OPEN_ID_STEP : DEFAULT_OPEN_ID_STEP;
+        if (d.doorId == d.originalId) {
+            if (d.open == 0) {
+                d.doorId += idStep;
+            } else if (d.open == 1) {
+                d.doorId -= idStep;
+            }
+        } else {
+            d.doorId = d.originalId;
+        }
     }
 
     //Have not found any others yet. Maybe only 1 type of double

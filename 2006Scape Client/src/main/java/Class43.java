@@ -2,7 +2,7 @@
 // Jad home page: http://www.kpdus.com/jad.html
 // Decompiler options: packimports(3) 
 
-final class Class43 {
+public final class Class43 {
 
 	public Class43(int i, int j, int k, int l, int i1, int j1, boolean flag) {
 		aBoolean721 = true;
@@ -15,11 +15,12 @@ final class Class43 {
 		aBoolean721 = flag;
 	}
 
-	final int anInt716;
-	final int anInt717;
-	final int anInt718;
-	final int anInt719;
-	final int anInt720;
-	boolean aBoolean721;
-	final int anInt722;
+	public final int anInt716;
+	public final int anInt717;
+	public final int anInt718;
+	public final int anInt719;
+	public final int anInt720;
+	public boolean aBoolean721;
+	public final int anInt722;
+	public boolean isOverlay = false;
 }

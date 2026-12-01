@@ -33,7 +33,7 @@ public class BlackKnightsFortress {
             client.getPacketSender().sendString("@str@I've killed 30 Black Knights", 8148);
             client.getPacketSender().sendString("@str@and given Sir Amik Varze his items.", 8149);
             client.getPacketSender().sendString("I should go speak to Sir Amik Varze.", 8150);
-        } else if (client.blackKnight == 3) {
+        } else if (client.blackKnight >= 4) {
             client.getPacketSender().sendString("@str@I talked to Sir Amik Varze.", 8147);
             client.getPacketSender().sendString("@str@I've killed 30 Black Knights", 8148);
             client.getPacketSender().sendString("@str@and given Sir Amik Varze his items.", 8149);

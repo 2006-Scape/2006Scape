@@ -30,6 +30,7 @@ import com.rs2.game.players.PlayerHandler;
 import com.rs2.util.Misc;
 import com.rs2.world.Boundary;
 import com.rs2.world.clip.PathFinder;
+import com.rs2.world.clip.Region;
 
 import static com.rs2.game.content.StaticNpcList.*;
 
@@ -396,32 +397,45 @@ public class CombatAssistant {
 			Npc npc = NpcHandler.npcs[i];
 			int targetX = Math.max(npc.getX(), Math.min(player.getX(), npc.getX() + npc.getSize() - 1));
 			int targetY = Math.max(npc.getY(), Math.min(player.getY(), npc.getY() + npc.getSize() - 1));
-			if (!PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, targetX, targetY)) {
+			boolean projectile = player.isUsingProjectileCombat();
+			if (projectile && !PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, targetX, targetY)) {
+				if (!player.isMoving && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
+					player.getPacketSender().sendMessage("I can't reach that.");
+					player.stopMovement();
+					resetPlayerAttack();
+					player.getPlayerAssistant().resetFollow();
+				}
 				return;
 			}
 
 			/**
 			 * Processing the npc attack distances
 			 */
-			//distance 1 = melee [good]
-			//distance 2 = hally [good]
-			//distance 3 = darts, long range = 5 [good]
-			//distance 4 = knifes, axes, long range = 6 [good]
-			//distance 7 = shortbow, mode = normal, long range = 9 [good]
-			//distance 9 = longbow, long range = 10 [good]
-			//distance = 10 = crystal bow, both modes [good]
-			boolean inMelee = NpcData.goodDistanceNpc(i, player.getX(), player.getY(), 1)
-					&& (npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY());
-			if (!NpcData.goodDistanceNpc(i, player.getX(), player.getY(), 2) && RangeData.usingHally(player) && !player.usingRangeWeapon && !player.usingBow && !player.usingMagic
-					|| !NpcData.goodDistanceNpc(i, player.getX(), player.getY(), 4) && player.usingRangeWeapon && !player.usingBow && !player.usingMagic
-					|| !inMelee && !player.usingRangeWeapon && !RangeData.usingHally(player) && !player.usingBow && !player.usingMagic
-					|| !NpcData.goodDistanceNpc(i, player.getX(), player.getY(), 7) && (player.usingBow || player.usingMagic)) {
-				return;
-			} else {
-				if (player.usingMagic || player.usingBow || player.usingRangeWeapon) {
-					player.followNpcId = 0;
+			boolean isMelee = player.isMeleeCombat();
+			if (isMelee) {
+				int reachDist = player.isUsingHally() ? player.getAttackDistance() : 1;
+				boolean inMelee = NpcData.goodDistanceNpc(i, player.getX(), player.getY(), reachDist)
+						&& (player.isUsingHally()
+								? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())
+								: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize()));
+				if (!inMelee) {
+					return;
+				} else {
+					player.stopMovement();
 				}
-				player.stopMovement();
+			} else {
+				int attackDist = player.getAttackDistance();
+				if (!NpcData.goodDistanceNpc(i, player.getX(), player.getY(), attackDist)) {
+					if (!player.isMoving && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
+						player.getPacketSender().sendMessage("I can't reach that.");
+						player.stopMovement();
+						resetPlayerAttack();
+						player.getPlayerAssistant().resetFollow();
+					}
+					return;
+				} else {
+					player.stopMovement();
+				}
 			}
 		}
 	}
@@ -440,21 +454,28 @@ public class CombatAssistant {
 				return;
 			}
 
-			boolean projectile = player.usingBow || player.usingMagic || player.usingRangeWeapon;
+			boolean projectile = player.isUsingProjectileCombat();
 			if (projectile && !PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].absX, PlayerHandler.players[i].absY)) {
 				return;
+			}
+
+			if (player.isMeleeCombat()) {
+				boolean canReachMelee = player.isUsingHally()
+						? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1)
+						: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1);
+				if (!canReachMelee) {
+					return;
+				}
 			}
 
 			/**
 			 * Processing the player attacking distances
 			 */
-			if (!player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 4) && player.usingRangeWeapon && !player.usingBow && !player.usingMagic 
-					|| !player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 2) && !player.usingRangeWeapon 	&& RangeData.usingHally(player) && !player.usingBow && !player.usingMagic
-					|| !player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), getRequiredDistance()) && !player.usingRangeWeapon && !RangeData.usingHally(player) 	&& !player.usingBow && !player.usingMagic
-					|| !player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 10) && (player.usingBow || player.usingMagic)) {
+			int dist = player.isMeleeCombat() ? getRequiredDistance() : player.getAttackDistance();
+			if (!player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), dist)) {
 				return;
 			} else {
-				if (player.usingMagic || player.usingBow || player.usingRangeWeapon) {
+				if (player.isUsingProjectileCombat()) {
 					player.followPlayerId = 0;
 				}
 				player.stopMovement();
@@ -487,7 +508,7 @@ public class CombatAssistant {
 			if (!SlayerRequirements.itemNeededSlayer(player, i) || !player.getSlayer().canAttackNpc(i)) {
 				return;
 			}
-			if (NpcHandler.npcs[i].npcType == COUNT_DRAYNOR && player.vampSlayer > 2) {
+			if (NpcHandler.npcs[i].npcType == COUNT_DRAYNOR && player.vampSlayer >= 2) {
 				if (!player.getItemAssistant().playerHasItem(1549, 1) || !player.getItemAssistant().playerHasItem(2347, 1)) {
 					player.getPacketSender().sendMessage("You need a stake and hammer to attack count draynor.");
 					resetPlayerAttack();
@@ -527,10 +548,15 @@ public class CombatAssistant {
 
 			player.followNpcId = i;
 			player.followPlayerId = 0;
-			boolean inMelee = NpcData.goodDistanceNpc(i, player.getX(), player.getY(), 1)
-					&& (npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY());
-			if (!player.usingRangeWeapon && !RangeData.usingHally(player) && !player.usingBow && !player.usingMagic && inMelee) {
-				player.stopMovement();
+			int reachDist = player.isUsingHally() ? player.getAttackDistance() : 1;
+			boolean inMelee = NpcData.goodDistanceNpc(i, player.getX(), player.getY(), reachDist)
+					&& (player.isUsingHally()
+							? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())
+							: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize()));
+			if (player.isMeleeCombat()) {
+				if (inMelee) {
+					player.stopMovement();
+				}
 			}
 			if (player.attackTimer <= 0) {
 				player.usingBow = false;
@@ -574,22 +600,18 @@ public class CombatAssistant {
 
 				int targetX = Math.max(npc.getX(), Math.min(player.getX(), npc.getX() + npc.getSize() - 1));
 				int targetY = Math.max(npc.getY(), Math.min(player.getY(), npc.getY() + npc.getSize() - 1));
-				if (!PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, targetX, targetY)) {
+				boolean projectile = player.isUsingProjectileCombat();
+				if (projectile && !PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, targetX, targetY)) {
 					return;
 				}
 
 				/**
 				 * Distances for attacking npcs
 				 */
-				if (!NpcData.goodDistanceNpc(i, player.getX(), player.getY(), 2) && RangeData.usingHally(player) && !player.usingRangeWeapon && !player.usingBow && !player.usingMagic
-						|| !NpcData.goodDistanceNpc(i, player.getX(), player.getY(), 4) && player.usingRangeWeapon && !player.usingBow && !player.usingMagic
-						|| !inMelee && !player.usingRangeWeapon && !RangeData.usingHally(player) && !player.usingBow && !player.usingMagic
-						|| !NpcData.goodDistanceNpc(i, player.getX(), player.getY(), 8) && (player.usingBow || player.usingMagic)) {
+				if (!NpcData.goodDistanceNpc(i, player.getX(), player.getY(), player.getAttackDistance())
+						|| (player.isMeleeCombat() && !inMelee)) {
 					return;
 				} else {
-					if (player.usingMagic || player.usingBow || player.usingRangeWeapon) {
-						player.followNpcId = 0;
-					}
 					player.stopMovement();
 				}
 
@@ -603,7 +625,7 @@ public class CombatAssistant {
 					player.npcIndex = 0;
 					return;
 				}
-				if (RangeData.correctBowAndArrows(player) < player.playerEquipment[player.playerArrows] && CombatConstants.CORRECT_ARROWS && player.usingBow && !RangeData.usingCrystalBow(player) && player.playerEquipment[player.playerWeapon] != 9185) {
+				if (RangeData.correctBowAndArrows(player) < RangeData.getBaseArrowId(player.playerEquipment[player.playerArrows]) && CombatConstants.CORRECT_ARROWS && player.usingBow && !RangeData.usingCrystalBow(player) && player.playerEquipment[player.playerWeapon] != 9185) {
 					player.getItemAssistant();
 					player.getItemAssistant();
 					player.getPacketSender().sendMessage("You can't use " + DeprecatedItems.getItemName(player.playerEquipment[player.playerArrows]).toLowerCase() + "s with a " + DeprecatedItems.getItemName(player.playerEquipment[player.playerWeapon]).toLowerCase() + ".");
@@ -620,7 +642,7 @@ public class CombatAssistant {
 				/**
 				 * Don't run up to player if using hally, set distance to 2
 				 */
-				if (player.usingBow || player.usingMagic || player.usingRangeWeapon || NpcData.goodDistanceNpc(i, player.getX(), player.getY(), 2) && RangeData.usingHally(player) || inMelee) {
+				if (player.isUsingProjectileCombat() || inMelee) {
 					player.stopMovement();
 				}
 				if (!checkMagicReqs(player.spellId)) {
@@ -678,11 +700,10 @@ public class CombatAssistant {
 					}
 					player.lastArrowUsed = player.playerEquipment[player.playerArrows];
 					player.lastWeaponUsed = player.playerEquipment[player.playerWeapon];
-					player.gfx100(RangeData.getRangeStartGFX(player));
 					player.hitDelay = getHitDelay();
 					player.projectileStage = 1;
 					player.oldNpcIndex = i;
-					if (player.playerEquipment[player.playerWeapon] >= 4212 && player.playerEquipment[player.playerWeapon] <= 4223) {
+					if (RangeData.usingCrystalBow(player)) {
 						player.rangeItemUsed = player.playerEquipment[player.playerWeapon];
 						player.crystalBowArrowCount++;
 						player.lastArrowUsed = 0;
@@ -690,6 +711,7 @@ public class CombatAssistant {
 						player.rangeItemUsed = player.playerEquipment[player.playerArrows];
 						player.getItemAssistant().deleteArrow();
 					}
+					player.gfx100(RangeData.getRangeStartGFX(player));
 					fireProjectileNpc();
 				}
 
@@ -732,6 +754,7 @@ public class CombatAssistant {
 					player.spellId = 0;
 					if (!player.autocasting) {
 						player.npcIndex = 0;
+						player.followNpcId = 0;
 					}
 				}
 				if (player.usingBow && CombatConstants.CRYSTAL_BOW_DEGRADES) { // crystal bow degrading
@@ -864,33 +887,43 @@ public class CombatAssistant {
 					player.getPacketSender().sendMessage("Range has been disabled for this duel!");
 					return;
 				}
-				if (player.duelRule[3] && !player.usingBow && !player.usingRangeWeapon && !player.usingMagic) {
+				if (player.duelRule[3] && player.isMeleeCombat()) {
 					player.getPacketSender().sendMessage("Melee has been disabled for this duel!");
 					return;
 				}
-				if (player.duelRule[4] && player.usingMagic) {
+				if (player.duelRule[4] && player.isUsingMagic()) {
 					player.getPacketSender().sendMessage("Magic has been disabled for this duel!");
 					resetPlayerAttack();
 					return;
 				}
 
-				if (!PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].absX, PlayerHandler.players[i].absY)) {
+				if (player.isUsingProjectileCombat() && !PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].absX, PlayerHandler.players[i].absY)) {
 					return;
+				}
+
+				if (player.isMeleeCombat()) {
+					boolean canReachMelee = player.isUsingHally()
+							? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1)
+							: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 1);
+					if (!canReachMelee) {
+						if (player.freezeTimer > 0) {
+							resetPlayerAttack();
+						}
+						return;
+					}
 				}
 
 				/**
 				 * Attacking player distances
 				 */
-				if (!player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 4) && player.usingRangeWeapon && !player.usingBow && !player.usingMagic
-						|| !player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 2) && !player.usingRangeWeapon && RangeData.usingHally(player) && !player.usingBow && !player.usingMagic
-						|| !player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), getRequiredDistance()) && !player.usingRangeWeapon && !RangeData.usingHally(player) && !player.usingBow && !player.usingMagic 
-						|| !player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), 10) && (player.usingBow || player.usingMagic)) {
-					if (!player.usingBow && !player.usingMagic && !player.usingRangeWeapon && player.freezeTimer > 0) {
+				int dist = player.isMeleeCombat() ? getRequiredDistance() : player.getAttackDistance();
+				if (!player.goodDistance(player.getX(), player.getY(), PlayerHandler.players[i].getX(), PlayerHandler.players[i].getY(), dist)) {
+					if (player.isMeleeCombat() && player.freezeTimer > 0) {
 						resetPlayerAttack();
 					}
 					return;
 				} else {
-					if (player.usingMagic || player.usingBow || player.usingRangeWeapon) {
+					if (player.isUsingProjectileCombat()) {
 						player.followPlayerId = 0;
 					}
 				}
@@ -898,14 +931,14 @@ public class CombatAssistant {
 				if (!usingCross
 						&& !usingArrows
 						&& player.usingBow
-						&& (player.playerEquipment[player.playerWeapon] < 4212 || player.playerEquipment[player.playerWeapon] > 4223)
+						&& !RangeData.usingCrystalBow(player)
 						&& !player.usingMagic) {
 					player.getPacketSender().sendMessage("There is no ammo left in your quiver.");
 					player.stopMovement();
 					resetPlayerAttack();
 					return;
 				}
-				if (RangeData.correctBowAndArrows(player) < player.playerEquipment[player.playerArrows]
+				if (RangeData.correctBowAndArrows(player) < RangeData.getBaseArrowId(player.playerEquipment[player.playerArrows])
 						&& CombatConstants.CORRECT_ARROWS && player.usingBow
 						&& !RangeData.usingCrystalBow(player)
 						&& player.playerEquipment[player.playerWeapon] != 9185
@@ -927,7 +960,7 @@ public class CombatAssistant {
 				/**
 				 * Ensuring the player doesnt run up to the player when ranging/maging
 				 */
-				if (player.usingBow || player.usingMagic || player.usingRangeWeapon || RangeData.usingHally(player)) {
+				if (player.isUsingProjectileCombat()) {
 					player.stopMovement();
 				}
 
@@ -1007,7 +1040,7 @@ public class CombatAssistant {
 					player.oldPlayerIndex = i;
 				}
 				if (player.usingBow && !player.usingRangeWeapon && !player.usingMagic || usingCross) { // range hit delay
-					if (player.playerEquipment[player.playerWeapon] >= 4212&& player.playerEquipment[player.playerWeapon] <= 4223) {
+					if (RangeData.usingCrystalBow(player)) {
 						player.rangeItemUsed = player.playerEquipment[player.playerWeapon];
 						player.crystalBowArrowCount++;
 					} else {
@@ -1067,7 +1100,7 @@ public class CombatAssistant {
 								MagicSpells.getStartHeight(player), MagicSpells.getEndHeight(player), -i - 1,
 								MagicSpells.getStartDelay(player));
 					}
-					if (player.autocastId > 0) {
+					if (player.autocastId >= 0) {
 						//We don't need to set the followId if they are already autocasting, setting followId here makes a manual cast (when autocast is set) run up to the player.
 						//player.followId = player.playerIndex;
 						player.followDistance = 5;
@@ -1709,6 +1742,9 @@ public class CombatAssistant {
 	}
 
 	public int getRequiredDistance() {
+		if (player.isUsingHally()) {
+			return CombatConstants.HALBERD_ATTACK_DISTANCE;
+		}
 		if (player.followPlayerId > 0 && player.freezeTimer <= 0) {
 			return player.isMoving ? 3 : 2;
 		}

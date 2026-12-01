@@ -16,10 +16,17 @@ import javax.sound.midi.Sequencer;
 import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Synthesizer;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 
 public final class DesktopHooks {
 
     private DesktopHooks() {}
+
+    public static void initHdBackend() {
+        if (!ClientSettings.ANDROID && HD317Pipeline.backend == null) {
+            HD317Pipeline.backend = new DesktopHd317Renderer();
+        }
+    }
 
     public static void decodeImage(Sprite sprite, byte[] abyte0, Object component) {
         try {
@@ -70,7 +77,11 @@ public final class DesktopHooks {
 
     public static void takeScreenshot(Game game, boolean sendMessage, String... subfolders) {
         try {
-            Window window = (Window) game.getGameComponent();
+            // getGameComponent() is the applet itself, so capture the frame that contains it
+            Window window = SwingUtilities.getWindowAncestor(game.getGameComponent());
+            if (window == null) {
+                return;
+            }
             Point point = window.getLocationOnScreen();
             int x = (int) point.getX();
             int y = (int) point.getY();
@@ -285,4 +296,274 @@ public final class DesktopHooks {
     public static void showKeyboard() {}
 
     public static void hideKeyboard() {}
+
+    private static BufferedImage modernMinimapBezel = null;
+    private static BufferedImage modernMinimapHole = null;
+    private static BufferedImage modernMinimapComposite = null;
+    private static BufferedImage modernMinimapContent = null;
+    private static BufferedImage modernChatFrame = null;
+    private static BufferedImage modernChatComposite = null;
+    private static BufferedImage modernChatContent = null;
+    private static BufferedImage modernChatButtons = null;
+    private static BufferedImage modernTabComposite = null;
+    private static int[] modernTabPixels = null;
+    private static boolean[] modernTabMask = null;
+    private static final Object loginLock = new Object();
+    private static BufferedImage loginScreenBuffer = null;
+    private static BufferedImage offscreenBuffer = null;
+    private static Graphics2D offscreenGraphics = null;
+
+    public static void updateLoginTile(int[] tilePixels, int fixedX, int fixedY, int width, int height) {
+        if (tilePixels == null || tilePixels.length < width * height) {
+            return;
+        }
+        synchronized (loginLock) {
+            if (loginScreenBuffer == null) {
+                loginScreenBuffer = new BufferedImage(765, 503, BufferedImage.TYPE_INT_RGB);
+            }
+            loginScreenBuffer.setRGB(fixedX, fixedY, width, height, tilePixels, 0, width);
+        }
+    }
+
+    public static void drawScaledLoginTile(Graphics screenGraphics, int[] tilePixels, int fixedX, int fixedY, int width, int height) {
+        updateLoginTile(tilePixels, fixedX, fixedY, width, height);
+        // Only flip once after tile 1111 (right torch). Tile 1110 (left torch) updates buffer only.
+        if (fixedX == 0 && fixedY == 0 && width == 128 && height == 265) {
+            return;
+        }
+        redrawScaledLoginScreen(screenGraphics);
+    }
+
+    public static void redrawScaledLoginScreen(Graphics screenGraphics) {
+        if (screenGraphics == null) {
+            return;
+        }
+        synchronized (loginLock) {
+            if (loginScreenBuffer == null) {
+                return;
+            }
+            int w = ModernLayout.windowWidth;
+            int h = ModernLayout.windowHeight;
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            if (offscreenBuffer == null || offscreenBuffer.getWidth() != w || offscreenBuffer.getHeight() != h) {
+                if (offscreenGraphics != null) {
+                    offscreenGraphics.dispose();
+                }
+                offscreenBuffer = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                offscreenGraphics = offscreenBuffer.createGraphics();
+            }
+            Graphics2D g2d = offscreenGraphics;
+            int[] bounds = ModernLayout.getScaledScreenBounds(w, h);
+            g2d.setColor(Color.BLACK);
+            g2d.fillRect(0, 0, w, h);
+            g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2d.drawImage(loginScreenBuffer, bounds[0], bounds[1], bounds[2], bounds[3], null);
+            screenGraphics.drawImage(offscreenBuffer, 0, 0, null);
+        }
+    }
+
+    public static void checkResize(Component comp) {
+        if (ClientSettings.ANDROID || !ClientSettings.RESIZABLE || comp == null) {
+            return;
+        }
+        int w = comp.getWidth();
+        int h = comp.getHeight();
+        if (w > 0 && h > 0 && (w != ModernLayout.windowWidth || h != ModernLayout.windowHeight)) {
+            ModernLayout.updateWindowSize(w, h);
+            ClientSettings.VIEWPORT_WIDTH = ClientSettings.isDesktopModern() ? w : 512;
+            ClientSettings.VIEWPORT_HEIGHT = ClientSettings.isDesktopModern() ? h : 334;
+        }
+    }
+
+    public static Graphics getRenderGraphics(Graphics screenGraphics) {
+        if (!ClientSettings.isDesktopModern()) {
+            return screenGraphics;
+        }
+        int w = ModernLayout.windowWidth;
+        int h = ModernLayout.windowHeight;
+        if (offscreenBuffer == null || offscreenBuffer.getWidth() != w || offscreenBuffer.getHeight() != h) {
+            if (offscreenGraphics != null) {
+                offscreenGraphics.dispose();
+            }
+            offscreenBuffer = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            offscreenGraphics = offscreenBuffer.createGraphics();
+        }
+        return offscreenGraphics;
+    }
+
+    public static void flip(Graphics screenGraphics) {
+        if (!ClientSettings.isDesktopModern() || screenGraphics == null || offscreenBuffer == null) {
+            return;
+        }
+        screenGraphics.drawImage(offscreenBuffer, 0, 0, null);
+    }
+
+    public static void drawModernMinimap(Object graphics, int[] minimapPixels, int windowWidth) {
+        if (!(graphics instanceof Graphics) || minimapPixels == null) {
+            return;
+        }
+        Graphics g = (Graphics) graphics;
+        if (modernMinimapBezel == null) {
+            try {
+                modernMinimapBezel = ImageIO.read(DesktopHooks.class.getResource("/hud_minimap_bezel.png"));
+                modernMinimapHole = ImageIO.read(DesktopHooks.class.getResource("/hud_minimap_hole.png"));
+                modernMinimapComposite = new BufferedImage(249, 168, BufferedImage.TYPE_INT_ARGB);
+                modernMinimapContent = new BufferedImage(172, 156, BufferedImage.TYPE_INT_RGB);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+        if (modernMinimapBezel == null || modernMinimapHole == null) {
+            return;
+        }
+
+        modernMinimapContent.setRGB(0, 0, 172, 156, minimapPixels, 0, 172);
+
+        Graphics2D g2d = modernMinimapComposite.createGraphics();
+        g2d.setComposite(AlphaComposite.Clear);
+        g2d.fillRect(0, 0, 249, 168);
+        g2d.setComposite(AlphaComposite.SrcOver);
+        g2d.drawImage(modernMinimapContent, 34, 4, null);
+        g2d.setComposite(AlphaComposite.DstIn);
+        g2d.drawImage(modernMinimapHole, 0, 0, null);
+        g2d.setComposite(AlphaComposite.SrcOver);
+        g2d.drawImage(modernMinimapBezel, 0, 0, null);
+        g2d.dispose();
+
+        g.drawImage(modernMinimapComposite, windowWidth - 249, 0, null);
+    }
+
+    public static void drawModernChat(Object graphics, int[] chatContentPixels, int[] chatButtonsPixels, int windowHeight) {
+        if (!(graphics instanceof Graphics)) {
+            return;
+        }
+        Graphics g = (Graphics) graphics;
+        if (modernChatFrame == null) {
+            try {
+                modernChatFrame = ImageIO.read(DesktopHooks.class.getResource("/hud_chat_frame.png"));
+                modernChatComposite = new BufferedImage(519, 165, BufferedImage.TYPE_INT_ARGB);
+                modernChatContent = new BufferedImage(479, 96, BufferedImage.TYPE_INT_RGB);
+                modernChatButtons = new BufferedImage(496, 50, BufferedImage.TYPE_INT_RGB);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+        if (modernChatFrame == null) {
+            return;
+        }
+
+        if (chatContentPixels != null && chatContentPixels.length >= 479 * 96) {
+            modernChatContent.setRGB(0, 0, 479, 96, chatContentPixels, 0, 479);
+        }
+        if (chatButtonsPixels != null && chatButtonsPixels.length >= 496 * 50) {
+            modernChatButtons.setRGB(0, 0, 496, 50, chatButtonsPixels, 0, 496);
+        }
+
+        Graphics2D g2d = modernChatComposite.createGraphics();
+        g2d.setComposite(AlphaComposite.Clear);
+        g2d.fillRect(0, 0, 519, 165);
+        g2d.setComposite(AlphaComposite.SrcOver);
+        g2d.drawImage(modernChatFrame, 0, 0, null);
+        if (chatContentPixels != null) {
+            g2d.drawImage(modernChatContent, 17, 19, null);
+        }
+        if (chatButtonsPixels != null) {
+            g2d.drawImage(modernChatButtons, 0, 115, null);
+        }
+        g2d.dispose();
+
+        g.drawImage(modernChatComposite, 0, windowHeight - 165, null);
+    }
+
+    public static void drawModernTab(Object graphics,
+                                     int[] topTabPixels,
+                                     int[] leftPillarTopPixels,
+                                     int[] leftPillarMidPixels,
+                                     int[] leftPillarBotPixels,
+                                     int[] tabBodyPixels,
+                                     int[] rightPillarPixels,
+                                     int[] bottomTabPixels,
+                                     int windowWidth,
+                                     int windowHeight) {
+        if (!(graphics instanceof Graphics)) {
+            return;
+        }
+        Graphics g = (Graphics) graphics;
+        if (modernTabComposite == null) {
+            modernTabComposite = new BufferedImage(249, 343, BufferedImage.TYPE_INT_ARGB);
+            modernTabPixels = new int[249 * 343];
+            modernTabMask = new boolean[249 * 343];
+            for (int y = 0; y < 343; y++) {
+                for (int x = 0; x < 249; x++) {
+                    modernTabMask[y * 249 + x] = ModernLayout.isInsideTabArea(x, y);
+                }
+            }
+        }
+
+        // 1. Top tabs: 249x45 at y = 0..44
+        if (topTabPixels != null && topTabPixels.length >= 249 * 45) {
+            System.arraycopy(topTabPixels, 0, modernTabPixels, 0, 249 * 45);
+        }
+
+        // 2. Middle area: y from 45 to 306 (height 261, total width 249)
+        // Left vertical stone pillar is assembled from 3 fixed-mode producers:
+        // - backVmidIP2 (37x133 at y = 45..177)
+        // - backVmidIP2_2 (553x19 at y = 178..196, rightmost 37px starting at x = 516)
+        // - backVmidIP3 (57x109 at y = 197..305, rightmost 37px starting at x = 20)
+        if (leftPillarTopPixels != null && leftPillarTopPixels.length >= 37 * 133) {
+            for (int y = 0; y < 133; y++) {
+                System.arraycopy(leftPillarTopPixels, y * 37, modernTabPixels, (45 + y) * 249, 37);
+            }
+        }
+        if (leftPillarMidPixels != null && leftPillarMidPixels.length >= 553 * 19) {
+            for (int y = 0; y < 19; y++) {
+                System.arraycopy(leftPillarMidPixels, y * 553 + 516, modernTabPixels, (178 + y) * 249, 37);
+            }
+        }
+        if (leftPillarBotPixels != null && leftPillarBotPixels.length >= 57 * 109) {
+            for (int y = 0; y < 109; y++) {
+                System.arraycopy(leftPillarBotPixels, y * 57 + 20, modernTabPixels, (197 + y) * 249, 37);
+            }
+        }
+
+        // Tab body (inventory/interface): 190x261 at x = 37..226
+        if (tabBodyPixels != null && tabBodyPixels.length >= 190 * 261) {
+            for (int y = 0; y < 261; y++) {
+                System.arraycopy(tabBodyPixels, y * 190, modernTabPixels, (45 + y) * 249 + 37, 190);
+            }
+        }
+
+        // Right pillar: 22x261 at x = 227..248
+        if (rightPillarPixels != null && rightPillarPixels.length >= 22 * 261) {
+            for (int y = 0; y < 261; y++) {
+                System.arraycopy(rightPillarPixels, y * 22, modernTabPixels, (45 + y) * 249 + 227, 22);
+            }
+        }
+
+        // 3. Bottom tabs: 249x37 at y = 306..342 (cropped by 20px on left from 269x37 producer)
+        if (bottomTabPixels != null && bottomTabPixels.length >= 269 * 37) {
+            for (int y = 0; y < 37; y++) {
+                System.arraycopy(bottomTabPixels, y * 269 + 20, modernTabPixels, (306 + y) * 249, 249);
+            }
+        }
+
+        // 4. Mask out fixed-mode outer margins and 4 corner triangles to 100% transparent
+        int total = 249 * 343;
+        for (int i = 0; i < total; i++) {
+            modernTabPixels[i] = modernTabMask[i] ? (0xFF000000 | (modernTabPixels[i] & 0xFFFFFF)) : 0x00000000;
+        }
+
+        modernTabComposite.setRGB(0, 0, 249, 343, modernTabPixels, 0, 249);
+        g.drawImage(modernTabComposite, windowWidth - 249, windowHeight - 343, null);
+    }
+
+    public static String httpGet(String url) throws java.io.IOException { return null; }
+    public static boolean saveExternalScript(String fileName, String content) { return false; }
+    public static boolean deleteExternalScript(String fileName) { return false; }
+    public static void yieldUi() {}
+    public static Object boxReflectValue(Object v, Class<?> declaredType) { return v; }
+    public static String loadPluginConfig() { return null; }
+    public static boolean savePluginConfig(String content) { return false; }
 }

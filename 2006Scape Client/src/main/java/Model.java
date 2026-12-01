@@ -625,6 +625,7 @@ public final class Model extends Animable {
 			anIntArray1636 = model.anIntArray1636;
 			anIntArray1637 = model.anIntArray1637;
 		}
+		hdVertexNormals = model.hdVertexNormals;
 		anIntArray1627 = model.anIntArray1627;
 		anIntArray1629 = model.anIntArray1629;
 		anIntArray1640 = model.anIntArray1640;
@@ -649,6 +650,7 @@ public final class Model extends Animable {
 	}
 
 	public void method464(Model model, boolean flag) {
+		invalidateHdCache();
 		anInt1626 = model.anInt1626;
 		anInt1630 = model.anInt1630;
 		anInt1642 = model.anInt1642;
@@ -698,6 +700,9 @@ public final class Model extends Animable {
 		anIntArray1643 = model.anIntArray1643;
 		anIntArray1644 = model.anIntArray1644;
 		anIntArray1645 = model.anIntArray1645;
+		aClass33Array1660 = model.aClass33Array1660;
+		super.aClass33Array1425 = model.aClass33Array1425;
+		hdVertexNormals = model.hdVertexNormals;
 	}
 
 	private int method465(Model model, int i) {
@@ -859,6 +864,7 @@ public final class Model extends Animable {
 	}
 
 	public void method470(int i) {
+		invalidateHdCache();
 		if (anIntArrayArray1657 == null) {
 			return;
 		}
@@ -881,6 +887,7 @@ public final class Model extends Animable {
 	}
 
 	public void method471(int ai[], int j, int k) {
+		invalidateHdCache();
 		if (k == -1) {
 			return;
 		}
@@ -1070,6 +1077,7 @@ public final class Model extends Animable {
 	}
 
 	public void method473() {
+		invalidateHdCache();
 		for (int j = 0; j < anInt1626; j++) {
 			int k = anIntArray1627[j];
 			anIntArray1627[j] = anIntArray1629[j];
@@ -1079,6 +1087,7 @@ public final class Model extends Animable {
 	}
 
 	public void method474(int i) {
+		invalidateHdCache();
 		int k = modelIntArray1[i];
 		int l = modelIntArray2[i];
 		for (int i1 = 0; i1 < anInt1626; i1++) {
@@ -1089,6 +1098,7 @@ public final class Model extends Animable {
 	}
 
 	public void method475(int i, int j, int l) {
+		invalidateHdCache();
 		for (int i1 = 0; i1 < anInt1626; i1++) {
 			anIntArray1627[i1] += i;
 			anIntArray1628[i1] += j;
@@ -1098,6 +1108,7 @@ public final class Model extends Animable {
 	}
 
 	public void method476(int i, int j) {
+		invalidateHdCache();
 		for (int k = 0; k < anInt1630; k++) {
 			if (anIntArray1640[k] == i) {
 				anIntArray1640[k] = j;
@@ -1107,6 +1118,7 @@ public final class Model extends Animable {
 	}
 
 	public void method477() {
+		invalidateHdCache();
 		for (int j = 0; j < anInt1626; j++) {
 			anIntArray1629[j] = -anIntArray1629[j];
 		}
@@ -1119,6 +1131,7 @@ public final class Model extends Animable {
 	}
 
 	public void method478(int i, int j, int l) {
+		invalidateHdCache();
 		for (int i1 = 0; i1 < anInt1626; i1++) {
 			anIntArray1627[i1] = anIntArray1627[i1] * i / 128;
 			anIntArray1628[i1] = anIntArray1628[i1] * l / 128;
@@ -1128,6 +1141,7 @@ public final class Model extends Animable {
 	}
 
 	public void method479(int i, int j, int k, int l, int i1, boolean flag) {
+		invalidateHdCache();
 		int j1 = (int) Math.sqrt(k * k + l * l + i1 * i1);
 		int k1 = j * j1 >> 8;
 		if (anIntArray1634 == null) {
@@ -1201,6 +1215,7 @@ public final class Model extends Animable {
 				class33_1.anInt604 = class33.anInt604;
 				class33_1.anInt605 = class33.anInt605;
 			}
+			hdVertexNormals = aClass33Array1660;
 
 		}
 		if (flag) {
@@ -1211,6 +1226,7 @@ public final class Model extends Animable {
 	}
 
 	public void method480(int i, int j, int k, int l, int i1) {
+		invalidateHdCache();
 		for (int j1 = 0; j1 < anInt1630; j1++) {
 			int k1 = anIntArray1631[j1];
 			int i2 = anIntArray1632[j1];
@@ -1241,19 +1257,23 @@ public final class Model extends Animable {
 			}
 		}
 
+		if (super.aClass33Array1425 != null) {
+			hdVertexNormals = new Class33[anInt1626];
+			for (int k2 = 0; k2 < anInt1626; k2++) {
+				Class33 src = super.aClass33Array1425[k2];
+				if (src != null) {
+					Class33 dst = hdVertexNormals[k2] = new Class33();
+					dst.anInt602 = src.anInt602;
+					dst.anInt603 = src.anInt603;
+					dst.anInt604 = src.anInt604;
+					dst.anInt605 = src.anInt605;
+				}
+			}
+		}
 		super.aClass33Array1425 = null;
 		aClass33Array1660 = null;
 		anIntArray1655 = null;
 		anIntArray1656 = null;
-		if (anIntArray1637 != null) {
-			for (int l1 = 0; l1 < anInt1630; l1++) {
-				if ((anIntArray1637[l1] & 2) == 2) {
-					return;
-				}
-			}
-
-		}
-		anIntArray1640 = null;
 	}
 
 	private static int method481(int i, int j, int k) {
@@ -1335,30 +1355,49 @@ public final class Model extends Animable {
 		int k2 = k1 * j + j2 * k >> 16;
 		int l2 = anInt1650 * k >> 16;
 		int i3 = k2 + l2;
-		// Check distance of model to camera for rendering (default 3500)
-		int distance = WorldController.drawDistance * 256;
-		distance *= 1 + (Game.zoom / 10);
-		if (i3 <= 50 || k2 >= distance) {
+		boolean hdActive = ClientSettings.HD_317 && HD317Pipeline.isGpuActive();
+		// Check distance of model to camera for rendering
+		int distance;
+		if (hdActive) {
+			distance = Math.max(4800, (WorldController.effectiveDrawDist + 16) * 128);
+		} else if (ClientSettings.ANDROID) {
+			// In software mode, strictly synchronize model culling distance with ground terrain bounds
+			distance = WorldController.effectiveDrawDist * 128 + 128;
+		} else {
+			distance = WorldController.drawDistance * 256;
+			distance *= 1 + (Game.zoom / 10);
+		}
+		if (i3 <= ((ClientSettings.ANDROID || hdActive) ? 20 : 50) || k2 >= distance) {
 			return;
+		}
+
+		int boundX = DrawingArea.centerY;
+		int boundY = DrawingArea.anInt1387;
+		if (hdActive) {
+			int w = DrawingArea.width > 0 ? DrawingArea.width : 1024;
+			int h = DrawingArea.height > 0 ? DrawingArea.height : 768;
+			int minDim = Math.max(1, Math.min(w, h));
+			boundX = (w * 360) / minDim + 180;
+			boundY = (h * 450) / minDim + 180;
 		}
 		int j3 = l1 * l + j1 * i1 >> 16;
 		int k3 = j3 - anInt1650 << 9;
-		if (k3 / i3 >= DrawingArea.centerY) {
+		if (k3 / i3 >= boundX) {
 			return;
 		}
 		int l3 = j3 + anInt1650 << 9;
-		if (l3 / i3 <= -DrawingArea.centerY) {
+		if (l3 / i3 <= -boundX) {
 			return;
 		}
 		int i4 = k1 * k - j2 * j >> 16;
 		int j4 = anInt1650 * j >> 16;
 		int k4 = i4 + j4 << 9;
-		if (k4 / i3 <= -DrawingArea.anInt1387) {
+		if (k4 / i3 <= -boundY) {
 			return;
 		}
 		int l4 = j4 + (super.modelHeight * k >> 16);
 		int i5 = i4 - l4 << 9;
-		if (i5 / i3 >= DrawingArea.anInt1387) {
+		if (i5 / i3 >= boundY) {
 			return;
 		}
 		int j5 = l2 + (super.modelHeight * j >> 16);
@@ -1395,6 +1434,10 @@ public final class Model extends Animable {
 					flag1 = true;
 				}
 			}
+		}
+		if (hdActive && !flag1) {
+			HD317Pipeline.drawModel(this, i, j, k, l, i1, j1, k1, l1, i2);
+			return;
 		}
 		int l5 = Texture.textureInt1;
 		int j6 = Texture.textureInt2;
@@ -1435,6 +1478,28 @@ public final class Model extends Animable {
 				anIntArray1669[j7] = l7;
 				anIntArray1670[j7] = i8;
 			}
+		}
+
+		if (hdActive) {
+			if (flag1) {
+				for (int k7 = 0; k7 < anInt1630; k7++) {
+					if (anIntArray1637 == null || anIntArray1637[k7] != -1) {
+						int vA = anIntArray1631[k7];
+						int vB = anIntArray1632[k7];
+						int vC = anIntArray1633[k7];
+						int xA = anIntArray1665[vA];
+						int xB = anIntArray1665[vB];
+						int xC = anIntArray1665[vC];
+						if ((!flag || (xA != -5000 && xB != -5000 && xC != -5000))
+								&& method486(anInt1685, anInt1686, anIntArray1666[vA], anIntArray1666[vB], anIntArray1666[vC], xA, xB, xC)) {
+							anIntArray1688[anInt1687++] = i2;
+							break;
+						}
+					}
+				}
+			}
+			HD317Pipeline.drawModel(this, i, j, k, l, i1, j1, k1, l1, i2);
+			return;
 		}
 
 		try {
@@ -1829,18 +1894,18 @@ public final class Model extends Animable {
 	public int anIntArray1631[];
 	public int anIntArray1632[];
 	public int anIntArray1633[];
-	private int[] anIntArray1634;
-	private int[] anIntArray1635;
-	private int[] anIntArray1636;
+	public int[] anIntArray1634;
+	public int[] anIntArray1635;
+	public int[] anIntArray1636;
 	public int anIntArray1637[];
-	private int[] anIntArray1638;
-	private int[] anIntArray1639;
+	public int[] anIntArray1638;
+	public int[] anIntArray1639;
 	public int anIntArray1640[];
-	private int anInt1641;
-	private int anInt1642;
-	private int[] anIntArray1643;
-	private int[] anIntArray1644;
-	private int[] anIntArray1645;
+	public int anInt1641;
+	public int anInt1642;
+	public int[] anIntArray1643;
+	public int[] anIntArray1644;
+	public int[] anIntArray1645;
 	public int anInt1646;
 	public int anInt1647;
 	public int anInt1648;
@@ -1855,7 +1920,15 @@ public final class Model extends Animable {
 	public int anIntArrayArray1657[][];
 	public int anIntArrayArray1658[][];
 	public boolean aBoolean1659;
-	Class33 aClass33Array1660[];
+	public Class33 aClass33Array1660[];
+	public Class33 hdVertexNormals[];
+	public int hdCacheVersion = 0;
+	public int hdCleanFrames = 0;
+
+	public void invalidateHdCache() {
+		hdCacheVersion++;
+		hdCleanFrames = 0;
+	}
 	private static Class21[] aClass21Array1661;
 	private static OnDemandFetcherParent aOnDemandFetcherParent_1662;
 	private static boolean[] aBooleanArray1663 = new boolean[4096];

@@ -136,16 +136,22 @@ public class ObjectHandler {
 	 * Update objects when entering a new region or logging in
 	 **/
 	public void updateObjects(Player c) {
+		if (c == null) {
+			return;
+		}
 		for (Objects o : globalObjects) {
-			if (c != null) {
-				if (c.heightLevel == 0 && o.objectTicks == 0 && c.distanceToPoint(o.getObjectX(), o.getObjectY()) <= 60) {
-					if (Woodcutting.playerTrees(c, o.getObjectId()) || Mining.rockExists(o.getObjectId())) {
-						c.getPacketSender().object(o.getObjectId(), o.getObjectX(), o.getObjectY(), 0, o.getObjectFace(), o.getObjectType());
-					}
-				}
-				if (c.heightLevel == o.getObjectHeight() && !Woodcutting.playerTrees(c, o.getObjectId()) && !Mining.rockExists(o.getObjectId()) && o.objectTicks == 0 && c.distanceToPoint(o.getObjectX(), o.getObjectY()) <= 60) {
-					c.getPacketSender().object(o.getObjectId(), o.getObjectX(), o.getObjectY(), c.heightLevel, o.getObjectFace(), o.getObjectType());
-				}
+			if (o.objectTicks != 0) {
+				continue;
+			}
+			int localX = o.getObjectX() - c.getMapRegionX() * 8;
+			int localY = o.getObjectY() - c.getMapRegionY() * 8;
+			if (localX < 0 || localX >= 104 || localY < 0 || localY >= 104) {
+				continue;
+			}
+			if (c.heightLevel == 0 && (Woodcutting.playerTrees(c, o.getObjectId()) || Mining.rockExists(o.getObjectId()))) {
+				c.getPacketSender().object(o.getObjectId(), o.getObjectX(), o.getObjectY(), o.getObjectFace(), o.getObjectType());
+			} else if (c.heightLevel == o.getObjectHeight() && !Woodcutting.playerTrees(c, o.getObjectId()) && !Mining.rockExists(o.getObjectId())) {
+				c.getPacketSender().object(o.getObjectId(), o.getObjectX(), o.getObjectY(), o.getObjectFace(), o.getObjectType());
 			}
 		}
 	}
@@ -155,6 +161,10 @@ public class ObjectHandler {
 	 **/
 	public void placeObject(Objects o) {
 		Region.addClipping(o.getObjectX(), o.getObjectY(), o.getObjectHeight(), 0);
+		if (o.objectTicks == 0) {
+			removeAllObjects(o);
+			globalObjects.add(o);
+		}
 		for (Player p : PlayerHandler.players) {
 			if (p != null) {
 				Client person = (Client) p;
@@ -162,13 +172,10 @@ public class ObjectHandler {
 						&& o.objectTicks == 0) {
 					if (person.distanceToPoint(o.getObjectX(),
 							o.getObjectY()) <= 60) {
-						removeAllObjects(o);
-						globalObjects.add(o);
 						person.getPacketSender().object(
 								o.getObjectId(), o.getObjectX(),
 								o.getObjectY(), o.getObjectFace(),
 								o.getObjectType());
-						//Region.addObject(o.getObjectId(), o.getObjectX(), o.getObjectY(), o.getObjectHeight(), o.getObjectType(), o.getObjectFace(), true);
 					}
 				}
 			}

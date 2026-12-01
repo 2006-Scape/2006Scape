@@ -33,7 +33,6 @@ import com.rs2.game.globalworldobjects.PassDoor;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.items.impl.LightSources;
 import com.rs2.game.npcs.NpcHandler;
-import com.rs2.game.npcs.impl.MilkCow;
 import com.rs2.game.objects.impl.*;
 import com.rs2.game.players.Player;
 import com.rs2.game.players.Position;
@@ -94,6 +93,7 @@ public class ObjectsActions {
         for (ClimbData t : ClimbData.values()) {
             if (objectType == t.getOpen()) {
                 ClimbOther.useOther(player, objectType);
+                break;
             }
         }
         OtherObjects.interactCurtain(player, objectType, objectX, objectY);
@@ -244,10 +244,10 @@ public class ObjectsActions {
                 break;
 
             case 2272:
-                if (player.knightS == 5) {
+                if (player.knightS == 4) {
                     player.getPacketSender().sendMessage("You search the cupboard...");
                     player.getDialogueHandler().sendDialogues(659, -1);
-                    player.knightS = 6;
+                    player.knightS = 5;
                 } else {
                     player.getPacketSender().sendMessage("You search the cupboard...");
                     player.getPacketSender().sendMessage("and don't find anything interesting.");
@@ -405,18 +405,6 @@ public class ObjectsActions {
 
             case 5163:
                 player.getPacketSender().sendMessage("This chest is empty.");
-                break;
-
-            case 1506:
-            case 1508:
-                if (player.absX == 3291 || player.absX == 3294) {
-                    return;
-                }
-                if (player.absY == 3167) {
-                    player.getPlayerAssistant().movePlayer(player.absX, 3166, 0);
-                } else if (player.absY == 3166) {
-                    player.getPlayerAssistant().movePlayer(player.absX, 3167, 0);
-                }
                 break;
 
             case 3832:
@@ -629,15 +617,15 @@ public class ObjectsActions {
                 break;
 
             case 2620:
-                if (player.gertCat == 6) {
+                if (player.gertCat >= 5) {
                     player.getPacketSender().sendMessage("You have already found fluffs kitten.");
                     return;
                 }
-                if (player.gertCat == 5) {
+                if (player.gertCat == 4) {
                     player.getPacketSender().sendMessage("You search the crate...");
                     if (Misc.random(25) == 1) {
                         player.getItemAssistant().addItem(1554, 1);
-                        player.gertCat = 6;
+                        player.gertCat = 5;
                         player.getPacketSender().sendMessage("You find the kitten you should go back to fluffs.");
                     } else {
                         player.getPacketSender().sendMessage("and find nothing...");
@@ -883,12 +871,6 @@ public class ObjectsActions {
             case 2341:
                 player.getPacketSender().sendMessage(
                         "Will be added later with the quest!");
-                break;
-
-            case 8689:
-                if (player.milking == false) {
-                    MilkCow.milk(player);
-                }
                 break;
 
             case 24:
@@ -1410,11 +1392,9 @@ public class ObjectsActions {
                             "You need 51 agility to use this shortcut.");
                     return;
                 } else if (player.absX == 3155) {
-                    player.turnPlayerTo(player.objectX, player.objectY);
                     player.getPlayerAssistant().movePlayer(3149, 9906, 0);
                     player.startAnimation(844);
                 } else if (player.absX == 3149) {
-                    player.turnPlayerTo(player.objectX, player.objectY);
                     player.getPlayerAssistant().movePlayer(3155, 9906, 0);
                     player.startAnimation(844);
                 }
@@ -1816,7 +1796,7 @@ public class ObjectsActions {
                     player.getItemAssistant().addItem(433, 1);
                     player.getPacketSender().sendMessage(
                             "All that's in the chest is a message...");
-                    player.pirateTreasure = 4;
+                    player.pirateTreasure = 3;
                 } else {
                     player.getPacketSender().sendMessage(
                             "You need a key to open this chest.");
@@ -1855,16 +1835,16 @@ public class ObjectsActions {
                 break;
 
             case 2614:
-                if (player.vampSlayer == 3 && player.clickedVamp == false) {
+                if (player.vampSlayer == 2 && player.clickedVamp == false) {
                     NpcHandler.spawnNpc(player, 757, player.getX(), player.getY(), 0, 0, 50, 10, 30, 30, true, true);
                     player.getPacketSender().sendMessage("You will need a stake and hammer to attack count draynor.");
                     player.clickedVamp = true;
-                } else if (player.vampSlayer == 3 && player.clickedVamp) {
+                } else if (player.vampSlayer == 2 && player.clickedVamp) {
                     player.getPacketSender().sendMessage("You have already spawned the vampyre.");
                     return;
-                } else if (player.vampSlayer > 3) {
+                } else if (player.vampSlayer >= 3) {
                     player.getPacketSender().sendMessage("You have already killed the vampire.");
-                } else if (player.vampSlayer < 3) {
+                } else if (player.vampSlayer < 2) {
                     player.getPacketSender().sendMessage("You still need to progress into vampire slayer to fight this monster.");
                 }
                 break;
@@ -1884,7 +1864,6 @@ public class ObjectsActions {
             case 10093:
             case 10094:
                 if (player.getItemAssistant().playerHasItem(1927, 1)) {
-                    player.turnPlayerTo(player.objectX, player.objectY);
                     player.startAnimation(883);
                     player.getItemAssistant().addItem(2130, 1);
                     player.getItemAssistant().deleteItem(1927, 1);
@@ -2176,7 +2155,7 @@ public class ObjectsActions {
                 break;
 
             case 2403:// should be 2418 but not working
-                if (player.shieldArrav >= 6 && player.getItemAssistant().playerHasItem(759)) {
+                if (player.shieldArrav >= 5 && player.getItemAssistant().playerHasItem(759)) {
                     GameEngine.objectHandler.createAnObject(player, 2604, objectX, objectY, player.heightLevel, 0);
                     Region.addObject(2604, objectX, objectY, 0, 0, 0, false);
                 } else {
@@ -2185,7 +2164,7 @@ public class ObjectsActions {
                 break;
 
             case 2604:
-                if (player.objectX == 3235 && player.objectY == 9761 && player.shieldArrav >= 6) {
+                if (player.objectX == 3235 && player.objectY == 9761 && player.shieldArrav >= 5) {
                     player.getDialogueHandler().sendDialogues(742, -1);
                 } else {
                     player.getPacketSender().openUpBank();
@@ -2264,14 +2243,6 @@ public class ObjectsActions {
                 // Sailing.startTravel(c, 15);
                 player.getPlayerAssistant().movePlayer(3041, 3202, 0);
                 player.getDialogueHandler().sendStatement("You arrive safely.");
-                break;
-
-            case 1782:// full flour bin
-                FlourMill.emptyFlourBin(player);
-                break;
-
-            case 2718: // Hopper
-                FlourMill.hopperControl(player);
                 break;
 
             case 8972:

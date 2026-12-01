@@ -21,6 +21,7 @@ import java.text.DecimalFormatSymbols;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.CRC32;
 
 /**
@@ -496,7 +497,9 @@ public class Game extends RSApplet {
 		if (menuOpen && menuScreenArea == 2) {
 			drawMenu();
 		}
-		aRSImageProducer_1166.drawGraphics(357, super.graphics, 17);
+		if (!ClientSettings.isDesktopModern()) {
+			aRSImageProducer_1166.drawGraphics(357, super.graphics, 17);
+		}
 		if (aRSImageProducer_1165 != null) {
 			aRSImageProducer_1165.initDrawingArea();
 			Texture.lineOffsets = chatBoxAreaOffsets;
@@ -540,6 +543,16 @@ public class Game extends RSApplet {
 	}
 
 	public boolean processMenuClick() {
+		if (PluginPanelUI.isModalOpen()) {
+			PluginPanelUI.processInput(this);
+			if (super.clickMode3 == 1 || super.clickMode3 == 2) {
+				PluginPanelUI.handleModalClick(super.saveClickX, super.saveClickY);
+				super.clickMode3 = 0;
+				super.saveClickX = -1;
+				super.saveClickY = -1;
+			}
+			return true;
+		}
 		if (activeInterfaceType != 0) {
 			return false;
 		}
@@ -780,6 +793,8 @@ public class Game extends RSApplet {
 			}
 			stream.createFrame(0);
 			objectManager.method171(aClass11Array1230, worldController);
+			DesktopHooks.initHdBackend();
+			HD317Pipeline.onSceneLoad(this, objectManager, worldController);
 			if(aRSImageProducer_1165 != null) {
 				aRSImageProducer_1165.initDrawingArea();
 				Texture.lineOffsets = chatBoxAreaOffsets;
@@ -965,6 +980,11 @@ public class Game extends RSApplet {
 				l *= item.amount + 1;
 				// notifyItemSpawn(item, i + baseX, j + baseY);
 			}
+			try {
+				if (PluginManager.get() != null) {
+					PluginManager.get().onGroundItemSpawn(item.ID, item.amount, i + baseX, j + baseY, plane);
+				}
+			} catch (Throwable ignored) {}
 
 			if (l > k) {
 				k = l;
@@ -1071,6 +1091,11 @@ public class Game extends RSApplet {
 				}
 			}
 			if (class9_1.type == 0) {
+				// Remember the scrollable container under the mouse (scrollbar included) for mouse wheel scrolling,
+				// set before recursing so a nested scrollable container takes priority over its parent
+				if (class9_1.scrollMax > class9_1.height && k >= i2 && k < i2 + class9_1.width + 16 && i1 >= j2 && i1 < j2 + class9_1.height) {
+					wheelScrollTarget = class9_1;
+				}
 				buildInterfaceMenu(i2, class9_1, k, j2, i1, class9_1.scrollPosition);
 				if (class9_1.scrollMax > class9_1.height) {
 					method65(i2 + class9_1.width, class9_1.height, k, i1, class9_1, j2, true, class9_1.scrollMax);
@@ -1278,7 +1303,20 @@ public class Game extends RSApplet {
 		if (k1 < 8) {
 			k1 = 8;
 		}
-		int l1 = (j - 32 - k1) * k / (j1 - j);
+		if (k1 > j - 32) {
+			k1 = j - 32;
+		}
+		int trackAvail = j - 32 - k1;
+		int l1 = 0;
+		if (trackAvail > 0 && j1 > j) {
+			l1 = trackAvail * k / (j1 - j);
+			if (l1 < 0) {
+				l1 = 0;
+			}
+			if (l1 > trackAvail) {
+				l1 = trackAvail;
+			}
+		}
 		DrawingArea.fillArea(k1, l + 16 + l1, anInt1063, 16, i1);
 		DrawingArea.drawVerticalLine(l + 16 + l1, anInt902, k1, i1);
 		DrawingArea.drawVerticalLine(l + 16 + l1, anInt902, k1, i1 + 1);
@@ -1318,7 +1356,7 @@ public class Game extends RSApplet {
 	}
 
 	public void processChatModeClick() {
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512 && touchTargetArea == TARGET_VIEWPORT) {
+		if (ClientSettings.isModernLayout() && touchTargetArea != TARGET_CHAT) {
 			return;
 		}
 		if (super.clickMode3 == 1) {
@@ -1795,11 +1833,30 @@ public class Game extends RSApplet {
 		}
 	}
 
+	private Sprite buttonLeftEnabled = null;
+	private Sprite buttonRightEnabled = null;
+	private Sprite buttonLeftDisabled = null;
+	private Sprite buttonRightDisabled = null;
+
 	public void drawButton(boolean enabled, int x, int y, int width) {
-		StreamLoader streamLoader_2 = streamLoaderForName(4, "2d graphics", "media", expectedCRCs[4], 40);
-		// All these sprites are 30x30
-		Sprite buttonLeft = new Sprite(streamLoader_2, "miscgraphics", enabled ? 7 : 4);
-		Sprite buttonRight = new Sprite(streamLoader_2, "miscgraphics", enabled ? 8 : 6);
+		if (buttonLeftEnabled == null || buttonRightEnabled == null || buttonLeftDisabled == null || buttonRightDisabled == null) {
+			try {
+				StreamLoader streamLoader_2 = streamLoaderForName(4, "2d graphics", "media", expectedCRCs[4], 40);
+				if (streamLoader_2 != null) {
+					buttonLeftEnabled = new Sprite(streamLoader_2, "miscgraphics", 7);
+					buttonRightEnabled = new Sprite(streamLoader_2, "miscgraphics", 8);
+					buttonLeftDisabled = new Sprite(streamLoader_2, "miscgraphics", 4);
+					buttonRightDisabled = new Sprite(streamLoader_2, "miscgraphics", 6);
+				}
+			} catch (Throwable ignored) {}
+		}
+		Sprite buttonLeft = enabled ? buttonLeftEnabled : buttonLeftDisabled;
+		Sprite buttonRight = enabled ? buttonRightEnabled : buttonRightDisabled;
+		if (buttonLeft == null || buttonRight == null) {
+			DrawingArea.fillPixels(y, 30, 0x000000, x, width);
+			DrawingArea.fillArea(28, y + 1, enabled ? 0x8a2626 : 0x483e32, width - 2, x + 1);
+			return;
+		}
 		int curWidth = 30;
 		buttonLeft.drawSprite(x, y);
 		while ((curWidth + 26) < width) {
@@ -1810,47 +1867,28 @@ public class Game extends RSApplet {
 	}
 
 	public void drawCheckbox(boolean enabled, int x, int y) {
-		StreamLoader streamLoader_2 = streamLoaderForName(4, "2d graphics", "media", expectedCRCs[4], 40);
-		Sprite checkboxUnchecked = new Sprite(streamLoader_2, "miscgraphics", 10);
-		Sprite checkboxChecked = new Sprite(streamLoader_2, "miscgraphics", 11);
+		try {
+			StreamLoader streamLoader_2 = streamLoaderForName(4, "2d graphics", "media", expectedCRCs[4], 40);
+			Sprite checkboxUnchecked = new Sprite(streamLoader_2, "miscgraphics", 10);
+			Sprite checkboxChecked = new Sprite(streamLoader_2, "miscgraphics", 11);
+		} catch (Throwable ignored) {}
 	}
 
 	public void drawTabArea() {
-		aRSImageProducer_1163.initDrawingArea();
+		if (aRSImageProducer_1163 == null) {
+			aRSImageProducer_1163 = new RSImageProducer(190, 261, getGameComponent());
+		}
+		if (aRSImageProducer_1163 != null) {
+			aRSImageProducer_1163.initDrawingArea();
+		}
 		Texture.lineOffsets = tabAreaOffsets;
-		invBack.method361(0, 0);
+		if (invBack != null) {
+			invBack.method361(0, 0);
+		}
 		if (invOverlayInterfaceID == -1) {
 			if (tabInterfaceIDs[tabID] != -1 || (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB)) {
 				if (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB) {
-					try {
-						int centerX = 95;
-						int currentY = 10;
-						int textMiddle = 22;
-						int textTop = 14;
-						int textBottom = 29;
-
-						drawButton(customSettingVisiblePlayerNames, centerX - 73, currentY, 146);
-						// buttonLeftDisabled.drawSprite(centerX - 73, currentY);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "always visible", currentY + textTop, true);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "player names", currentY + textBottom, true);
-						
-						drawButton(true, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "item drops visible", currentY + textTop, true);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.WHITE, centerX, intToKOrMil(customSettingMinItemValue) + " gp", currentY + textBottom, true);
-						
-						drawButton(true, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "draw distance", currentY + textTop, true);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.WHITE, centerX, WorldController.drawDistance + " tiles", currentY + textBottom, true);
-
-						drawButton(customSettingShowExperiencePerHour, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "show exp info", currentY + textMiddle, true);
-						
-						drawButton(showInfo, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "show debug info", currentY + textMiddle, true);
-
-						drawButton(customSettingVisualFixes, centerX - 73, currentY += 40, 146);
-						aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "visual fixes", currentY + textMiddle, true);
-					} catch (Exception e) { }
+					PluginPanelUI.drawTab7(this);
 				}
 			}
 		}
@@ -1862,7 +1900,9 @@ public class Game extends RSApplet {
 		if (menuOpen && menuScreenArea == 1) {
 			drawMenu();
 		}
-		aRSImageProducer_1163.drawGraphics(205, super.graphics, 553);
+		if (!ClientSettings.isDesktopModern() && aRSImageProducer_1163 != null) {
+			aRSImageProducer_1163.drawGraphics(205, super.graphics, 553);
+		}
 		if (aRSImageProducer_1165 != null) {
 			aRSImageProducer_1165.initDrawingArea();
 			Texture.lineOffsets = chatBoxAreaOffsets;
@@ -2213,6 +2253,10 @@ public class Game extends RSApplet {
 		}
 		socketStream = null;
 		loggedIn = false;
+		ModernLayout.inGame = false;
+		if (PluginManager.get() != null) {
+			PluginManager.get().onLogout();
+		}
 		if (ClientSettings.ANDROID) {
 			aRSImageProducer_1107 = null;
 			super.fullGameScreen = null;
@@ -2866,6 +2910,24 @@ public class Game extends RSApplet {
 		sprite.drawSprite(382 - sprite.width / 2 - 128, 18);
 		sprite = null;
 		System.gc();
+		welcomeScreenRaised = true;
+		if (!ClientSettings.ANDROID) {
+			if (ClientSettings.RESIZABLE) {
+				DesktopHooks.checkResize(getGameComponent());
+			}
+			DesktopHooks.updateLoginTile(aRSImageProducer_1110.anIntArray315, 0, 0, 128, 265);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1111.anIntArray315, 637, 0, 128, 265);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1107.anIntArray315, 128, 0, 509, 171);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1108.anIntArray315, 202, 371, 360, 132);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1109.anIntArray315, 202, 171, 360, 200);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1112.anIntArray315, 0, 265, 202, 238);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1113.anIntArray315, 562, 265, 203, 238);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1114.anIntArray315, 128, 171, 74, 94);
+			DesktopHooks.updateLoginTile(aRSImageProducer_1115.anIntArray315, 562, 171, 75, 94);
+			if (ClientSettings.isDesktopModern()) {
+				DesktopHooks.redrawScaledLoginScreen(super.graphics);
+			}
+		}
 
 	}
 
@@ -3040,6 +3102,11 @@ public class Game extends RSApplet {
 
 		if (!loggedIn) {
 			return;
+		}
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onGameTick();
+			} catch (Throwable ignored) {}
 		}
 		synchronized (mouseDetection.syncObject) {
 			if (flagged) {
@@ -3380,6 +3447,12 @@ public class Game extends RSApplet {
 	}
 
 	void drawLoadingText(int i, String s) {
+		if (!loggedIn) {
+			ModernLayout.inGame = false;
+		}
+		if (!ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
+			DesktopHooks.checkResize(getGameComponent());
+		}
 		anInt1079 = i;
 		aString1049 = s;
 		resetImageProducers();
@@ -3412,6 +3485,7 @@ public class Game extends RSApplet {
 			aRSImageProducer_1114.drawGraphics(171, super.graphics, 128);
 			aRSImageProducer_1115.drawGraphics(171, super.graphics, 562);
 		}
+		DesktopHooks.yieldUi();
 	}
 
 	public void method65(int i, int j, int k, int l, RSInterface class9, int i1, boolean flag, int j1) {
@@ -3617,6 +3691,7 @@ public class Game extends RSApplet {
 		destX = 0;
 		RSSocket rsSocket = socketStream;
 		loggedIn = false;
+		ModernLayout.inGame = false;
 		loginFailures = 0;
 		login(myUsername, myPassword, true);
 		if (!loggedIn) {
@@ -3684,6 +3759,13 @@ public class Game extends RSApplet {
 	public void doAction(int i) {
 		if (i < 0) {
 			return;
+		}
+		if (PluginManager.get() != null) {
+			try {
+				if (!PluginManager.get().onMenuAction(i)) {
+					return;
+				}
+			} catch (Throwable ignored) {}
 		}
 		if (inputDialogState != 0) {
 			if (!ClientSettings.ANDROID || (super.saveClickX > 516 || super.saveClickY < 357 || super.saveClickY > 467)) {
@@ -4767,6 +4849,9 @@ public class Game extends RSApplet {
 		}
 		socketStream = null;
 		stopMidi();
+		if (PluginManager.get() != null) {
+			PluginManager.get().onLogout();
+		}
 		if (mouseDetection != null) {
 			mouseDetection.running = false;
 		}
@@ -4815,6 +4900,10 @@ public class Game extends RSApplet {
 		mapBack = null;
 		chatBack = null;
 		backBase1 = null;
+		buttonLeftEnabled = null;
+		buttonRightEnabled = null;
+		buttonLeftDisabled = null;
+		buttonRightDisabled = null;
 		backBase2 = null;
 		backHmid1 = null;
 		sideIcons = null;
@@ -4920,6 +5009,10 @@ public class Game extends RSApplet {
 			if (j == -1) {
 				break;
 			}
+			if (PluginPanelUI.isSearchFocused()) {
+				PluginPanelUI.handleKeyChar(j);
+				continue;
+			}
 			if (customTabAction == 1 || customTabAction == 2) {
 				if (j >= 48 && j <= 57 && promptInput.length() < 10 && !promptInput.toLowerCase().contains("k") && !promptInput.toLowerCase().contains("m") && !promptInput.toLowerCase().contains("b")) {
 					promptInput += (char) j;
@@ -4948,7 +5041,7 @@ public class Game extends RSApplet {
 							}
 							if (customTabAction == 2) {
 								WorldController.drawDistance = Math.max(10, Math.min(100, Integer.parseInt(promptInput)));
-								zoom = Math.min(zoom, WorldController.drawDistance / 3);
+								zoom = Math.min(zoom, getMaxZoom());
 							}
 						}
 						customTabAction = 0;
@@ -5087,52 +5180,19 @@ public class Game extends RSApplet {
 				if (j >= 32 && j <= 122 && inputString.length() < 80) {
 					inputString += (char) j;
 					inputTaken = true;
-					if (inputString.startsWith("::search")) {
-						String[] args = inputString.split(" ");
-						inputDialogState = 3;
-						int searchType = 1;
-						String searchString = "";
-						if (args.length < 2) {
-							return;
-						}
-						try {
-							searchType = Integer.parseInt(args[1]);
-							if (args.length >= 3) {
-								searchString = inputString.substring(inputString.indexOf(args[1]) + args[1].length() + 1);
-							}
-						} catch (Exception e) {
-							searchType = 1;
-							searchString = inputString.substring(args[0].length() + 1);
-						}
-						definitionSearch(searchString, searchType);
-					}
 				}
 				// deleting characters
 				if (j == 8 && inputString.length() > 0) {
 					inputString = inputString.substring(0, inputString.length() - 1);
 					inputTaken = true;
-					if (inputString.startsWith("::search")) {
-						String[] args = inputString.split(" ");
-						inputDialogState = 3;
-						int searchType = 1;
-						String searchString = "";
-						if (args.length < 2) {
-							return;
-						}
-						try {
-							searchType = Integer.parseInt(args[1]);
-							if (args.length >= 3) {
-								searchString = inputString.substring(inputString.indexOf(args[1]) + args[1].length() + 1);
-							}
-						} catch (Exception e) {
-							searchType = 1;
-							searchString = inputString.substring(args[0].length() + 1);
-						}
-						definitionSearch(searchString, searchType);
-					}
 				}
 				// submitted string
 				if ((j == 13 || j == 10) && inputString.length() > 0) {
+					if (PluginManager.get() != null && PluginManager.get().onCommand(inputString)) {
+						inputString = "";
+						inputTaken = true;
+						return;
+					}
 					if (inputString.equals("::gfxtgl") || inputString.equals("::tglgfx") || inputString.equals("::togglerender") || inputString.equals("::togglegfx")) {
 						graphicsEnabled = !graphicsEnabled;
 					}
@@ -5189,8 +5249,8 @@ public class Game extends RSApplet {
 								distance = 25;
 							}
 							WorldController.drawDistance = distance;
-							if (zoom > (WorldController.drawDistance / 3))
-								zoom = WorldController.drawDistance / 3;
+							if (zoom > getMaxZoom())
+								zoom = getMaxZoom();
 							inputString = "";
 							inputTaken = true;
 							return;
@@ -5709,10 +5769,15 @@ public class Game extends RSApplet {
 		chatTypes[0] = i;
 		chatNames[0] = s1;
 		chatMessages[0] = s;
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onChatMessage(i, s1, s);
+			} catch (Throwable ignored) {}
+		}
 	}
 	
 	public void processMinimapActions() {
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512 && touchTargetArea != TARGET_MINIMAP) {
+		if (ClientSettings.isModernLayout() && touchTargetArea != TARGET_MINIMAP) {
 			return;
 		}
         int x = super.mouseX;
@@ -5734,16 +5799,16 @@ public class Game extends RSApplet {
 	boolean customSettingVisualFixes = true;
 
 	public void processTabClick() {
-		if (ClientSettings.ANDROID) {
+		if (ClientSettings.usesTouchTargets()) {
 			if (touchTargetArea == TARGET_VIEWPORT) {
 				return;
 			}
-			if (ClientSettings.VIEWPORT_WIDTH > 512 && touchTargetArea != TARGET_TAB) {
+			if (ClientSettings.isModernLayout() && touchTargetArea != TARGET_TAB) {
 				return;
 			}
 		}
 		if (super.clickMode3 == 1) {
-			if (!ClientSettings.ANDROID || ClientSettings.VIEWPORT_WIDTH <= 512) {
+			if (ClientSettings.usesClassicTabHitboxes()) {
 				if (super.saveClickX >= 539 && super.saveClickX <= 573 && super.saveClickY >= 169 && super.saveClickY < 205 && tabInterfaceIDs[0] != -1) {
 					needDrawTabArea = true;
 					tabID = 0;
@@ -5829,47 +5894,8 @@ public class Game extends RSApplet {
 			if (invOverlayInterfaceID == -1) {
 				if (tabInterfaceIDs[tabID] != -1 || (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB)) {
 					// Handle our custom tab
-					if (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB && (ClientSettings.VIEWPORT_WIDTH <= 512 || touchTargetArea == TARGET_TAB) && super.saveClickX >= 575 && super.saveClickX <= 720 && super.saveClickY >= 210 && super.saveClickY <= 465) {
-						int startY = 217 + 3;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							customSettingVisiblePlayerNames = !customSettingVisiblePlayerNames;
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							inputTaken = true;
-							inputDialogState = 0;
-							messagePromptRaised = true;
-							promptInput = "";
-							aString1121 = "Enter minimum item value";
-							customTabAction = 1;
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							inputTaken = true;
-							inputDialogState = 0;
-							messagePromptRaised = true;
-							promptInput = "";
-							aString1121 = "Enter new draw distance";
-							customTabAction = 2;
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							customSettingShowExperiencePerHour= !customSettingShowExperiencePerHour;
-							customSettingShowExperiencePerHourStart = System.currentTimeMillis();
-							customSettingShowExperiencePerHourStartExp = calculateTotalExp();
-							customSettingShowExperiencePerHourStartLevels = calculateTotalLevels();
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							showInfo= !showInfo;
-						}
-						startY += 40;
-						if (super.saveClickY >= startY && super.saveClickY <= (startY + 30)) {
-							customSettingVisualFixes = !customSettingVisualFixes;
-							ClientSettings.BILINEAR_MINIMAP_FILTERING = !ClientSettings.BILINEAR_MINIMAP_FILTERING;
-							ClientSettings.FIX_TRANSPARENCY_OVERFLOW = !ClientSettings.FIX_TRANSPARENCY_OVERFLOW;
-							ClientSettings.FULL_512PX_VIEWPORT = !ClientSettings.FULL_512PX_VIEWPORT;
-						}
+					if (tabID == 7 && ClientSettings.CUSTOM_SETTINGS_TAB && ((!ClientSettings.isModernLayout()) || touchTargetArea == TARGET_TAB) && super.saveClickX >= 575 && super.saveClickX <= 720 && super.saveClickY >= 210 && super.saveClickY <= 465) {
+						PluginPanelUI.handleTab7Click(this, super.saveClickX, super.saveClickY);
 					}
 				}
 			}
@@ -5945,7 +5971,7 @@ public class Game extends RSApplet {
 	}
 
 	public void resetImageProducers2() {
-		if (aRSImageProducer_1166 != null && (!ClientSettings.ANDROID || aRSImageProducer_1165 != null)) {
+		if (aRSImageProducer_1166 != null && ((!ClientSettings.ANDROID && !ClientSettings.isDesktopModern()) || aRSImageProducer_1165 != null)) {
 			return;
 		}
 		nullLoader();
@@ -5975,6 +6001,91 @@ public class Game extends RSApplet {
 		// SignLink.midii.fadeOut();
 	}
 
+	private int currentViewportWidth = -1;
+	private int currentViewportHeight = -1;
+
+	public synchronized void updateViewportSize(int width, int height) {
+		if (!ClientSettings.ANDROID && !ClientSettings.RESIZABLE) {
+			return;
+		}
+		if (aRSImageProducer_1165 != null && currentViewportWidth == width && currentViewportHeight == height) {
+			return;
+		}
+		currentViewportWidth = width;
+		currentViewportHeight = height;
+		ClientSettings.VIEWPORT_WIDTH = width;
+		ClientSettings.VIEWPORT_HEIGHT = height;
+		if (aRSImageProducer_1165 != null) {
+			aRSImageProducer_1165 = new RSImageProducer(width, height, getGameComponent());
+			aRSImageProducer_1165.initDrawingArea();
+		}
+		Texture.method365(width, height);
+		chatBoxAreaOffsets = Texture.lineOffsets;
+		int ai[] = new int[9];
+		for (int i8 = 0; i8 < 9; i8++) {
+			int k8 = 128 + i8 * 32 + 15;
+			int l8 = 600 + k8 * 3;
+			int i9 = Texture.anIntArray1470[k8];
+			ai[i8] = l8 * i9 >> 16;
+		}
+		WorldController.method310(500, 800, width, height, ai);
+	}
+
+	void onResize(int w, int h) {
+		applyWindowSize(w, h);
+	}
+
+	public synchronized void switchToFixedLayout() {
+		currentViewportWidth = 512;
+		currentViewportHeight = 334;
+		ClientSettings.VIEWPORT_WIDTH = 512;
+		ClientSettings.VIEWPORT_HEIGHT = 334;
+		ModernLayout.updateWindowSize(765, 503);
+		if (!loggedIn) {
+			aRSImageProducer_1165 = null;
+			aRSImageProducer_1166 = null;
+			resetImageProducers();
+			welcomeScreenRaised = true;
+			return;
+		}
+		aRSImageProducer_1165 = null;
+		aRSImageProducer_1166 = null;
+		resetImageProducers2();
+		Texture.method365(512, 334);
+		chatBoxAreaOffsets = Texture.lineOffsets;
+		int ai[] = new int[9];
+		for (int i8 = 0; i8 < 9; i8++) {
+			int k8 = 128 + i8 * 32 + 15;
+			int l8 = 600 + k8 * 3;
+			int i9 = Texture.anIntArray1470[k8];
+			ai[i8] = l8 * i9 >> 16;
+		}
+		WorldController.method310(500, 800, 512, 334, ai);
+		welcomeScreenRaised = true;
+		needDrawFrameBorders = true;
+		needDrawTabArea = true;
+		inputTaken = true;
+		tabAreaAltered = true;
+		aBoolean1233 = true;
+	}
+
+	public synchronized void applyWindowSize(int w, int h) {
+		ModernLayout.updateWindowSize(w, h);
+		int vpW = ClientSettings.isDesktopModern() ? w : 512;
+		int vpH = ClientSettings.isDesktopModern() ? h : 334;
+		updateViewportSize(vpW, vpH);
+		if (!loggedIn && ClientSettings.isDesktopModern()) {
+			DesktopHooks.redrawScaledLoginScreen(super.graphics);
+			return;
+		}
+		welcomeScreenRaised = true;
+		needDrawFrameBorders = !ClientSettings.isDesktopModern();
+		needDrawTabArea = true;
+		inputTaken = true;
+		tabAreaAltered = true;
+		aBoolean1233 = true;
+	}
+
 	public void method81(Sprite sprite, int y, int x) {
 		int l = x * x + y * y;
 		if (l > 4225 && l < 90000) {
@@ -5996,8 +6107,12 @@ public class Game extends RSApplet {
 
 	public void processRightClick() {
 		if (activeInterfaceType != 0) {
+			// Drop wheel input while dragging so it does not all apply at once when the drag ends
+			pendingWheelScrollNotches.set(0);
 			return;
 		}
+		wheelScrollTarget = null;
+		wheelScrollChatHistory = false;
 		menuActionName[0] = "Cancel";
 		menuActionID[0] = 1107;
 		menuActionRow = 1;
@@ -6007,23 +6122,27 @@ public class Game extends RSApplet {
 			if (anInt886 != anInt1026) {
 				anInt1026 = anInt886;
 			}
+			processWheelScrolling();
 			return;
 		}
 		buildSplitPrivateChatMenu();
 		anInt886 = 0;
 		boolean inTabArea;
 		boolean inChatArea;
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512) {
+		boolean inViewportArea;
+		if (ClientSettings.isModernLayout()) {
 			inTabArea = (touchTargetArea == TARGET_TAB);
 			inChatArea = (touchTargetArea == TARGET_CHAT);
+			inViewportArea = (touchTargetArea == TARGET_VIEWPORT && super.mouseX > 4 && super.mouseY > 4 && super.mouseX < ClientSettings.VIEWPORT_WIDTH + 4 && super.mouseY < ClientSettings.VIEWPORT_HEIGHT + 4);
 		} else {
 			inTabArea = (super.mouseX > 553 && super.mouseY > 205 && super.mouseX < 743 && super.mouseY < 466);
 			inChatArea = (super.mouseX > 17 && super.mouseY > 357 && super.mouseX < 496 && super.mouseY < 453);
+			inViewportArea = (!inTabArea && !inChatArea && super.mouseX > 4 && super.mouseY > 4 && super.mouseX < ClientSettings.VIEWPORT_WIDTH + 4 && super.mouseY < ClientSettings.VIEWPORT_HEIGHT + 4);
 		}
-		if (!inTabArea && !inChatArea && super.mouseX > 4 && super.mouseY > 4 && super.mouseX < ClientSettings.VIEWPORT_WIDTH + 4 && super.mouseY < ClientSettings.VIEWPORT_HEIGHT + 4) {
+		if (inViewportArea) {
 			if (openInterfaceID != -1) {
-				int ifX = Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
-				int ifY = Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
+				int ifX = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
+				int ifY = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
 				RSInterface openInt = RSInterface.interfaceCache[openInterfaceID];
 				int ifW = openInt != null ? openInt.width : 512;
 				int ifH = openInt != null ? openInt.height : 334;
@@ -6065,6 +6184,12 @@ public class Game extends RSApplet {
 			inputTaken = true;
 			anInt1039 = anInt886;
 		}
+		// Chat history is only drawn when no prompt or dialogue is in the chat area (same checks as drawChatArea)
+		if (!messagePromptRaised && inputDialogState != 1 && inputDialogState != 2 && aString844 == null && backDialogID == -1 && dialogID == -1
+				&& super.mouseX > 17 && super.mouseY > 357 && super.mouseX < 496 && super.mouseY < 434) {
+			wheelScrollChatHistory = true;
+		}
+		processWheelScrolling();
 		processMinimapActions();
 		boolean flag = false;
 		while (!flag) {
@@ -6090,6 +6215,11 @@ public class Game extends RSApplet {
 				}
 			}
 
+		}
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onPostBuildMenu();
+			} catch (Throwable ignored) {}
 		}
 	}
 
@@ -7466,6 +7596,7 @@ public class Game extends RSApplet {
 			Animable_Sub5.clientInstance = this;
 			ObjectDef.clientInstance = this;
 			EntityDef.clientInstance = this;
+			PluginManager.init(this);
 			
 			if (myUsername != null && !myUsername.isEmpty()) {
 				loginScreenState = 2;
@@ -7519,7 +7650,7 @@ public class Game extends RSApplet {
 		if (anInt1021 != 0) {
 			return;
 		}
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512 && touchTargetArea != TARGET_MINIMAP) {
+		if (ClientSettings.isModernLayout() && touchTargetArea != TARGET_MINIMAP) {
 			return;
 		}
 		if (super.clickMode3 == 1) {
@@ -7952,8 +8083,36 @@ public class Game extends RSApplet {
 		}
 	}
 
+	public void drawModernDesktopOverlays() {
+		// Minimap with authentic circular stone/lizard bezel
+		drawMinimap();
+		if (aRSImageProducer_1164 != null) {
+			DesktopHooks.drawModernMinimap(DesktopHooks.getRenderGraphics(super.graphics), aRSImageProducer_1164.anIntArray315, ModernLayout.windowWidth);
+		}
+
+		// Tab area: complete unified floating stone tab block
+		int[] topTab = (aRSImageProducer_1125 != null) ? aRSImageProducer_1125.anIntArray315 : null;
+		int[] leftPillarTop = (backVmidIP2 != null) ? backVmidIP2.anIntArray315 : null;
+		int[] leftPillarMid = (backVmidIP2_2 != null) ? backVmidIP2_2.anIntArray315 : null;
+		int[] leftPillarBot = (backVmidIP3 != null) ? backVmidIP3.anIntArray315 : null;
+		int[] tabBody = (aRSImageProducer_1163 != null) ? aRSImageProducer_1163.anIntArray315 : null;
+		int[] rightPillar = (backRightIP2 != null) ? backRightIP2.anIntArray315 : null;
+		int[] botTab = (aRSImageProducer_1124 != null) ? aRSImageProducer_1124.anIntArray315 : null;
+		DesktopHooks.drawModernTab(DesktopHooks.getRenderGraphics(super.graphics), topTab, leftPillarTop, leftPillarMid, leftPillarBot, tabBody, rightPillar, botTab, ModernLayout.windowWidth, ModernLayout.windowHeight);
+
+		// Chat area: authentic floating stone chatbox
+		int[] chatContent = (aRSImageProducer_1166 != null) ? aRSImageProducer_1166.anIntArray315 : null;
+		int[] chatButtons = (aRSImageProducer_1123 != null) ? aRSImageProducer_1123.anIntArray315 : null;
+		DesktopHooks.drawModernChat(DesktopHooks.getRenderGraphics(super.graphics), chatContent, chatButtons, ModernLayout.windowHeight);
+
+		if (aRSImageProducer_1165 != null) {
+			aRSImageProducer_1165.initDrawingArea();
+			Texture.lineOffsets = chatBoxAreaOffsets;
+		}
+	}
+
 	public void drawFixedFrameBorders() {
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH <= 512) {
+		if (ClientSettings.ANDROID && !ClientSettings.RESIZABLE && ClientSettings.VIEWPORT_WIDTH <= 512) {
 			if (backLeftIP1 != null) backLeftIP1.drawGraphics(4, super.graphics, 0);
 			if (backLeftIP2 != null) backLeftIP2.drawGraphics(357, super.graphics, 0);
 			if (backRightIP1 != null) backRightIP1.drawGraphics(4, super.graphics, 722);
@@ -7967,6 +8126,7 @@ public class Game extends RSApplet {
 	}
 
 	public void drawGameScreen() {
+		ModernLayout.inGame = (fullScreenInterfaceId == -1);
 		if (ClientSettings.ANDROID) {
 			if (fullScreenInterfaceId != -1) {
 				resetAllImageProducers();
@@ -8007,7 +8167,7 @@ public class Game extends RSApplet {
 				super.fullGameScreen.drawGraphics(0, super.graphics, 0);
 				return;
 			}
-			if (welcomeScreenRaised || aRSImageProducer_1165 == null || (ClientSettings.VIEWPORT_WIDTH <= 512 && needDrawFrameBorders)) {
+			if (welcomeScreenRaised || aRSImageProducer_1165 == null || (!ClientSettings.ANDROID && needDrawFrameBorders) || (ClientSettings.ANDROID && !ClientSettings.RESIZABLE && ClientSettings.VIEWPORT_WIDTH <= 512 && needDrawFrameBorders)) {
 				resetImageProducers2();
 				welcomeScreenRaised = false;
 				needDrawFrameBorders = false;
@@ -8151,7 +8311,9 @@ public class Game extends RSApplet {
 		}
 		if (loadingStage == 2) {
 			drawMinimap();
-			aRSImageProducer_1164.drawGraphics(4, super.graphics, 550);
+			if (!ClientSettings.isDesktopModern()) {
+				aRSImageProducer_1164.drawGraphics(4, super.graphics, 550);
+			}
 		}
 		if (anInt1054 != -1) {
 			tabAreaAltered = true;
@@ -8211,7 +8373,9 @@ public class Game extends RSApplet {
 					sideIcons[6].method361(208, 13);
 				}
 			}
-			aRSImageProducer_1125.drawGraphics(160, super.graphics, 516);
+			if (!ClientSettings.isDesktopModern()) {
+				aRSImageProducer_1125.drawGraphics(160, super.graphics, 516);
+			}
 			aRSImageProducer_1124.initDrawingArea();
 			backBase2.method361(0, 0);
 			if (invOverlayInterfaceID == -1) {
@@ -8260,7 +8424,9 @@ public class Game extends RSApplet {
 					sideIcons[12].method361(226, 2);
 				}
 			}
-			aRSImageProducer_1124.drawGraphics(466, super.graphics, 496);
+			if (!ClientSettings.isDesktopModern()) {
+				aRSImageProducer_1124.drawGraphics(466, super.graphics, 496);
+			}
 			if (aRSImageProducer_1165 != null) {
 				aRSImageProducer_1165.initDrawingArea();
 				Texture.lineOffsets = chatBoxAreaOffsets;
@@ -8304,11 +8470,17 @@ public class Game extends RSApplet {
 				aTextDrawingArea_1271.textCenterShadow(0xff0000, 324, "Off", 41, true);
 			}
 			aTextDrawingArea_1271.textCenterShadow(0xffffff, 458, "Report abuse", 33, true);
-			aRSImageProducer_1123.drawGraphics(453, super.graphics, 0);
+			if (!ClientSettings.isDesktopModern()) {
+				aRSImageProducer_1123.drawGraphics(453, super.graphics, 0);
+			}
 			if (aRSImageProducer_1165 != null) {
 				aRSImageProducer_1165.initDrawingArea();
 				Texture.lineOffsets = chatBoxAreaOffsets;
 			}
+		}
+		if (ClientSettings.isDesktopModern()) {
+			drawModernDesktopOverlays();
+			DesktopHooks.flip(super.graphics);
 		}
 		anInt945 = 0;
 	}
@@ -8960,6 +9132,7 @@ public class Game extends RSApplet {
 			anInt1213 = 0;
 			return;
 		}
+		DesktopHooks.checkResize(this);
 		if (!loggedIn) {
 			drawLoginScreen(false);
 		} else {
@@ -9036,9 +9209,49 @@ public class Game extends RSApplet {
 		}
 		if (openInterfaceID != -1) {
 			method119(anInt945, openInterfaceID);
-			int ifX = Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
-			int ifY = Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
-			drawInterface(0, ifX, RSInterface.interfaceCache[openInterfaceID], ifY);
+			if (ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
+				if (openInterfaceOffsets == null) {
+					openInterfaceOffsets = new int[334];
+					for (int l = 0; l < 334; l++) {
+						openInterfaceOffsets[l] = 512 * l;
+					}
+				}
+				if (openInterfaceProducer == null) {
+					openInterfaceProducer = new RSImageProducer(512, 334, getGameComponent());
+				}
+				openInterfaceProducer.initDrawingArea();
+				Texture.lineOffsets = openInterfaceOffsets;
+				DrawingArea.setAllPixelsToZero();
+				drawInterface(0, 0, RSInterface.interfaceCache[openInterfaceID], 0);
+				openInterfaceProducer.drawGraphics(0, super.graphics, 0);
+				if (aRSImageProducer_1165 != null) {
+					aRSImageProducer_1165.initDrawingArea();
+					Texture.lineOffsets = chatBoxAreaOffsets;
+				}
+			} else {
+				int ifX = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
+				int ifY = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
+				drawInterface(0, ifX, RSInterface.interfaceCache[openInterfaceID], ifY);
+			}
+		} else if (PluginPanelUI.isModalOpen() && ClientSettings.ANDROID && ClientSettings.RESIZABLE) {
+			if (openInterfaceOffsets == null) {
+				openInterfaceOffsets = new int[334];
+				for (int l = 0; l < 334; l++) {
+					openInterfaceOffsets[l] = 512 * l;
+				}
+			}
+			if (openInterfaceProducer == null) {
+				openInterfaceProducer = new RSImageProducer(512, 334, getGameComponent());
+			}
+			openInterfaceProducer.initDrawingArea();
+			Texture.lineOffsets = openInterfaceOffsets;
+			DrawingArea.setAllPixelsToZero();
+			PluginPanelUI.drawViewportModal(this);
+			openInterfaceProducer.drawGraphics(0, super.graphics, 0);
+			if (aRSImageProducer_1165 != null) {
+				aRSImageProducer_1165.initDrawingArea();
+				Texture.lineOffsets = chatBoxAreaOffsets;
+			}
 		}
 		method70();
 		if (!menuOpen) {
@@ -9199,7 +9412,7 @@ public class Game extends RSApplet {
 
 		i += 8;
 		int l = 15 * menuActionRow + 21;
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512) {
+		if (ClientSettings.isModernLayout()) {
 			if (touchTargetArea == TARGET_TAB) {
 				int j1 = super.saveClickX - 553 - i / 2;
 				if (j1 < 0) j1 = 0;
@@ -9439,6 +9652,10 @@ public class Game extends RSApplet {
 			int l = Math.max(0, Math.min(103, yCameraPos >> 7));
 			int i1 = myPlayer.x >> 7;
 			int j1 = myPlayer.y >> 7;
+			if (ClientSettings.ANDROID) {
+				k = Math.max(i1 - 5, Math.min(i1 + 5, k));
+				l = Math.max(j1 - 5, Math.min(j1 + 5, l));
+			}
 			if ((byteGroundArray[plane][k][l] & 4) != 0) {
 				j = plane;
 			}
@@ -9706,7 +9923,15 @@ public class Game extends RSApplet {
 		if (menuActionRow > 2) {
 			s = s + "@whi@ / " + (menuActionRow - 2) + " more options";
 		}
-		chatTextDrawingArea.method390(ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512 ? 72 : 4, 0xffffff, s, loopCycle / 1000, 15);
+		boolean isModern = ClientSettings.isModernLayout();
+		boolean isPortrait = isModern && (ClientSettings.VIEWPORT_WIDTH < ClientSettings.VIEWPORT_HEIGHT);
+		int tooltipX = isModern ? (ClientSettings.ANDROID ? (isPortrait ? 16 : 72) : 8) : 4;
+		int tooltipY = isModern ? (ClientSettings.ANDROID ? 28 : 20) : 15;
+		if (HD317Pipeline.isGpuActive()) {
+			chatTextDrawingArea.textLeftShadow(true, tooltipX, 0xffffff, s, tooltipY);
+		} else {
+			chatTextDrawingArea.method390(tooltipX, 0xffffff, s, loopCycle / 1000, tooltipY);
+		}
 	}
 
 	public void drawMinimap() {
@@ -10135,6 +10360,7 @@ public class Game extends RSApplet {
 	}
 
 	public void drawLoginScreen(boolean flag) {
+		ModernLayout.inGame = false;
 		resetImageProducers();
 		aRSImageProducer_1109.initDrawingArea();
 		aBackground_966.method361(0, 0);
@@ -10591,15 +10817,17 @@ public class Game extends RSApplet {
 	}
 
 	public void processLoginScreenInput() {
+		int screenWidth = 765;
+		int screenHeight = 503;
 		if (loginScreenState == 0) {
-			int i = super.myWidth / 2 - 80;
-			int l = super.myHeight / 2 + 20;
+			int i = screenWidth / 2 - 80;
+			int l = screenHeight / 2 + 20;
 			l += 20;
 			if (super.clickMode3 == 1 && super.saveClickX >= i - 75 && super.saveClickX <= i + 75 && super.saveClickY >= l - 20 && super.saveClickY <= l + 20) {
 				loginScreenState = 3;
 				loginScreenCursorPos = 0;
 			}
-			i = super.myWidth / 2 + 80;
+			i = screenWidth / 2 + 80;
 			if (super.clickMode3 == 1 && super.saveClickX >= i - 75 && super.saveClickX <= i + 75 && super.saveClickY >= l - 20 && super.saveClickY <= l + 20) {
 				loginMessage1 = "";
 				loginMessage2 = "Enter your username & password.";
@@ -10608,7 +10836,7 @@ public class Game extends RSApplet {
 			}
 		} else {
 			if (loginScreenState == 2) {
-				int j = super.myHeight / 2 - 40;
+				int j = screenHeight / 2 - 40;
 				j += 30;
 				j += 25;
 				if (super.clickMode3 == 1 && super.saveClickY >= j - 15 && super.saveClickY < j) {
@@ -10619,8 +10847,8 @@ public class Game extends RSApplet {
 					loginScreenCursorPos = 1;
 				}
 				j += 15;
-				int i1 = super.myWidth / 2 - 80;
-				int k1 = super.myHeight / 2 + 50;
+				int i1 = screenWidth / 2 - 80;
+				int k1 = screenHeight / 2 + 50;
 				k1 += 20;
 				if (super.clickMode3 == 1 && super.saveClickX >= i1 - 75 && super.saveClickX <= i1 + 75 && super.saveClickY >= k1 - 20 && super.saveClickY <= k1 + 20) {
 					loginFailures = 0;
@@ -10629,7 +10857,7 @@ public class Game extends RSApplet {
 						return;
 					}
 				}
-				i1 = super.myWidth / 2 + 80;
+				i1 = screenWidth / 2 + 80;
 				if (super.clickMode3 == 1 && super.saveClickX >= i1 - 75 && super.saveClickX <= i1 + 75 && super.saveClickY >= k1 - 20 && super.saveClickY <= k1 + 20) {
 					loginScreenState = 0;
 					// myUsername = "";
@@ -10681,8 +10909,8 @@ public class Game extends RSApplet {
 				return;
 			}
 			if (loginScreenState == 3) {
-				int k = super.myWidth / 2;
-				int j1 = super.myHeight / 2 + 50;
+				int k = screenWidth / 2;
+				int j1 = screenHeight / 2 + 50;
 				j1 += 20;
 				if (super.clickMode3 == 1 && super.saveClickX >= k - 75 && super.saveClickX <= k + 75 && super.saveClickY >= j1 - 20 && super.saveClickY <= j1 + 20) {
 					loginScreenState = 0;
@@ -11002,6 +11230,11 @@ public class Game extends RSApplet {
 					if (experience >= anIntArray1019[k20]) {
 						maxStats[skillID] = k20 + 2;
 					}
+				}
+				if (PluginManager.get() != null) {
+					try {
+						PluginManager.get().onSkillUpdate(skillID, experience, level);
+					} catch (Throwable ignored) {}
 				}
 
 				pktType = -1;
@@ -12070,6 +12303,9 @@ public class Game extends RSApplet {
 	}
 
 	public static int zoom = 3;
+	public static int getMaxZoom() {
+		return Math.min(12, WorldController.drawDistance / 3);
+	}
 
 	public void method146() {
 		anInt1265++;
@@ -12129,13 +12365,17 @@ public class Game extends RSApplet {
 			}
 		}
 
-		if (ClientSettings.ANDROID) {
+		if (ClientSettings.ANDROID || ClientSettings.isDesktopModern()) {
 			if (aRSImageProducer_1165 == null) {
 				resetImageProducers2();
 			}
 			if (aRSImageProducer_1165 != null) {
 				aRSImageProducer_1165.initDrawingArea();
+				Texture.lineOffsets = chatBoxAreaOffsets;
 			}
+		} else if (aRSImageProducer_1165 != null) {
+			aRSImageProducer_1165.initDrawingArea();
+			Texture.lineOffsets = chatBoxAreaOffsets;
 		}
 
 		int k2 = Texture.anInt1481;
@@ -12145,7 +12385,21 @@ public class Game extends RSApplet {
 		Model.anInt1686 = super.mouseY - 4;
 		DrawingArea.setAllPixelsToZero();
 		if(graphicsEnabled){
+			if (ClientSettings.ANDROID || ClientSettings.HD_317) {
+				DesktopHooks.initHdBackend();
+				if (myPlayer != null) {
+					WorldController.hdPlayerTileX = Math.max(0, Math.min(103, myPlayer.x >> 7));
+					WorldController.hdPlayerTileZ = Math.max(0, Math.min(103, myPlayer.y >> 7));
+					WorldController.hdCamDistToPlayer = (int) Math.hypot(xCameraPos - myPlayer.x, yCameraPos - myPlayer.y);
+				}
+				if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
+					HD317Pipeline.beginFrame(this, xCameraPos, zCameraPos, yCameraPos, yCameraCurve, xCameraCurve);
+				}
+			}
 			worldController.method313(xCameraPos, yCameraPos, xCameraCurve, zCameraPos, j, yCameraCurve);
+			if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
+				HD317Pipeline.endFrame(DrawingArea.pixels, DrawingArea.width, DrawingArea.height);
+			}
 			worldController.clearObj5Cache();
 			updateEntities();
 			drawHeadIcon();
@@ -12157,8 +12411,9 @@ public class Game extends RSApplet {
 		if (showInfo) {
 			int debugX;
 			int debugY;
-			if (ClientSettings.VIEWPORT_WIDTH > 512) {
-				debugX = 72;
+			if (ClientSettings.isModernLayout()) {
+				int startX = ClientSettings.ANDROID ? ((ClientSettings.VIEWPORT_WIDTH < ClientSettings.VIEWPORT_HEIGHT) ? 16 : 72) : 8;
+				debugX = startX;
 				debugY = 30;
 			} else {
 				debugX = 0;
@@ -12201,8 +12456,9 @@ public class Game extends RSApplet {
 			int debugHeight = 25 + (debugItems * 15);
 			int debugX;
 			int debugY;
-			if (ClientSettings.VIEWPORT_WIDTH > 512) {
-				debugX = (showInfo ? 72 + 140 + 8 : 72);
+			if (ClientSettings.isModernLayout()) {
+				int startX = ClientSettings.ANDROID ? ((ClientSettings.VIEWPORT_WIDTH < ClientSettings.VIEWPORT_HEIGHT) ? 16 : 72) : 8;
+				debugX = (showInfo ? startX + 140 + 8 : startX);
 				debugY = 30;
 			} else {
 				debugX = (511 - debugWidth);
@@ -12232,9 +12488,19 @@ public class Game extends RSApplet {
 			chatTextDrawingArea.textRightShadow(true, debugX + debugWidth - 4, RSColors.YELLOW, "" + (calculateTotalLevels() - customSettingShowExperiencePerHourStartLevels), debugY);
 		}
 
+		// Plugin overlays and modal
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onRenderOverlays();
+				if (!(ClientSettings.ANDROID && ClientSettings.RESIZABLE)) {
+					PluginPanelUI.drawViewportModal(this);
+				}
+			} catch (Throwable ignored) {}
+		}
+
 		// Draw main screen
 		if (aRSImageProducer_1165 != null) {
-			aRSImageProducer_1165.drawGraphics(4, super.graphics, 4);
+			aRSImageProducer_1165.drawGraphics(4, DesktopHooks.getRenderGraphics(super.graphics), 4);
 		}
 
 		if(graphicsEnabled) {
@@ -12263,12 +12529,16 @@ public class Game extends RSApplet {
 		if (openInterfaceID != -1) {
 			openInterfaceID = -1;
 		}
+		if (PluginPanelUI.isModalOpen()) {
+			PluginPanelUI.closeModal();
+		}
 	}
 
 	public Game() {
 		if (!ClientSettings.ANDROID) {
 			DesktopHooks.checkJavaVersion();
 		}
+		PluginManager.init(this);
 		server = ClientSettings.SERVER_IP;
 		anIntArrayArray825 = new int[104][104];
 		friendsNodeIDs = new int[200];
@@ -12380,6 +12650,7 @@ public class Game extends RSApplet {
 		musicEnabled = true;
 		needDrawTabArea = false;
 		loggedIn = false;
+		ModernLayout.inGame = false;
 		canMute = false;
 		aBoolean1159 = false;
 		aBoolean1160 = false;
@@ -12753,6 +13024,8 @@ public class Game extends RSApplet {
 	public int[] chatAreaOffsets;
 	public int[] tabAreaOffsets;
 	public int[] chatBoxAreaOffsets;
+	public int[] openInterfaceOffsets;
+	public RSImageProducer openInterfaceProducer;
 	public byte[][] aByteArrayArray1183;
 	public int anInt1184;
 	public int minimapInt1;
@@ -12981,7 +13254,7 @@ public class Game extends RSApplet {
 				}
 				break;
 			case 34: // VK_PAGE_DOWN
-				if (zoom < (WorldController.drawDistance / 3)) {
+				if (zoom < getMaxZoom()) {
 					zoom++;
 					if (ClientSettings.SHOW_ZOOM_LEVEL_MESSAGES) {
 						pushMessage("Your zoom level is now: " + zoom, 0, "");
@@ -13020,118 +13293,6 @@ public class Game extends RSApplet {
 		return levels - 4;
 	}
 
-	
-	public void definitionSearch(String name, int type) {
-		int amount = 0;
-		int definitionResultsTotal = 0;
-		int definitionResultIDs[] = new int[352];
-		String definitionResults[] = new String[352];
-		String sType = "";
-		if (type == 1) {
-			amount = ItemDef.totalItems;
-			sType = "Item";
-		} else if (type == 2) {
-			amount = EntityDef.totalNPCs;
-			sType = "NPC";
-		} else if (type == 3) {
-			amount = ObjectDef.totalObjects;
-			sType = "Object";
-		} else {
-			type = 1;
-			amount = ItemDef.totalItems;
-			sType = "Item";
-		}	
-		if (type != 1) {
-			for (int line = 0; line < 100; line++) {
-				pushMessage("", 0, "");
-			}
-		}
-        if (name == null || name.length() == 0) {
-            definitionResultsTotal = 0;
-            return;
-        }
-
-        String search = name;
-        String parts[] = new String[100];
-        int found = 0;
-        do {
-            int regex = search.indexOf(" ");
-            if (regex == -1) {
-                break;
-            }
-            String part = search.substring(0, regex).trim();
-            if (part.length() > 0) {
-                parts[found++] = part.toLowerCase();
-            }
-            search = search.substring(regex + 1);
-        } while (true);
-		search = search.trim();
-		if (search.length() > 0) {
-			parts[found++] = search.toLowerCase();
-        }
-        definitionResultsTotal = 0;
-        label0: for (int definition = 0; definition < amount; definition++) {
-			String result = "";
-			if (type == 1) {
-				ItemDef item = ItemDef.forID(definition);
-				if (item.certTemplateID != -1 || item.name == null) {
-					continue;
-				}
-				result = item.name + "@bla@ - " + new String(item.description, StandardCharsets.UTF_8);
-			} else if (type == 2) {
-				EntityDef npc = EntityDef.forID(definition);
-				if (npc.name == null) {
-					continue;
-				}
-				result = npc.name;
-			} else if (type == 3) {
-				ObjectDef object = ObjectDef.forID(definition);
-				if (object.name == null) {
-					continue;
-				}
-				result = object.name;
-			}
-            for (int index = 0; index < found; index++) {
-                if (!result.toLowerCase().contains(parts[index])) {
-                    continue label0;
-                }
-            }
-			
-			if (type != 1) {
-				pushMessage("@whi@[" + definition + "] @blu@" + result + "", 0, "");
-			}
-            definitionResults[definitionResultsTotal] = result;
-            definitionResultIDs[definitionResultsTotal] = definition;
-            definitionResultsTotal++;
-            if (definitionResultsTotal >= definitionResults.length) {
-                break;
-            }
-        }
-
-		if (type == 1) {
-			// Open bank interface
-			needDrawTabArea = true;
-			int interfaceID = 5382;
-			RSInterface class9_1 = RSInterface.interfaceCache[interfaceID];
-			openInterface(5292); // Bank interface
-			RSInterface.interfaceCache[5383].disabledText = "Search results for @yel@" + name; // The Bank of Text
-
-			int itemCount = 0;
-			for (int ID : definitionResultIDs) {
-				if (ID > 0 && itemCount < class9_1.inv.length) {
-					class9_1.inv[itemCount] = ID + 1; // Sets item ID;
-					class9_1.invStackSizes[itemCount++] = 1; // Sets item amoounts
-				}
-			}
-			while (itemCount < class9_1.inv.length) {
-				class9_1.inv[itemCount] = 0;
-				class9_1.invStackSizes[itemCount++] = 0;
-			}
-		} else {
-			pushMessage("@blu@" + sType + " @bla@search results for @blu@" + name + "@bla@ displayed above (@blu@" + definitionResultsTotal + "@bla@ results).", 0, "");
-		}
-    }
-
 	public void openInterface(int interfaceID) {
 		method60(interfaceID);
 		if (invOverlayInterfaceID != -1) {
@@ -13169,7 +13330,62 @@ public class Game extends RSApplet {
 		tabAreaAltered = true;
 	}
 
+	/**
+	 * Mouse wheel notches waiting to be applied on the game thread by processWheelScrolling(), positive scrolls down.
+	 * Written from the AWT event thread, hence atomic.
+	 */
+	private final AtomicInteger pendingWheelScrollNotches = new AtomicInteger();
+
+	/**
+	 * Innermost scrollable interface under the mouse, found each frame while processRightClick() builds the menu.
+	 */
+	private RSInterface wheelScrollTarget;
+
+	/**
+	 * Whether the mouse is over the chat history this frame, found while processRightClick() builds the menu.
+	 */
+	private boolean wheelScrollChatHistory;
+
+	/**
+	 * Pixels scrolled per mouse wheel notch.
+	 */
+	private static final int WHEEL_SCROLL_AMOUNT = 30;
+
+	/**
+	 * Applies pending mouse wheel notches to the scrollable interface or chat history under the mouse, otherwise drops them.
+	 */
+	private void processWheelScrolling() {
+		int notches = pendingWheelScrollNotches.getAndSet(0);
+		if (notches == 0) {
+			return;
+		}
+		int amount = notches * WHEEL_SCROLL_AMOUNT;
+		if (wheelScrollTarget != null) {
+			int maxPosition = wheelScrollTarget.scrollMax - wheelScrollTarget.height;
+			int position = Math.max(0, Math.min(maxPosition, wheelScrollTarget.scrollPosition + amount));
+			if (position != wheelScrollTarget.scrollPosition) {
+				wheelScrollTarget.scrollPosition = position;
+				// The target can be in the tab area or the chat area, which only redraw when flagged
+				needDrawTabArea = true;
+				inputTaken = true;
+			}
+		} else if (wheelScrollChatHistory) {
+			// anInt1089 is how far the chat history is scrolled up from the newest message, anInt1211 is its total height.
+			// 77 is the visible height of the chat history area (see drawChatArea), so anInt1211 - 77 is the furthest it
+			// can scroll up, the same limit the chat scrollbar drag code uses
+			int position = Math.max(0, Math.min(anInt1211 - 77, anInt1089 - amount));
+			if (position != anInt1089) {
+				anInt1089 = position;
+				inputTaken = true;
+			}
+		}
+	}
+
 	public void adjustZoom(int notches) {
+		if (!ClientSettings.RESIZABLE && !ClientSettings.ENABLE_QOL) {
+			zoom = 0;
+			return;
+		}
 		if (openInterfaceID == -1) {
 			if (notches < 0) {
 				if (zoom > -1) {
@@ -13179,7 +13395,7 @@ public class Game extends RSApplet {
 					}
 				}
 			} else {
-				if (zoom < (WorldController.drawDistance / 3)) {
+				if (zoom < getMaxZoom()) {
 					zoom++;
 					if (ClientSettings.SHOW_ZOOM_LEVEL_MESSAGES) {
 						pushMessage("Your zoom level is now: " + zoom, 0, "");
@@ -13190,6 +13406,17 @@ public class Game extends RSApplet {
 	}
 
 	public void handleMouseWheel(int notches, boolean isControlDown) {
+		if (PluginPanelUI.isModalOpen()) {
+			PluginPanelUI.handleMouseWheel(notches);
+			return;
+		}
+		// Interface and chat scrolling is applied on the game thread, ignore it while a right click menu is open
+		if (!menuOpen) {
+			pendingWheelScrollNotches.addAndGet(notches);
+		}
+		if (!ClientSettings.RESIZABLE && !ClientSettings.ENABLE_QOL) {
+			return;
+		}
 		if (!ClientSettings.ANDROID && ClientSettings.CONTROL_KEY_ZOOMING && !isControlDown) {
 			return;
 		}
@@ -13275,7 +13502,10 @@ public class Game extends RSApplet {
 		if (!loggedIn) {
 			return false;
 		}
-		if (ClientSettings.ANDROID && ClientSettings.VIEWPORT_WIDTH > 512) {
+		if (PluginPanelUI.isModalOpen() && PluginPanelUI.isScrollBarAt(x, y)) {
+			return true;
+		}
+		if (ClientSettings.isModernLayout()) {
 			if (touchTargetArea == TARGET_VIEWPORT) {
 				if (fullScreenInterfaceId != -1) {
 					if (checkInterfaceScrollBar(fullScreenInterfaceId, 0, 0, x, y)) {
@@ -13283,8 +13513,8 @@ public class Game extends RSApplet {
 					}
 				}
 				if (openInterfaceID != -1) {
-					int ifX = Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
-					int ifY = Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
+					int ifX = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
+					int ifY = (ClientSettings.ANDROID && ClientSettings.RESIZABLE) ? 0 : Math.max(0, (ClientSettings.VIEWPORT_HEIGHT - 334) / 2);
 					return checkInterfaceScrollBar(openInterfaceID, ifX + 4, ifY + 4, x, y);
 				}
 				return false;
@@ -13414,5 +13644,28 @@ public class Game extends RSApplet {
 		anInt1186 = 0;
 		anInt1187 = 0;
 		anInt1184 = 128;
+	}
+
+	public void setHD317Enabled(boolean enabled) {
+		DesktopHooks.initHdBackend();
+		ClientSettings.HD_317 = enabled;
+		HD317Pipeline.onToggle(enabled);
+		PluginManager pm = PluginManager.get();
+		if (pm != null) {
+			pm.syncPluginEnabledState("317 HD", enabled);
+		}
+		try {
+			Texture.method367();
+			Texture.method372(0.8D);
+		} catch (Throwable ignored) {
+		}
+	}
+
+	public int getOpenInterfaceWidth() {
+		return 512;
+	}
+
+	public int getOpenInterfaceHeight() {
+		return 334;
 	}
 }

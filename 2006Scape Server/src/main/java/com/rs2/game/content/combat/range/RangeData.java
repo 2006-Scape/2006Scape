@@ -10,8 +10,39 @@ public class RangeData {
 
 
 	};
-	public final static int[] ARROWS = { BRONZE_ARROW,BRONZE_ARROWP,IRON_ARROW,IRON_ARROWP,STEEL_ARROW,STEEL_ARROWP,MITHRIL_ARROW,MITHRIL_ARROWP,ADAMANT_ARROW,ADAMANT_ARROWP,RUNE_ARROW,RUNE_ARROWP,BOLT_RACK,9140,9141,9142,9143,9144,9240,9241,9242,9243,9244,9245,BROAD_ARROWS,BROAD_ARROWS_4160,BROAD_ARROWS_4172
+	public final static int[] ARROWS = { BRONZE_ARROW,BRONZE_ARROWP,BRONZE_ARROW_5616,BRONZE_ARROWS,IRON_ARROW,IRON_ARROWP,IRON_ARROW_5617,IRON_ARROWS,STEEL_ARROW,STEEL_ARROWP,STEEL_ARROW_5618,STEEL_ARROWS,MITHRIL_ARROW,MITHRIL_ARROWP,MITHRIL_ARROW_5619,MITHRIL_ARROWS,ADAMANT_ARROW,ADAMANT_ARROWP,ADAMANT_ARROW_5620,ADAMANT_ARROWS,RUNE_ARROW,RUNE_ARROWP,RUNE_ARROW_5621,RUNE_ARROWS,BOLT_RACK,9140,9141,9142,9143,9144,9240,9241,9242,9243,9244,9245,BROAD_ARROWS,BROAD_ARROWS_4160,BROAD_ARROWS_4172
 	};
+
+	public static int getBaseArrowId(int arrowId) {
+		switch (arrowId) {
+			case BRONZE_ARROWP:
+			case BRONZE_ARROW_5616:
+			case BRONZE_ARROWS:
+				return BRONZE_ARROW;
+			case IRON_ARROWP:
+			case IRON_ARROW_5617:
+			case IRON_ARROWS:
+				return IRON_ARROW;
+			case STEEL_ARROWP:
+			case STEEL_ARROW_5618:
+			case STEEL_ARROWS:
+				return STEEL_ARROW;
+			case MITHRIL_ARROWP:
+			case MITHRIL_ARROW_5619:
+			case MITHRIL_ARROWS:
+				return MITHRIL_ARROW;
+			case ADAMANT_ARROWP:
+			case ADAMANT_ARROW_5620:
+			case ADAMANT_ARROWS:
+				return ADAMANT_ARROW;
+			case RUNE_ARROWP:
+			case RUNE_ARROW_5621:
+			case RUNE_ARROWS:
+				return RUNE_ARROW;
+			default:
+				return arrowId;
+		}
+	}
 	public final static int[] NO_ARROW_DROP = { NEW_CRYSTAL_BOW,CRYSTAL_BOW_FULL,CRYSTAL_BOW_910,CRYSTAL_BOW_810,CRYSTAL_BOW_710,CRYSTAL_BOW_610,CRYSTAL_BOW_510,CRYSTAL_BOW_410,CRYSTAL_BOW_310,CRYSTAL_BOW_210,CRYSTAL_BOW_110,KARILS_CROSSBOW,KARILS_XBOW_100,KARILS_XBOW_75,KARILS_XBOW_50,KARILS_XBOW_25
 	};
 	public final static int[] OTHER_RANGE_WEAPONS = { IRON_KNIFE,BRONZE_KNIFE,STEEL_KNIFE,MITHRIL_KNIFE,ADAMANT_KNIFE,RUNE_KNIFE,BLACK_KNIFE,BRONZE_DART,IRON_DART,STEEL_DART,MITHRIL_DART,ADAMANT_DART,RUNE_DART,BRONZE_JAVELIN,IRON_JAVELIN,STEEL_JAVELIN,MITHRIL_JAVELIN,ADAMANT_JAVELIN,RUNE_JAVELIN,BRONZE_THROWNAXE,IRON_THROWNAXE,STEEL_THROWNAXE,MITHRIL_THROWNAXE,ADAMNT_THROWNAXE,RUNE_THROWNAXE,TOKTZXILUL };
@@ -107,11 +138,10 @@ public class RangeData {
 
 			case MAGIC_LONGBOW:
 			case MAGIC_SHORTBOW:
-				if (c.playerEquipment[c.playerArrows] == RUNE_ARROW) {
-					return RUNE_ARROW;
-				} else if (c.playerEquipment[c.playerArrows] == BROAD_ARROWS_4172) {
+				if (c.playerEquipment[c.playerArrows] == BROAD_ARROWS_4172) {
 					return BROAD_ARROWS_4172;
 				}
+				return RUNE_ARROW;
 
 			case KARILS_CROSSBOW:
 			case KARILS_XBOW_75:
@@ -123,7 +153,7 @@ public class RangeData {
 	}
 
 	public static int getRangeStartGFX(Player c) {
-		switch (c.rangeItemUsed) {
+		switch (getBaseArrowId(c.rangeItemUsed)) {
 
 			case IRON_KNIFE:
 				return 220;
@@ -211,7 +241,7 @@ public class RangeData {
 
 	public static int getRangeProjectileGFX(Player c) {
 		if (c.bowSpecShot > 0) {
-			switch (c.rangeItemUsed) {
+			switch (getBaseArrowId(c.rangeItemUsed)) {
 				default:
 					return 249;
 			}
@@ -219,7 +249,7 @@ public class RangeData {
 		if (c.playerEquipment[c.playerWeapon] == 9185) { //TODO magic numbwr rune cbow
 			return 27;
 		}
-		switch (c.rangeItemUsed) {
+		switch (getBaseArrowId(c.rangeItemUsed)) {
 
 			case IRON_KNIFE:
 				return 213;

@@ -74,6 +74,7 @@ public class RangeMaxHit {
 	}
 
 	public static int getRangeStr(int i) {
+		i = RangeData.getBaseArrowId(i);
 		int str = 0;
 		int[][] data = { { 877, 10 }, { 9140, 46 }, { 9145, 36 }, { 9141, 64 },
 				{ 9142, 82 }, { 9143, 100 }, { 9144, 115 }, { 9236, 14 },

@@ -5,8 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.rs2.event.impl.PlayerLoadDataEvent;
+import com.rs2.event.impl.PlayerSaveDataEvent;
 import com.rs2.util.Misc;
 
 public class PlayerSave {
@@ -25,6 +28,8 @@ public class PlayerSave {
 		String[] token3 = new String[3];
 		boolean EndOfFile = false;
 		int ReadMode = 0;
+		Map<String, String> pluginData = new LinkedHashMap<>();
+		Map<String, String> legacyData = new LinkedHashMap<>();
 		BufferedReader characterfile = null;
 		boolean File1 = false;
 
@@ -255,9 +260,6 @@ public class PlayerSave {
 							case "questStages":
 								player.questStages = Integer.parseInt(token2);
 								break;
-							case "cookAss":
-								player.cookAss = Integer.parseInt(token2);
-								break;
 							case "princeAli":
 								player.princeAli = Integer.parseInt(token2);
 								break;
@@ -311,6 +313,9 @@ public class PlayerSave {
 								break;
 							case "knightS":
 								player.knightS = Integer.parseInt(token2);
+								break;
+							case "questVarpVersion":
+								player.questVarpVersion = Integer.parseInt(token2);
 								break;
 							case "lastX":
 								player.lastX = Integer.parseInt(token2);
@@ -452,6 +457,13 @@ public class PlayerSave {
 							case "display-regular-kc-messages":
 								player.displayRegularKcMessages = Boolean.parseBoolean(token2);	
 								break;
+							default:
+								if (token.startsWith(PlayerPluginData.KEY_PREFIX)) {
+									pluginData.put(token, token2);
+								} else {
+									legacyData.put(token, token2);
+								}
+								break;
 						}
 						break;
 					case 3:
@@ -542,6 +554,7 @@ public class PlayerSave {
 							characterfile.close();
 						} catch (IOException ignored) {
 						}
+						loadPluginData(player, pluginData, legacyData);
 						return 1;
 				}
 			}
@@ -555,6 +568,7 @@ public class PlayerSave {
 			characterfile.close();
 		} catch (IOException ignored) {
 		}
+		loadPluginData(player, pluginData, legacyData);
 		if (doRealLogin)
 			return 13;
 		else
@@ -579,6 +593,93 @@ public class PlayerSave {
 		return hashed;
 	}
 
+	private static void loadPluginData(Client player, Map<String, String> pluginData, Map<String, String> legacyData) {
+		player.getPluginData().loadSerializedValues(pluginData);
+		player.post(new PlayerLoadDataEvent(pluginData, legacyData));
+		migrateQuestStagesToVarp(player);
+	}
+
+	private static void migrateQuestStagesToVarp(Client player) {
+		if (player.questVarpVersion >= 1) {
+			return;
+		}
+		int cookStage = player.getPluginData().getInt("quests.cooksassistant", "stage", 0);
+		if (cookStage >= 3) {
+			player.getPluginData().putInt("quests.cooksassistant", "stage", 2);
+		} else if (cookStage == 2) {
+			player.getPluginData().putInt("quests.cooksassistant", "stage", 1);
+			player.getPluginData().putInt("quests.cooksassistant", "itemsGiven", 1);
+		}
+		if (player.doricQuest >= 3) {
+			player.doricQuest = 100;
+		} else if (player.doricQuest >= 1) {
+			player.doricQuest = 10;
+		}
+		if (player.sheepShear >= 2) {
+			player.sheepShear = 21;
+		}
+		if (player.lostCity >= 3) {
+			player.lostCity = 6;
+		}
+		if (player.blackKnight >= 3) {
+			player.blackKnight = 4;
+		}
+		if (player.runeMist >= 4) {
+			player.runeMist = 6;
+		}
+		if (player.pirateTreasure >= 6) {
+			player.pirateTreasure = 4;
+		} else if (player.pirateTreasure >= 4) {
+			player.pirateTreasure = 3;
+		} else if (player.pirateTreasure >= 2) {
+			player.pirateTreasure = 2;
+		}
+		if (player.vampSlayer >= 5) {
+			player.vampSlayer = 3;
+		} else if (player.vampSlayer >= 3) {
+			player.vampSlayer = 2;
+		} else if (player.vampSlayer >= 1) {
+			player.vampSlayer = 1;
+		}
+		if (player.romeojuliet >= 9) {
+			player.romeojuliet = 100;
+		} else if (player.romeojuliet == 8) {
+			player.romeojuliet = 60;
+		} else if (player.romeojuliet == 7) {
+			player.romeojuliet = 50;
+		} else if (player.romeojuliet == 6) {
+			player.romeojuliet = 40;
+		} else if (player.romeojuliet == 5) {
+			player.romeojuliet = 30;
+		} else if (player.romeojuliet >= 2) {
+			player.romeojuliet = 20;
+		} else if (player.romeojuliet == 1) {
+			player.romeojuliet = 10;
+		}
+		if (player.knightS >= 9) {
+			player.knightS = 7;
+		} else if (player.knightS >= 7) {
+			player.knightS = 6;
+		} else if (player.knightS == 6) {
+			player.knightS = 5;
+		} else if (player.knightS == 5) {
+			player.knightS = 4;
+		} else if (player.knightS >= 3) {
+			player.knightS = 3;
+		}
+		if (player.gertCat >= 7) {
+			player.gertCat = 6;
+		} else if (player.gertCat >= 2) {
+			player.gertCat = player.gertCat - 1;
+		}
+		if (player.shieldArrav >= 8) {
+			player.shieldArrav = 7;
+		} else if (player.shieldArrav >= 2) {
+			player.shieldArrav = player.shieldArrav - 1;
+		}
+		player.questVarpVersion = 1;
+	}
+
 	/**
 	 * Saving
 	 **/
@@ -593,6 +694,10 @@ public class PlayerSave {
 			return false;
 		}
 		player.playerName = player.playerName2;
+		PlayerSaveDataEvent pluginSaveData = new PlayerSaveDataEvent();
+		player.post(pluginSaveData);
+		Map<String, String> pluginData = player.getPluginData().getSaveValues();
+		pluginData.putAll(pluginSaveData.getValues());
 		int tbTime = (int) (player.teleBlockDelay - System.currentTimeMillis() + player.teleBlockLength);
 		if (tbTime > 300000 || tbTime < 0) {
 			tbTime = 0;
@@ -771,8 +876,6 @@ public class PlayerSave {
 			characterfile.newLine();
 			characterfile.write("shieldArrav = " + player.shieldArrav);
 			characterfile.newLine();
-			characterfile.write("cookAss = " + player.cookAss);
-			characterfile.newLine();
 			characterfile.write("princeAli = " + player.princeAli);
 			characterfile.newLine();
 			characterfile.write("pirateTreasure = " + player.pirateTreasure);
@@ -804,6 +907,8 @@ public class PlayerSave {
 			characterfile.write("restGhost = " + player.restGhost);
 			characterfile.newLine();
 			characterfile.write("vampSlayer = " + player.vampSlayer);
+			characterfile.newLine();
+			characterfile.write("questVarpVersion = " + player.questVarpVersion);
 			characterfile.newLine();
 			characterfile.write("RatDied2 = " + player.ratdied2);
 			characterfile.newLine();
@@ -867,6 +972,10 @@ public class PlayerSave {
 			characterfile.newLine();
 			characterfile.write("display-regular-kc-messages = " + player.displayRegularKcMessages);
 			characterfile.newLine();
+			for (Map.Entry<String, String> entry : pluginData.entrySet()) {
+				characterfile.write(entry.getKey() + " = " + entry.getValue());
+				characterfile.newLine();
+			}
 			characterfile.newLine();
 
 			/* EQUIPMENT */

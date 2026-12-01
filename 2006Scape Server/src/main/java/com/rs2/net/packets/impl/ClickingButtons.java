@@ -23,6 +23,7 @@ import com.rs2.game.content.skills.herblore.Herblore;
 import com.rs2.game.content.skills.smithing.SilverCrafting;
 import com.rs2.game.content.skills.smithing.Smelting;
 import com.rs2.game.content.traveling.GnomeGlider;
+import org.apollo.cache.def.ItemDefinition;
 import com.rs2.game.dialogues.DialogueOptions;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.items.GameItem;
@@ -47,6 +48,9 @@ public class ClickingButtons implements PacketType {
 
 		if (player.playerRights == 3) {
 			player.getPacketSender().sendMessage(player.playerName + " - actionbutton: " + actionButtonId);
+		}
+		if (player.getDialogueFactory().handleButton(actionButtonId)) {
+			return;
 		}
 
 		int prevDialogue = player.dialogueAction;
@@ -86,9 +90,6 @@ public class ClickingButtons implements PacketType {
 		}
 		if (player.isDead) {
 			return;
-		}
-		if (player.isAutoButton(actionButtonId)) {
-			player.assignAutocast(actionButtonId);
 		}
 
 		switch (actionButtonId) {
@@ -917,34 +918,6 @@ public class ClickingButtons implements PacketType {
 			player.getPacketSender().closeAllWindows();
 			break;
 
-		case 1093:
-		case 1094:
-		case 1097:
-			if (player.autocastId > 0) {
-				player.getPlayerAssistant().resetAutocast();
-			} else {
-				if (player.playerMagicBook == 1) {
-					if (player.playerEquipment[player.playerWeapon] == 4675) {
-						player.getPacketSender().setSidebarInterface(0,
-								1689);
-					} else {
-						player.getPacketSender()
-								.sendMessage(
-										"You can't autocast ancients without an ancient staff.");
-					}
-				} else if (player.playerMagicBook == 0) {
-					if (player.playerEquipment[player.playerWeapon] == 4170) {
-						player.getPacketSender().setSidebarInterface(0,
-								12050);
-					} else {
-						player.getPacketSender().setSidebarInterface(0,
-								1829);
-					}
-				}
-
-			}
-			break;
-
 		/** Dueling **/
 		case 26065: // no forfeit
 		case 26040:
@@ -1190,76 +1163,6 @@ public class ClickingButtons implements PacketType {
 		}
 		break;
 
-		case 9125: // Accurate
-		case 6221: // range accurate
-		case 22228: // punch (unarmed)
-		case 48010: // flick (whip)
-		case 21200: // spike (pickaxe)
-		case 1080: // bash (staff)
-		case 6168: // chop (axe)
-		case 6236: // accurate (long bow)
-		case 17102: // accurate (darts)
-		case 8234: // stab (dagger)
-		case 14218: // mace
-		case 14221: // mace
-			player.fightMode = 0;// attack
-			if (player.autocasting) {
-				player.getPlayerAssistant().resetAutocast();
-			}
-			break;
-
-		case 9126: // Defensive
-		case 48008: // deflect (whip)
-		case 22229: // block (unarmed)
-		case 21201: // block (pickaxe)
-		case 1078: // focus - block (staff)
-		case 6169: // block (axe)
-		case 33019: // fend (hally)
-		case 18078: // block (spear)
-		case 8235: // block (dagger)
-		case 14219: // mace
-			player.fightMode = 1;// def
-			if (player.autocasting) {
-				player.getPlayerAssistant().resetAutocast();
-			}
-			break;
-			
-		case 9128: // Aggressive
-		case 6220: // range rapid
-		case 22230: // kick (unarmed)
-		case 21203: // impale (pickaxe)
-		case 21202: // smash (pickaxe)
-		case 1079: // pound (staff)
-		case 6171: // hack (axe)
-		case 6170: // smash (axe)
-		case 33020: // swipe (hally)
-		case 6235: // rapid (long bow)
-		case 17101: // repid (darts)
-		case 8237: // lunge (dagger)
-		case 8236: // slash (dagger)
-		case 14220: // mace
-			player.fightMode = 2;// shared
-			if (player.autocasting) {
-				player.getPlayerAssistant().resetAutocast();
-			}
-			break;
-
-		case 9127: // Controlled
-		case 48009: // lash (whip)
-		case 33018: // jab (hally)
-		case 6234: // longrange (long bow)
-		case 6219: // longrange
-		case 18077: // lunge (spear)
-		case 18080: // swipe (spear)
-		case 18079: // pound (spear)
-		case 17100: // longrange (darts)
-			player.fightMode = 3;// block
-			if (player.autocasting) {
-				player.getPlayerAssistant().resetAutocast();
-			}
-			break;
-
-
 		/** Prayers **/
 		case 21233: // thick skin
 			ActivatePrayers.activatePrayer(player, 0);
@@ -1369,44 +1272,36 @@ public class ClickingButtons implements PacketType {
 			player.goodTrade = true;
 			ot.goodTrade = true;
 
+			int requiredSlots = 0;
+			boolean stackOverflow = false;
 			for (GameItem item : player.getTrading().offeredItems) {
 				if (item.id > 0) {
-					if (ot.getItemAssistant().freeSlots() < player.getTrading().offeredItems
-							.size()) {
-						player.getPacketSender().sendMessage(
-								ot.playerName
-										+ " only has "
-										+ ot.getItemAssistant().freeSlots()
-										+ " free slots, please remove "
-										+ (player.getTrading().offeredItems
-												.size() - ot.getItemAssistant()
-												.freeSlots()) + " items.");
-						ot.getPacketSender().sendMessage(
-								player.playerName
-										+ " has to remove "
-										+ (player.getTrading().offeredItems
-												.size() - ot.getItemAssistant()
-												.freeSlots())
-										+ " items or you could offer them "
-										+ (player.getTrading().offeredItems
-												.size() - ot.getItemAssistant()
-												.freeSlots()) + " items.");
-						player.goodTrade = false;
-						ot.goodTrade = false;
-						player.getPacketSender().sendString(
-								"Not enough inventory spaces.", 3431);
-						ot.getPacketSender().sendString(
-								"Not enough inventory spaces.", 3431);
-						break;
+					boolean stackable = ItemDefinition.lookup(item.id).isStackable();
+					if (stackable && ot.getItemAssistant().playerHasItem(item.id)) {
+						long combined = (long) ot.getItemAssistant().getItemAmount(item.id) + item.amount;
+						if (combined > Integer.MAX_VALUE) {
+							stackOverflow = true;
+						}
 					} else {
-						player.getPacketSender().sendString(
-								"Waiting for other player...", 3431);
-						ot.getPacketSender().sendString(
-								"Other player has accepted.", 3431);
-						player.goodTrade = true;
-						ot.goodTrade = true;
+						requiredSlots++;
 					}
 				}
+			}
+			int otherFreeSlots = ot.getItemAssistant().freeSlots();
+			if (stackOverflow || otherFreeSlots < requiredSlots) {
+				player.goodTrade = false;
+				ot.goodTrade = false;
+				player.getPacketSender().sendString(
+						"Other player doesn't have enough inventory space.", 3431);
+				ot.getPacketSender().sendString(
+						"You don't have enough inventory space.", 3431);
+			} else {
+				player.getPacketSender().sendString(
+						"Waiting for other player...", 3431);
+				ot.getPacketSender().sendString(
+						"Other player has accepted.", 3431);
+				player.goodTrade = true;
+				ot.goodTrade = true;
 			}
 			if (player.inTrade && !player.tradeConfirmed && ot.goodTrade
 					&& player.goodTrade) {
@@ -1535,11 +1430,6 @@ public class ClickingButtons implements PacketType {
 			player.getPacketSender().sendConfig(510, 0);
 			player.getPacketSender().sendConfig(511, 0);
 			player.getPacketSender().sendConfig(512, 1);
-			break;
-
-		case 24017:
-			player.getPlayerAssistant().resetAutocast();
-			player.getItemAssistant().sendWeapon(player.playerEquipment[player.playerWeapon], DeprecatedItems.getItemName(player.playerEquipment[player.playerWeapon]));
 			break;
 
 		}

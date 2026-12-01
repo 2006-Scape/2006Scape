@@ -1,5 +1,6 @@
 package com.rs2.net.packets.impl;
 
+import com.rs2.GameEngine;
 import com.rs2.event.impl.ItemOnObjectEvent;
 import com.rs2.Constants;
 import com.rs2.game.content.combat.range.DwarfCannon;
@@ -10,6 +11,7 @@ import com.rs2.game.content.skills.crafting.Pottery;
 import com.rs2.game.content.skills.crafting.Spinning;
 import com.rs2.game.content.skills.prayer.Ectofuntus;
 import com.rs2.game.items.UseItem;
+import com.rs2.game.objects.Objects;
 import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
@@ -29,22 +31,23 @@ public class ItemOnObject implements PacketType {
 		player.turnPlayerTo(objectX, objectY);
 		player.objectX = objectX;
 		player.objectY = objectY;
+		player.objectId = objectId;
 		player.endCurrentTask();
-		int distance = 3;
-		switch (objectId) {
-			case Ectofuntus.ECTOFUNTUS:
-				distance = 5;
-				break;
-			default:
-				distance = 3;
-				break;
-		}
 		if (!player.getItemAssistant().playerHasItem(itemId, 1)) {
 			return;
 		}
-		if (!player.goodDistance(player.objectX, player.objectY, player.absX, player.absY, distance)) {
-			return;
+		if (objectId == Ectofuntus.ECTOFUNTUS) {
+			if (!player.goodDistance(player.objectX, player.objectY, player.absX, player.absY, 5)) {
+				player.getPacketSender().sendMessage("I can't reach that.");
+				return;
+			}
+			handleItemOnObject(player, itemId, objectId, objectX, objectY);
+		} else {
+			ClickObject.onObjectReached(player, p -> handleItemOnObject(p, itemId, objectId, objectX, objectY));
 		}
+	}
+
+	private void handleItemOnObject(Player player, int itemId, int objectId, int objectX, int objectY) {
 		if (player.playerRights == 3) {
 			player.getPacketSender().sendMessage(
 					"Object Id:" + objectId + " ObjectX: " + objectX
@@ -86,7 +89,6 @@ public class ItemOnObject implements PacketType {
 		break;
 		case 12269:
 		case 2732:
-		case 114:
 		case 2727:
 		case 385:
 		case 14919:

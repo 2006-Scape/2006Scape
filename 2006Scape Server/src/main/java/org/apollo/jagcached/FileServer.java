@@ -13,6 +13,8 @@ import org.apollo.game.session.ApolloHandler;
 import org.apollo.net.HttpChannelInitializer;
 import org.apollo.net.JagGrabChannelInitializer;
 import org.apollo.net.ServiceChannelInitializer;
+import org.apollo.net.WebSocketJagGrabChannelInitializer;
+import org.apollo.net.WebSocketServiceChannelInitializer;
 
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.ChannelInitializer;
@@ -46,6 +48,16 @@ public final class FileServer {
 	 * The {@link ServerBootstrap} for the service listener.
 	 */
 	private final ServerBootstrap serviceBootstrap = new ServerBootstrap();
+
+	/**
+	 * The {@link ServerBootstrap} for the WebSocket service listener.
+	 */
+	private final ServerBootstrap websocketBootstrap = new ServerBootstrap();
+
+	/**
+	 * The {@link ServerBootstrap} for the WebSocket JAGGRAB listener.
+	 */
+	private ServerBootstrap wsJaggrabBootstrap;
 	
 	
 	/**
@@ -85,6 +97,7 @@ public final class FileServer {
 		if(Constants.FILE_SERVER) {
 			httpBootstrap = new ServerBootstrap();
 			jaggrabBootstrap = new ServerBootstrap();
+			wsJaggrabBootstrap = new ServerBootstrap();
 			pool = new RequestWorkerPool();
 			logger.info("Starting workers...");
 			pool.start();
@@ -108,15 +121,21 @@ public final class FileServer {
 	public void init() throws Exception {
 		
 		serviceBootstrap.group(loopGroup);
+		websocketBootstrap.group(loopGroup);
 		if(Constants.FILE_SERVER) {
 			httpBootstrap.group(loopGroup);
-			jaggrabBootstrap.group(loopGroup);		
+			jaggrabBootstrap.group(loopGroup);
+			wsJaggrabBootstrap.group(loopGroup);
 		}
 		ApolloHandler handler = new ApolloHandler();
 
 		ChannelInitializer<SocketChannel> service = new ServiceChannelInitializer(handler);
 		serviceBootstrap.channel(NioServerSocketChannel.class);
 		serviceBootstrap.childHandler(service);
+
+		ChannelInitializer<SocketChannel> wsService = new WebSocketServiceChannelInitializer(handler);
+		websocketBootstrap.channel(NioServerSocketChannel.class);
+		websocketBootstrap.childHandler(wsService);
 
 		if(!Constants.FILE_SERVER)
 			return;
@@ -127,6 +146,10 @@ public final class FileServer {
 		ChannelInitializer<SocketChannel> jaggrab = new JagGrabChannelInitializer(handler);
 		jaggrabBootstrap.channel(NioServerSocketChannel.class);
 		jaggrabBootstrap.childHandler(jaggrab);
+
+		ChannelInitializer<SocketChannel> wsJaggrab = new WebSocketJagGrabChannelInitializer(handler);
+		wsJaggrabBootstrap.channel(NioServerSocketChannel.class);
+		wsJaggrabBootstrap.childHandler(wsJaggrab);
 	}
 	
 	/**
@@ -140,6 +163,9 @@ public final class FileServer {
 	public void bind(SocketAddress service, SocketAddress http, SocketAddress jaggrab) throws IOException {
 		logger.fine("Binding service listener to address: " + service + "...");
 		bind(serviceBootstrap, service);
+		SocketAddress wsAddress = new InetSocketAddress(Constants.getWebSocketPort());
+		logger.fine("Binding WebSocket service listener to address: " + wsAddress + "...");
+		bind(websocketBootstrap, wsAddress);
 		if (Constants.FILE_SERVER) {
 			try {
 				logger.fine("Binding HTTP listener to address: " + http + "...");
@@ -150,6 +176,10 @@ public final class FileServer {
 	
 			logger.fine("Binding JAGGRAB listener to address: " + jaggrab + "...");
 			bind(jaggrabBootstrap, jaggrab);
+
+			SocketAddress wsJaggrab = new InetSocketAddress(Constants.JAGGRAB_PORT + 1000);
+			logger.fine("Binding WebSocket JAGGRAB listener to address: " + wsJaggrab + "...");
+			bind(wsJaggrabBootstrap, wsJaggrab);
 		}
 		logger.info("Ready for connections.");
 	}

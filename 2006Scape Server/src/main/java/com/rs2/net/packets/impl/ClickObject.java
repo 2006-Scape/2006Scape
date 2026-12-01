@@ -13,19 +13,69 @@ import com.rs2.game.content.minigames.castlewars.CastleWarObjects;
 import com.rs2.game.content.minigames.castlewars.CastleWars;
 import com.rs2.game.content.skills.woodcutting.Woodcutting;
 import com.rs2.game.globalworldobjects.Doors;
+import com.rs2.game.globalworldobjects.DoubleDoors;
 import com.rs2.game.npcs.NpcHandler;
 import com.rs2.game.objects.Objects;
 import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
+import com.rs2.world.clip.PathFinder;
 import com.rs2.world.clip.Region;
+import org.apollo.cache.def.ObjectDefinition;
+
+import static com.rs2.game.content.StaticObjectList.*;
+import static com.rs2.game.content.StaticNpcList.SHAMUS;
+import static com.rs2.game.content.StaticNpcList.TREE_SPIRIT_655;
 
 public class ClickObject implements PacketType {
 
 	public static final int FIRST_CLICK = 132, SECOND_CLICK = 252,
 			THIRD_CLICK = 70, FOURTH_CLICK = 234, FIFTH_CLICK = 228;
 
-	public void onObjectReached(Player player, Consumer<Player> consumer) {
+	public static boolean isDoorOrGate(int objectId) {
+		ObjectDefinition def = ObjectDefinition.lookup(objectId);
+		if (def == null || def.getName() == null) {
+			return false;
+		}
+		String name = def.getName().toLowerCase();
+		if (name.contains("door") || name.contains("gate")) {
+			return true;
+		}
+		String[] actions = def.getMenuActions();
+		if (actions != null) {
+			for (String action : actions) {
+				if (action != null && (action.equalsIgnoreCase("open") || action.equalsIgnoreCase("close"))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	public static boolean isObjectReached(Player player, int objectId, int objectX, int objectY,
+										  int[] size, int objectType, int objectFace, int walkToMask) {
+		if (player.getRangersGuild().isInTargetArea() && player.objectId == TARGET_2513) {
+			return true;
+		}
+		if (Region.canReach(player.absX, player.absY, player.heightLevel,
+				objectX, objectY, size[0], size[1], objectType, objectFace, walkToMask)) {
+			return true;
+		}
+		if (Doors.getSingleton().canReachDoor(player, objectId, objectX, objectY, player.heightLevel)
+				|| DoubleDoors.getSingleton().canReachDoor(player, objectId, objectX, objectY, player.heightLevel)) {
+			return true;
+		}
+		if (isDoorOrGate(objectId)) {
+			int dx = Math.abs(player.absX - objectX);
+			int dy = Math.abs(player.absY - objectY);
+			if (dx <= 1 && dy <= 1) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static void onObjectReached(Player player, Consumer<Player> consumer) {
 		if (System.currentTimeMillis() - player.clickDelay < 300)
 			return;
 		player.clickDelay = System.currentTimeMillis();
@@ -36,6 +86,9 @@ public class ClickObject implements PacketType {
 
 		Objects object = Region.getObject(objectId, objectX, objectY, player.heightLevel);
 		if (object == null) {
+			object = GameEngine.objectHandler.objectExists(objectX, objectY, player.heightLevel);
+		}
+		if (object == null) {
 			// Since most content is coded poorly we will have to assume the object is valid
 			// but we won't know the face direction, so some objects will behave incorrectly
 			// if the object size is not equal on both axes and the face
@@ -45,7 +98,15 @@ public class ClickObject implements PacketType {
 			object = new Objects(objectId, objectX, objectY, player.heightLevel, 0, 10, 0);
 		}
 
-		int[] size = object.getObjectSize();
+		final int[] size = object.getObjectSize();
+		final int objectType = object.getObjectType();
+		final int objectFace = object.getObjectFace();
+		final int walkToMask = object.getWalkToMask();
+
+		boolean initialReached = isObjectReached(player, objectId, objectX, objectY, size, objectType, objectFace, walkToMask);
+		if (!initialReached && !player.isMoving && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
+			PathFinder.getPathFinder().findRoute(player, objectX, objectY, true, size[0], size[1]);
+		}
 
 		CycleEvent objectWalkToEvent = new CycleEvent() {
 			@Override
@@ -55,15 +116,19 @@ public class ClickObject implements PacketType {
 					return;
 				}
 
-				int x = player.absX;
-				int y = player.absY;
-				int xMin = objectX - 1;
-				int xMax = xMin + size[0] + 1;
-				int yMin = objectY - 1;
-				int yMax = yMin + size[1] + 1;
+				boolean reached = isObjectReached(player, objectId, objectX, objectY, size, objectType, objectFace, walkToMask);
 
-				if ((x >= xMin && y >= yMin && x <= xMax && y <= yMax) || (player.getRangersGuild().isInTargetArea() && player.objectId == 2513)) {
+				if (reached) {
+					player.stopMovement();
+					player.resetWalkingQueue();
 					consumer.accept(player);
+					container.stop();
+					return;
+				}
+
+				boolean walkFinished = player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0;
+				if (walkFinished && !player.isMoving) {
+					player.getPacketSender().sendMessage("I can't reach that.");
 					container.stop();
 				}
 			}
@@ -140,15 +205,11 @@ public class ClickObject implements PacketType {
 				player.getPacketSender().sendMessage("You cannot use objects while teleporting.");
 				return;
 			}
-			if (Math.abs(player.getX() - player.objectX) > 25 || Math.abs(player.getY() - player.objectY) > 25) {
-				player.resetWalkingQueue();
-				break;
-			}
-			if (Woodcutting.playerTrees(player, player.objectId) && player.objectId != 1292) {
+			if (Woodcutting.playerTrees(player, player.objectId) && player.objectId != DRAMEN_TREE) {
 				Woodcutting.startWoodcutting(player, player.objectId, player.objectX, player.objectY, player.clickObjectType);
 			}
 			switch (player.objectId) {
-			case 1292: //lostCity 1
+			case DRAMEN_TREE: //lostCity 1
 				if (player.spiritTree == false && player.clickedTree && player.lostCity < 2)
 				{
 					player.getPacketSender().sendMessage("Nothing interesting happens.");
@@ -161,13 +222,13 @@ public class ClickObject implements PacketType {
 				if (player.spiritTree == false && player.clickedTree == false) {
 					player.getPacketSender().sendMessage("You attempt to chop the tree, and a tree spirit appears !");
 					player.getPacketSender().sendSound(300, 100, 1);
-					NpcHandler.spawnNpc(player, 655, player.getX(), player.getY(), 0, 0, 85, 10, 80, 80, true, true);
+					NpcHandler.spawnNpc(player, TREE_SPIRIT_655, player.getX(), player.getY(), 0, 0, 85, 10, 80, 80, true, true);
 					player.clickedTree = true;
 				} else if (player.spiritTree && player.lostCity >= 2) {
 					Woodcutting.startWoodcutting(player, player.objectId, player.objectX, player.objectY, player.clickObjectType);
 				}
 				break;
-			case 2409://lostCity 2
+			case TREE_2409://lostCity 2
 				if (player.lostCity != 1)
 				{
 					player.getPacketSender().sendMessage("Nothing interesting happens.");
@@ -176,7 +237,7 @@ public class ClickObject implements PacketType {
 				else if (player.lostCity == 1 && player.leprechaunSpawned == false) {
 					player.getPacketSender().sendMessage("A leprechaun falls out of the tree!");
 					player.getPacketSender().sendSound(300, 100, 1);
-					NpcHandler.spawnNpc(player, 654, player.getX(), player.getY(), 0, 1, 1, 0, 0, 0, false, true);
+					NpcHandler.spawnNpc(player, SHAMUS, player.getX(), player.getY(), 0, 1, 1, 0, 0, 0, false, true);
 					player.leprechaunSpawned = true;
 					return;
 				}
@@ -215,7 +276,7 @@ public class ClickObject implements PacketType {
 				CastleWarObjects.handleObject(player, player.objectId, player.objectX, player.objectY);
 			break;
 
-			case 2513:
+			case TARGET_2513:
 				player.getRangersGuild().fireAtTarget();
 			break;
 
@@ -368,8 +429,6 @@ public class ClickObject implements PacketType {
 			case 9472:
 				if (player.objectX == 2399 && player.objectY == 3099) {
 					player.startAnimation(828);
-					player.stopMovement();
-					player.resetWalkingQueue();
 					player.getPlayerAssistant().requestUpdates();
 					player.getPacketSender().closeAllWindows();
 					   CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
@@ -389,8 +448,6 @@ public class ClickObject implements PacketType {
 				}
 				if (player.objectX == 2400 && player.objectY == 3108) {
 					player.startAnimation(828);
-					player.stopMovement();
-					player.resetWalkingQueue();
 					player.getPlayerAssistant().requestUpdates();
 					player.getPacketSender().closeAllWindows();
 					   CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {

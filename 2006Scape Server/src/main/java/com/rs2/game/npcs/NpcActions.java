@@ -89,9 +89,9 @@ public class NpcActions {
             case SQUIRE:
                 if (player.knightS == 0) {
                     player.getDialogueHandler().sendDialogues(610, 606);
-                } else if (player.knightS == 4) {
+                } else if (player.knightS == 3) {
                     player.getDialogueHandler().sendDialogues(654, 606);
-                } else if (player.knightS == 8) {
+                } else if (player.knightS == 6) {
                     player.getDialogueHandler().sendDialogues(682, 606);
                 }
                 break;
@@ -100,10 +100,10 @@ public class NpcActions {
                     player.getDialogueHandler().sendDialogues(626, 647);
                 } else if (player.shieldArrav == 0) {
                     player.getDialogueHandler().sendDialogues(690, 647);
+                } else if (player.shieldArrav == 1 && player.getItemAssistant().playerHasItem(757, 1)) {
+                    player.getDialogueHandler().sendDialogues(697, 647);
                 } else if (player.shieldArrav == 1) {
                     player.getDialogueHandler().sendDialogues(694, 647);
-                } else if (player.shieldArrav == 2) {
-                    player.getDialogueHandler().sendDialogues(697, 647);
                 }
                 break;
             case StaticNpcList.THURGO:
@@ -111,12 +111,14 @@ public class NpcActions {
                     player.getDialogueHandler().sendDialogues(640, 604);
                 } else if (player.knightS == 3) {
                     player.getDialogueHandler().sendDialogues(648, 604);
-                } else if (player.knightS == 6) {
+                } else if (player.knightS == 5) {
                     player.getDialogueHandler().sendDialogues(660, 604);
-                } else if (player.knightS == 7) {
-                    player.getDialogueHandler().sendDialogues(669, 604);
-                } else if (player.knightS == 8) {
-                    player.getDialogueHandler().sendDialogues(674, 604);
+                } else if (player.knightS == 6) {
+                    if (player.getItemAssistant().playerHasItem(667, 1)) {
+                        player.getDialogueHandler().sendDialogues(674, 604);
+                    } else {
+                        player.getDialogueHandler().sendDialogues(669, 604);
+                    }
                 }
                 break;
             case COMPETITION_JUDGE:
@@ -156,7 +158,7 @@ public class NpcActions {
                 }
                 break;
             case BARAEK:
-                if (player.shieldArrav == 3) {
+                if (player.shieldArrav == 2) {
                     player.getDialogueHandler().sendDialogues(701, npcType);
                 }
                 break;
@@ -179,11 +181,11 @@ public class NpcActions {
                 player.getDialogueHandler().sendDialogues(3848, npcType);
                 break;
             case STRAVEN:
-                if (player.shieldArrav <= 4) {
+                if (player.shieldArrav <= 3) {
                     player.getDialogueHandler().sendDialogues(711, npcType);
-                } else if (player.shieldArrav == 5) {
+                } else if (player.shieldArrav == 4) {
                     player.getDialogueHandler().sendDialogues(730, npcType);
-                } else if (player.shieldArrav > 5) {
+                } else if (player.shieldArrav > 4) {
                     player.getDialogueHandler().sendDialogues(741, npcType);
                 }
                 break;
@@ -191,7 +193,7 @@ public class NpcActions {
                 player.getDialogueHandler().sendDialogues(745, npcType);
                 break;
             case KING_ROALD:
-                if (player.shieldArrav == 7 && player.getItemAssistant().playerHasItem(769))
+                if (player.shieldArrav == 6 && player.getItemAssistant().playerHasItem(769))
                     player.getDialogueHandler().sendDialogues(756, npcType);
                 break;
             case MAN_663:
@@ -240,7 +242,7 @@ public class NpcActions {
                 player.getDialogueHandler().sendDialogues(3158, npcType);
                 break;
             case WIZARD_CROMPERTY:
-                if (player.runeMist < 4 && player.playerRights <= 1) {
+                if (player.runeMist < 6 && player.playerRights <= 1) {
                     player.getDialogueHandler().sendStatement("You need to beat rune mysteries first to do this.");
                     player.nextChat = 0;
                     return;
@@ -451,10 +453,10 @@ public class NpcActions {
                 }
                 break;
             case MORGAN:
-                if (player.vampSlayer == 3) {
+                if (player.vampSlayer == 2) {
                     player.getDialogueHandler().sendDialogues(531, npcType);
-                } else if (player.vampSlayer == 4) {
-                    player.getDialogueHandler().sendDialogues(529, npcType);
+                } else if (player.vampSlayer >= 3) {
+                    player.getPacketSender().sendMessage("Thank you for slaying Count Draynor!");
                 } else if (player.vampSlayer == 0) {
                     player.getDialogueHandler().sendDialogues(476, npcType);
                 }
@@ -472,8 +474,6 @@ public class NpcActions {
                 if (player.vampSlayer == 1) {
                     player.getDialogueHandler().sendDialogues(498, npcType);
                 } else if (player.vampSlayer == 2) {
-                    player.getDialogueHandler().sendDialogues(510, npcType);
-                } else if (player.vampSlayer == 3) {
                     player.getDialogueHandler().sendDialogues(531, npcType);
                 } else {
                     player.getDialogueHandler().sendStatement("I'm not on this step yet.");
@@ -495,26 +495,26 @@ public class NpcActions {
                 }
                 break;
             case GERTRUDES_CAT:
-                if (player.getItemAssistant().playerHasItem(1927, 1) && player.gertCat == 2) {
+                if (player.getItemAssistant().playerHasItem(1927, 1) && player.gertCat == 1) {
                     player.getDialogueHandler().sendDialogues(319, npcType);
                     player.getItemAssistant().deleteItem(1927, 1);
                     player.getItemAssistant().addItem(1925, 1);
-                    player.gertCat = 3;
+                    player.gertCat = 2;
                 } else if (player.getItemAssistant().playerHasItem(1552, 1)
-                        && player.gertCat == 3) {
+                        && player.gertCat == 2) {
                     player.getDialogueHandler().sendDialogues(323, npcType);
                     player.getItemAssistant().deleteItem(1552, 1);
-                    player.gertCat = 4;
-                } else if (player.gertCat == 4) {
+                    player.gertCat = 3;
+                } else if (player.gertCat == 3) {
                     player.getDialogueHandler().sendStatement("Hiss!");
                     player.getDialogueHandler().sendDialogues(325, npcType);
-                    player.gertCat = 5;
+                    player.gertCat = 4;
                 } else if (player.getItemAssistant().playerHasItem(1554, 1)
-                        && player.gertCat == 6) {
+                        && player.gertCat == 5) {
                     player.getItemAssistant().deleteItem(1554, 1);
                     player.getDialogueHandler().sendDialogues(326, npcType);
-                    player.gertCat = 6;
-                } else if (player.gertCat == 2) {
+                    player.gertCat = 5;
+                } else if (player.gertCat == 1) {
                     player.getPacketSender().sendMessage("Hiss!");
                     player.getDialogueHandler().sendStatement("Fluffs hisses but clearly wants something - maybe she is thirsty?");
                 }
@@ -529,7 +529,7 @@ public class NpcActions {
                     player.getDialogueHandler().sendDialogues(269, npcType);
                 } else if (player.gertCat == 1) {
                     player.getDialogueHandler().sendDialogues(276, npcType);
-                } else if (player.gertCat == 6) {
+                } else if (player.gertCat == 5) {
                     player.getDialogueHandler().sendDialogues(328, npcType);
                 } else {
                     player.getDialogueHandler()
@@ -539,48 +539,46 @@ public class NpcActions {
             case WILOUGH:
                 if (player.gertCat == 1) {
                     player.getDialogueHandler().sendDialogues(286, npcType);
-                } else if (player.gertCat == 2) {
+                } else if (player.gertCat >= 2) {
                     player.getDialogueHandler().sendDialogues(314, npcType);
                 }
                 break;
             case ROMEO:
                 if (player.romeojuliet == 0) {
                     player.getDialogueHandler().sendDialogues(389, npcType);
-                } else if (player.romeojuliet == 1) {
+                } else if (player.romeojuliet == 10) {
                     player.getDialogueHandler().sendDialogues(408, npcType);
-                } else if (player.romeojuliet == 3) {
+                } else if (player.romeojuliet == 30) {
                     player.getDialogueHandler().sendDialogues(415, npcType);
-                } else if (player.romeojuliet == 4) {
-                    player.getDialogueHandler().sendDialogues(424, npcType);
-                } else if (player.romeojuliet == 5) {
+                } else if (player.romeojuliet == 40) {
                     player.getDialogueHandler().sendDialogues(431, npcType);
-                } else if (player.romeojuliet == 6) {
+                } else if (player.romeojuliet == 45) {
                     player.getDialogueHandler().sendDialogues(443, npcType);
-                } else if (player.romeojuliet == 8) {
+                } else if (player.romeojuliet == 60) {
                     player.getDialogueHandler().sendDialogues(469, npcType);
-                } else if (player.romeojuliet == 9) {
+                } else if (player.romeojuliet >= 100) {
                     player.getPacketSender().sendMessage("Thanks for helping me!");
                 }
-                if (player.romeojuliet == 2
+                if (player.romeojuliet == 20
                         && player.getItemAssistant().playerHasItem(755, 1)) {
                     player.getDialogueHandler().sendDialogues(415, npcType);
                 }
-                if (player.romeojuliet == 2
+                if (player.romeojuliet == 20
                         && !player.getItemAssistant().playerHasItem(755, 1)) {
                     player.getDialogueHandler().sendDialogues(421, npcType);
                 }
                 break;
             case WINELDA:
-                if (player.romeojuliet == 5) {
+                if (player.romeojuliet == 40) {
                     player.getDialogueHandler().sendDialogues(432, npcType);
                 }
-                if (player.romeojuliet == 6
+                if (player.romeojuliet == 45
                         && player.getItemAssistant().playerHasItem(300, 1)
                         && player.getItemAssistant().playerHasItem(227, 1)
                         && player.getItemAssistant().playerHasItem(526, 1)) {
                     player.getDialogueHandler().sendDialogues(448, npcType);
                 } else {
-                    if (player.romeojuliet == 6) {
+                    if (player.romeojuliet == 45) {
                         player.getDialogueHandler().sendDialogues(439, npcType);
                     }
                 }
@@ -588,13 +586,13 @@ public class NpcActions {
             case JULIET:
                 if (player.romeojuliet == 0) {
                     player.getDialogueHandler().sendDialogues(409, npcType);
-                } else if (player.romeojuliet == 1) {
+                } else if (player.romeojuliet == 10) {
                     player.getDialogueHandler().sendDialogues(410, npcType);
-                } else if (player.romeojuliet == 2) {
+                } else if (player.romeojuliet == 20) {
                     player.getDialogueHandler().sendDialogues(414, npcType);
-                } else if (player.romeojuliet == 7) {
+                } else if (player.romeojuliet == 50) {
                     player.getDialogueHandler().sendDialogues(457, npcType);
-                } else if (player.romeojuliet == 8) {
+                } else if (player.romeojuliet == 60) {
                     player.getDialogueHandler().sendDialogues(468, npcType);
                 }
                 break;
@@ -623,11 +621,11 @@ public class NpcActions {
             case DORIC:
                 if (player.doricQuest == 0) {
                     player.getDialogueHandler().sendDialogues(89, npcType);
-                } else if (player.doricQuest == 1) {
+                } else if (player.doricQuest == 10) {
                     player.getDialogueHandler().sendDialogues(84, npcType);
-                } else if (player.doricQuest == 2) {
+                } else if (player.doricQuest == 20) {
                     player.getDialogueHandler().sendDialogues(86, npcType);
-                } else if (player.doricQuest == 3) {
+                } else if (player.doricQuest >= 100) {
                     player.getDialogueHandler().sendDialogues(100, npcType);
                 }
                 break;
@@ -646,17 +644,6 @@ public class NpcActions {
                     player.getDialogueHandler().sendDialogues(157, npcType);
                 }
                 break;
-            case COOK:
-                if (player.cookAss == 0) {
-                    player.getDialogueHandler().sendDialogues(50, npcType);
-                } else if (player.cookAss == 1) {
-                    player.getDialogueHandler().sendDialogues(67, npcType);
-                } else if (player.cookAss == 2) {
-                    player.getDialogueHandler().sendDialogues(69, npcType);
-                } else if (player.cookAss == 3) {
-                    player.getDialogueHandler().sendDialogues(76, npcType);
-                }
-                break;
             case SIR_AMIK_VARZE:
                 if (player.blackKnight == 0 && player.questPoints >= 12) {
                     player.getDialogueHandler().sendDialogues(3902, npcType);
@@ -664,7 +651,7 @@ public class NpcActions {
                     player.getDialogueHandler().sendDialogues(3510, npcType);
                 } else if (player.blackKnight == 2) {
                     player.getDialogueHandler().sendDialogues(3502, npcType);
-                } else if (player.blackKnight == 3) {
+                } else if (player.blackKnight >= 4) {
                     player.getPacketSender().sendMessage(
                             "He has nothing to say to you.");
                 }
@@ -672,7 +659,7 @@ public class NpcActions {
             case FRED_THE_FARMER:
                 if (player.sheepShear == 0) {
                     player.getDialogueHandler().sendDialogues(164, npcType);
-                } else if (player.sheepShear == 1) {
+                } else if (player.sheepShear >= 1 && player.sheepShear < 21) {
                     player.getDialogueHandler().sendDialogues(185, 1);
                 } else {
                     player.getPacketSender().sendMessage(
@@ -804,20 +791,6 @@ public class NpcActions {
                 break;
             case MONK_OF_ENTRANA:
                 Sailing.startTravel(player, 1);
-                break;
-            case 8689: //TODO Apparently Doesn't Exist But Spawns Banker In-Game
-                if (System.currentTimeMillis() - player.buryDelay > 1500) {
-                    if (player.getItemAssistant().playerHasItem(1925, 1)) {
-                        player.turnPlayerTo(player.objectX, player.objectY);
-                        player.startAnimation(2292);
-                        player.getItemAssistant().addItem(1927, 1);
-                        player.getItemAssistant().deleteItem(1925, 1);
-                        player.buryDelay = System.currentTimeMillis();
-                    } else {
-                        player.getPacketSender().sendMessage(
-                                "You need a bucket to milk a cow!");
-                    }
-                }
                 break;
             case VOID_KNIGHT_3789:
                 player.getPacketSender().sendMessage(
@@ -998,7 +971,7 @@ public class NpcActions {
             case SEDRIDOR:
             case WIZARD_DISTENTOR:
             case WIZARD_CROMPERTY:
-                if (player.runeMist < 4 && player.playerRights <= 1) {
+                if (player.runeMist < 6 && player.playerRights <= 1) {
                     player.getDialogueHandler().sendStatement("You need to beat rune mysteries first to do this.");
                     player.nextChat = 0;
                     return;
@@ -1114,7 +1087,7 @@ public class NpcActions {
                 }
                 break;
             case AUBURY:
-                if (player.runeMist < 4 && player.playerRights <= 1) {
+                if (player.runeMist < 6 && player.playerRights <= 1) {
                     player.getDialogueHandler().sendStatement("You need to beat rune mysteries first to do this.");
                     return;
                 }

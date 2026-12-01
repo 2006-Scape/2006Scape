@@ -1,5 +1,6 @@
 package com.rs2.net.packets.impl;
 
+import com.rs2.game.content.StaticItemList;
 import com.rs2.game.content.skills.firemaking.Firemaking;
 import com.rs2.game.content.skills.firemaking.LogData;
 import com.rs2.game.players.Player;
@@ -13,7 +14,6 @@ public class ItemClick2OnGroundItem implements PacketType {
 		final int itemX = packet.readSignedWordBigEndian();
 		final int itemY = packet.readSignedWordBigEndianA();
 		final int itemId = packet.readUnsignedWordA();
-		System.out.println("ItemClick2OnGroundItem - " + player.playerName + " - " + itemId + " - " + itemX + " - " + itemY);
 		// Reset position for the telekinetic guardian statue
 		if (itemId == 6888) {
 			player.getMageTrainingArena().telekinetic.resetStatue(itemX, itemY);
@@ -26,7 +26,7 @@ public class ItemClick2OnGroundItem implements PacketType {
 		player.endCurrentTask();
 		for (LogData l : LogData.values()) {
 			if (itemId == l.getLogId()) {
-				Firemaking.attemptFire(player, 590, itemId, itemX, itemY, true);
+				Firemaking.attemptFire(player, StaticItemList.TINDERBOX, itemId, itemX, itemY, true);
 				return;
 			}
 		}

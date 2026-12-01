@@ -223,11 +223,13 @@ public class Cooking extends SkillHandler {
                         return;
                     }
                     boolean burn;
-                    if (player.playerEquipment[ItemConstants.HANDS] == StaticItemList.COOKING_GAUNTLETS) {
-                        burn = !getSuccess(player, 3, item.getLevelReq(), item.getStopBurnGloves());
-                    } else {
-                        burn = !getSuccess(player, 3, item.getLevelReq(), item.getStopBurn());
+                    int baseStopBurn = player.playerEquipment[ItemConstants.HANDS] == StaticItemList.COOKING_GAUNTLETS
+                            ? item.getStopBurnGloves()
+                            : item.getStopBurn();
+                    if (objectId == StaticObjectList.COOKING_RANGE) {
+                        baseStopBurn = Math.max(item.getLevelReq(), baseStopBurn - 4);
                     }
+                    burn = !getSuccess(player, 3, item.getLevelReq(), baseStopBurn);
                     player.getItemAssistant().deleteItem(item.getRawItem(),
                             player.getItemAssistant().getItemSlot(itemId), 1);
                     if (!burn) {

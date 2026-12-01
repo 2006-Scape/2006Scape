@@ -47,4 +47,24 @@ public final class AndroidHooks {
     public static void showKeyboard() {}
 
     public static void hideKeyboard() {}
+
+    public static void drawModernMinimap(Object graphics, int[] minimapPixels, int windowWidth) {}
+
+    public static Object getRenderGraphics(Object screenGraphics) {
+        return screenGraphics;
+    }
+
+    public static void flip(Object screenGraphics) {}
+
+    public static void loadExternalDexPlugins(java.io.File file, java.util.List<ClientPlugin> plugins, java.util.List<ClientScript> scripts) {}
+
+    public static void showPluginManagerDialog(Game game) {}
+
+    public static void openScriptsFolder() {
+        try {
+            java.io.File dir = new java.io.File(Signlink.findcachedir(), "scripts");
+            if (!dir.exists()) dir.mkdirs();
+            java.awt.Desktop.getDesktop().open(dir);
+        } catch (Throwable ignored) {}
+    }
 }

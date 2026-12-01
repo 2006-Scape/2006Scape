@@ -33,4 +33,8 @@ public interface EventProvider {
 	 */
 	<E extends Event> void post(Player player, E event);
 
+	default boolean postNpcTick(int index, com.rs2.game.npcs.Npc npc) {
+		return false;
+	}
+
 }

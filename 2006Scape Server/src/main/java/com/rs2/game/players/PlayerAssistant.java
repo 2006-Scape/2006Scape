@@ -67,9 +67,12 @@ public class PlayerAssistant {
 	}
 	
 	public void resetAutocast() {
-		player.autocastId = 0;
+		player.autocastId = -1;
 		player.autocasting = false;
 		player.getPacketSender().sendConfig(108, 0);
+		player.getPacketSender().sendString("(none set)", 352, true);
+		player.getPacketSender().setSidebarInterface(0, 328);
+		player.getPacketSender().sendFrame36(43, player.fightMode);
 	}
 	
 	public void setAnimationBack() {
@@ -99,13 +102,6 @@ public class PlayerAssistant {
 		player.getPacketSender().showInterface(15244);
 		player.getPacketSender().sendString("Welcome to " + Constants.SERVER_NAME + "             World: " + Constants.WORLD + "\\n", 15257);
 		   int currentDay = player.getLastLogin() - player.lastLoginDate;
-
-		if (player.playerLevel[Constants.HERBLORE] < 3) {
-
-			player.playerLevel[Constants.HERBLORE] = 3;
-			player.playerXP[Constants.HERBLORE] = 175;
-			player.getPlayerAssistant().refreshSkill(Constants.HERBLORE);
-		}
 	        if (player.lastLoginDate <= 0) {
 	            player.getPacketSender().sendString("This is your first time logging in!", 15258);
 	        } else if (player.lastLoginDate == 1) {
@@ -1407,7 +1403,7 @@ public class PlayerAssistant {
 				GameLogger.writeLog(player.playerName, "duelingkilled", player.playerName + " was killed by " + duelOpponent.playerName + " in the duel arena.");
 			}
 		}
-		if (player.vampSlayer == 3 && player.clickedVamp) {
+		if (player.vampSlayer == 2 && player.clickedVamp) {
 			player.clickedVamp = false;
 		} else if (player.isWoodcutting) {
 			player.isWoodcutting = false;
@@ -1601,16 +1597,32 @@ public class PlayerAssistant {
 		int bestY = 0;
 		double bestDist = 99999;
 
-		boolean projectile = player.usingMagic || player.usingBow || player.usingRangeWeapon;
+		boolean projectile = player.isUsingProjectileCombat();
 
 		for (int i = 0; i < nodes.length; i++) {
-			double dist = Misc.distance(player.absX, player.absY, nodes[i][0], nodes[i][1]);
+			int nx = nodes[i][0];
+			int ny = nodes[i][1];
+			if ((Region.getClipping(nx, ny, player.heightLevel) & 0x1280100) != 0) {
+				continue;
+			}
+			double dist = Misc.distance(player.absX, player.absY, nx, ny);
 			if (dist < bestDist) {
-				if (PathFinder.getPathFinder().accessible(player.absX, player.absY, player.heightLevel, nodes[i][0], nodes[i][1])) {
-					if (!projectile || PathFinder.isProjectilePathClear(nodes[i][0], nodes[i][1], player.heightLevel, x, y)) {
-						bestDist = dist;
-						bestX = nodes[i][0];
-						bestY = nodes[i][1];
+				if (PathFinder.getPathFinder().accessible(player.absX, player.absY, player.heightLevel, nx, ny)) {
+					if (player.playerIndex == 0 || projectile) {
+						if (!projectile || PathFinder.isProjectilePathClear(nx, ny, player.heightLevel, x, y)) {
+							bestDist = dist;
+							bestX = nx;
+							bestY = ny;
+						}
+					} else {
+						boolean canReach = player.isUsingHally()
+								? Region.canReachHalberd(nx, ny, player.heightLevel, x, y, 1)
+								: Region.canReachNpcMelee(nx, ny, player.heightLevel, x, y, 1);
+						if (canReach) {
+							bestDist = dist;
+							bestX = nx;
+							bestY = ny;
+						}
 					}
 				}
 			}
@@ -1625,8 +1637,8 @@ public class PlayerAssistant {
 	}
 
 	public void followPlayer() {
-		if (PlayerHandler.players[player.followPlayerId] == null
-				|| PlayerHandler.players[player.followPlayerId].isDead) {
+		Player other = PlayerHandler.players[player.followPlayerId];
+		if (other == null || other.isDead) {
 			resetFollow();
 			return;
 		}
@@ -1637,21 +1649,113 @@ public class PlayerAssistant {
 			return;
 		}
 
-		int otherX = PlayerHandler.players[player.followPlayerId].getX();
-		int otherY = PlayerHandler.players[player.followPlayerId].getY();
+		int otherX = other.getX();
+		int otherY = other.getY();
 
-		if (!player.goodDistance(otherX, otherY, player.getX(), player.getY(),
-				25)) {
+		if (other.heightLevel != player.heightLevel
+				|| !player.goodDistance(otherX, otherY, player.getX(), player.getY(), 25)) {
 			player.followPlayerId = 0;
 			resetFollow();
 			return;
 		}
 
-		int[] follow = getFollowLocation(otherX, otherY);
 		player.faceUpdate(player.followPlayerId + 32768);
-		PathFinder.getPathFinder().findRoute(player, follow[0], follow[1], false, 1, 1);
+
+		if (player.playerIndex > 0) {
+			if (player.isUsingProjectileCombat()) {
+				int attackDist = player.getAttackDistance();
+				if (player.goodDistance(otherX, otherY, player.getX(), player.getY(), attackDist)
+						&& PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, otherX, otherY)) {
+					player.stopMovement();
+					return;
+				}
+			} else {
+				int reachDist = player.isUsingHally() ? player.getAttackDistance() : 1;
+				if (player.goodDistance(otherX, otherY, player.getX(), player.getY(), reachDist)) {
+					boolean canReach = player.isUsingHally()
+							? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, otherX, otherY, 1)
+							: (player.getX() == otherX || player.getY() == otherY)
+									&& Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, otherX, otherY, 1);
+					if (canReach) {
+						player.stopMovement();
+						return;
+					}
+				}
+			}
+			int[] follow = getFollowLocation(otherX, otherY);
+			PathFinder.getPathFinder().findRoute(player, follow[0], follow[1], true, 1, 1);
+			return;
+		}
+
+		int targetX = other.prevX;
+		int targetY = other.prevY;
+		boolean invalidPrev = (targetX == otherX && targetY == otherY)
+				|| (Region.getClipping(targetX, targetY, player.heightLevel) & 0x1280100) != 0
+				|| !PathFinder.getPathFinder().accessible(player.absX, player.absY, player.heightLevel, targetX, targetY);
+		if (invalidPrev) {
+			int[] follow = getFollowLocation(otherX, otherY);
+			targetX = follow[0];
+			targetY = follow[1];
+		}
+
+		if (player.absX == targetX && player.absY == targetY) {
+			player.stopMovement();
+			return;
+		}
+
+		PathFinder.getPathFinder().findRoute(player, targetX, targetY, true, 1, 1);
 	}
 
+
+	public int[] getFollowNpcLocation(Npc npc) {
+		int npcX = npc.getX();
+		int npcY = npc.getY();
+		int size = npc.getSize();
+		int bestX = npcX;
+		int bestY = npcY;
+		double bestDist = 99999;
+		boolean hally = player.isUsingHally();
+		int reach = hally ? 2 : 1;
+
+		int minX = npcX - reach;
+		int maxX = npcX + size + reach - 1;
+		int minY = npcY - reach;
+		int maxY = npcY + size + reach - 1;
+
+		for (int x = minX; x <= maxX; x++) {
+			for (int y = minY; y <= maxY; y++) {
+				if (x >= npcX && x < npcX + size && y >= npcY && y < npcY + size) {
+					continue;
+				}
+				if (!hally && (x < npcX || x >= npcX + size) && (y < npcY || y >= npcY + size)) {
+					continue;
+				}
+				if ((Region.getClipping(x, y, player.heightLevel) & 0x1280100) != 0) {
+					continue;
+				}
+				boolean canReach = hally
+						? Region.canReachHalberd(x, y, player.heightLevel, npcX, npcY, size)
+						: Region.canReachNpcMelee(x, y, player.heightLevel, npcX, npcY, size);
+				if (!canReach) {
+					continue;
+				}
+				double dist = Misc.distance(player.absX, player.absY, x, y);
+				if (dist >= bestDist) {
+					continue;
+				}
+				if (!PathFinder.getPathFinder().accessible(player.absX, player.absY, player.heightLevel, x, y)) {
+					continue;
+				}
+				bestDist = dist;
+				bestX = x;
+				bestY = y;
+			}
+		}
+		if (bestDist == 99999) {
+			return null;
+		}
+		return new int[] { bestX, bestY };
+	}
 
 	public void followNpc() {
 		Npc npc = NpcHandler.npcs[player.followNpcId];
@@ -1668,13 +1772,54 @@ public class PlayerAssistant {
 		}
 
 		player.faceUpdate(player.followNpcId);
-		int followDist = RangeData.usingHally(player) ? 2 : 1;
-		if (NpcData.goodDistanceNpc(player.followNpcId, player.getX(), player.getY(), followDist)) {
-			if (followDist > 1 || npc.getSize() > 1 || player.getX() == npc.getX() || player.getY() == npc.getY()) {
+		int targetX = Math.max(npc.getX(), Math.min(player.getX(), npc.getX() + npc.getSize() - 1));
+		int targetY = Math.max(npc.getY(), Math.min(player.getY(), npc.getY() + npc.getSize() - 1));
+
+		if (player.isUsingProjectileCombat()) {
+			int attackDist = player.getAttackDistance();
+			if (NpcData.goodDistanceNpc(player.followNpcId, player.getX(), player.getY(), attackDist)
+					&& PathFinder.isProjectilePathClear(player.getX(), player.getY(), player.heightLevel, targetX, targetY)) {
+				player.stopMovement();
 				return;
 			}
+		} else {
+			int reachDist = player.isUsingHally() ? player.getAttackDistance() : 1;
+			if (NpcData.goodDistanceNpc(player.followNpcId, player.getX(), player.getY(), reachDist)) {
+				boolean canReach = player.isUsingHally()
+						? Region.canReachHalberd(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize())
+						: Region.canReachNpcMelee(player.getX(), player.getY(), player.heightLevel, npc.getX(), npc.getY(), npc.getSize());
+				if (canReach) {
+					player.stopMovement();
+					return;
+				}
+			}
 		}
-		PathFinder.getPathFinder().findRoute(player, x, y, true, npc.getSize(), npc.getSize());
+
+		boolean isMelee = player.isMeleeCombat();
+		boolean routeFound;
+		if (isMelee) {
+			int[] loc = getFollowNpcLocation(npc);
+			if (loc == null) {
+				player.getPacketSender().sendMessage("I can't reach that.");
+				player.stopMovement();
+				resetFollow();
+				player.getCombatAssistant().resetPlayerAttack();
+				return;
+			}
+			if (loc[0] == player.getX() && loc[1] == player.getY()) {
+				player.stopMovement();
+				return;
+			}
+			routeFound = PathFinder.getPathFinder().findRoute(player, loc[0], loc[1], true, 1, 1);
+		} else {
+			routeFound = PathFinder.getPathFinder().findRoute(player, x, y, true, npc.getSize(), npc.getSize());
+		}
+		if (!routeFound && player.wQueueReadPtr == player.wQueueWritePtr && player.newWalkCmdSteps == 0) {
+			player.getPacketSender().sendMessage("I can't reach that.");
+			player.stopMovement();
+			resetFollow();
+			player.getCombatAssistant().resetPlayerAttack();
+		}
 	}
 
 	public int getRunningMove(int i, int j) {
@@ -2270,14 +2415,32 @@ public class PlayerAssistant {
 	}
 
 	public void handleWeaponStyle() {
-		if (player.fightMode == 0) {
-			player.getPacketSender().sendConfig(43, player.fightMode);
-		} else if (player.fightMode == 1) {
-			player.getPacketSender().sendConfig(43, 3);
-		} else if (player.fightMode == 2) {
-			player.getPacketSender().sendConfig(43, 1);
-		} else if (player.fightMode == 3) {
-			player.getPacketSender().sendConfig(43, 2);
+		String weaponName = DeprecatedItems.getItemName(player.playerEquipment[player.playerWeapon]);
+		boolean isStaff = weaponName.startsWith("Staff") || weaponName.endsWith("staff") || weaponName.endsWith("wand");
+		if (isStaff && player.autocasting && player.autocastId >= 0) {
+			player.getPacketSender().sendConfig(43, -1);
+			return;
+		}
+		if (isStaff) {
+			if (player.fightMode == 0) {
+				player.getPacketSender().sendConfig(43, 0); // Bash (accurate)
+			} else if (player.fightMode == 1) {
+				player.getPacketSender().sendConfig(43, 2); // Focus - Block (defensive)
+			} else if (player.fightMode == 2) {
+				player.getPacketSender().sendConfig(43, 1); // Pound (aggressive)
+			} else {
+				player.getPacketSender().sendConfig(43, 0);
+			}
+		} else {
+			if (player.fightMode == 0) {
+				player.getPacketSender().sendConfig(43, 0);
+			} else if (player.fightMode == 1) {
+				player.getPacketSender().sendConfig(43, 3);
+			} else if (player.fightMode == 2) {
+				player.getPacketSender().sendConfig(43, 1);
+			} else if (player.fightMode == 3) {
+				player.getPacketSender().sendConfig(43, 2);
+			}
 		}
 	}
 

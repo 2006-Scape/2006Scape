@@ -2,7 +2,7 @@
 // Jad home page: http://www.kpdus.com/jad.html
 // Decompiler options: packimports(3) 
 
-final class WorldController {
+public final class WorldController {
 	public static int drawDistance = 25;
 
 	public WorldController(int ai[][][]) {
@@ -132,6 +132,7 @@ final class WorldController {
 		}
 		if (l == 1) {
 			Class43 class43_1 = new Class43(k3, l3, i4, j4, j1, l4, k1 == l1 && k1 == i2 && k1 == j2);
+			class43_1.isOverlay = true;
 			for (int j5 = i; j5 >= 0; j5--) {
 				if (groundArray[j5][j][k] == null) {
 					groundArray[j5][j][k] = new Ground(j5, j, k);
@@ -142,6 +143,7 @@ final class WorldController {
 			return;
 		}
 		Class40 class40 = new Class40(k, k3, j3, i2, j1, i4, i1, k2, k4, i3, j2, l1, k1, l, j4, l3, l2, j, l4);
+		class40.plane = i;
 		for (int k5 = i; k5 >= 0; k5--) {
 			if (groundArray[k5][j][k] == null) {
 				groundArray[k5][j][k] = new Ground(k5, j, k);
@@ -218,6 +220,7 @@ final class WorldController {
 		}
 
 		groundArray[k1][l][k].obj1 = object1;
+		HD317Pipeline.invalidateStaticChunk(l, k);
 	}
 
 	public void method283(int i, int j, int k, int i1, int j1, int k1, Animable class30_sub2_sub4, int l1, byte byte0, int i2, int j2) {
@@ -240,6 +243,7 @@ final class WorldController {
 		}
 
 		groundArray[i1][l1][j].obj2 = class26;
+		HD317Pipeline.invalidateStaticChunk(l1, j);
 	}
 
 	public boolean method284(int i, byte byte0, int j, int k, Animable class30_sub2_sub4, int l, int i1, int j1, int k1, int l1) {
@@ -248,7 +252,11 @@ final class WorldController {
 		} else {
 			int i2 = l1 * 128 + 64 * l;
 			int j2 = k1 * 128 + 64 * k;
-			return method287(i1, l1, k1, l, k, i2, j2, j, class30_sub2_sub4, j1, false, i, byte0);
+			boolean added = method287(i1, l1, k1, l, k, i2, j2, j, class30_sub2_sub4, j1, false, i, byte0);
+			if (added) {
+				HD317Pipeline.invalidateStaticChunk(l1, k1);
+			}
+			return added;
 		}
 	}
 
@@ -410,6 +418,7 @@ final class WorldController {
 		}
 		if (class30_sub3 != null) {
 			class30_sub3.obj1 = null;
+			HD317Pipeline.invalidateStaticChunk(i, k);
 		}
 	}
 
@@ -417,6 +426,7 @@ final class WorldController {
 		Ground class30_sub3 = groundArray[k][l][j];
 		if (class30_sub3 != null) {
 			class30_sub3.obj2 = null;
+			HD317Pipeline.invalidateStaticChunk(l, j);
 		}
 	}
 
@@ -429,6 +439,7 @@ final class WorldController {
 			Object5 class28 = class30_sub3.obj5Array[j1];
 			if ((class28.uid >> 29 & 3) == 2 && class28.anInt523 == k && class28.anInt525 == l) {
 				method289(class28);
+				HD317Pipeline.invalidateStaticChunk(k, l);
 				return;
 			}
 		}
@@ -441,6 +452,7 @@ final class WorldController {
 			return;
 		}
 		class30_sub3.obj3 = null;
+		HD317Pipeline.invalidateStaticChunk(k, j);
 	}
 
 	public void method295(int i, int j, int k) {
@@ -794,7 +806,7 @@ final class WorldController {
 		anInt497 = k;
 		anInt498 = l;
 		anInt493 = k / 2;
-		anInt494 = l / 2;
+		anInt494 = (ClientSettings.ANDROID && ClientSettings.RESIZABLE && k < l) ? (int) (l * 0.38f) : (l / 2);
 		boolean aflag[][][][] = new boolean[9][32][256][256];
 		for (int i1 = 128; i1 <= 384; i1 += 32) {
 			for (int j1 = 0; j1 < 2048; j1 += 64) {
@@ -905,19 +917,24 @@ final class WorldController {
 		anInt453 = i / 128;
 		anInt454 = j / 128;
 		anInt447 = i1;
-		anInt449 = anInt453 - drawDistance;
+		hdMaxPlane = Math.max(0, Math.min(3, i1));
+		boolean hdGpu = ClientSettings.HD_317 && HD317Pipeline.isGpuActive();
+		int maxDist = hdGpu ? 60 : 38;
+		effectiveDrawDist = (ClientSettings.ANDROID || hdGpu)
+				? Math.min(maxDist, drawDistance + (hdCamDistToPlayer >> 7) + 10) : drawDistance;
+		anInt449 = anInt453 - effectiveDrawDist;
 		if (anInt449 < 0) {
 			anInt449 = 0;
 		}
-		anInt451 = anInt454 - drawDistance;
+		anInt451 = anInt454 - effectiveDrawDist;
 		if (anInt451 < 0) {
 			anInt451 = 0;
 		}
-		anInt450 = anInt453 + drawDistance;
+		anInt450 = anInt453 + effectiveDrawDist;
 		if (anInt450 > anInt438) {
 			anInt450 = anInt438;
 		}
-		anInt452 = anInt454 + drawDistance;
+		anInt452 = anInt454 + effectiveDrawDist;
 		if (anInt452 > anInt439) {
 			anInt452 = anInt439;
 		}
@@ -929,7 +946,7 @@ final class WorldController {
 				for (int k2 = anInt451; k2 < anInt452; k2++) {
 					Ground class30_sub3 = aclass30_sub3[i2][k2];
 					if (class30_sub3 != null) {
-						if (class30_sub3.anInt1321 > i1 || (!ClientSettings.ANDROID && !aBooleanArrayArray492[i2 - anInt453 + drawDistance][k2 - anInt454 + drawDistance]) && anIntArrayArrayArray440[k1][i2][k2] - l < 50) {
+						if (class30_sub3.anInt1321 > i1 || (!ClientSettings.ANDROID && !ClientSettings.RESIZABLE && !hdGpu && !aBooleanArrayArray492[i2 - anInt453 + drawDistance][k2 - anInt454 + drawDistance]) && anIntArrayArrayArray440[k1][i2][k2] - l < 50) {
 							class30_sub3.aBoolean1322 = false;
 							class30_sub3.aBoolean1323 = false;
 							class30_sub3.anInt1325 = 0;
@@ -946,13 +963,60 @@ final class WorldController {
 
 		}
 
+		if (hdGpu) {
+			int cx = anInt453;
+			int cz = anInt454;
+			int maxR = effectiveDrawDist;
+			if (cx >= anInt449 && cx < anInt450 && cz >= anInt451 && cz < anInt452) {
+				renderHdTileColumn(cx, cz);
+			}
+			for (int r = 1; r <= maxR; r++) {
+				int minX = Math.max(anInt449, cx - r);
+				int maxX = Math.min(anInt450 - 1, cx + r);
+				int minZ = Math.max(anInt451, cz - r);
+				int maxZ = Math.min(anInt452 - 1, cz + r);
+
+				int northZ = cz - r;
+				if (northZ >= anInt451 && northZ < anInt452) {
+					for (int tx = minX; tx <= maxX; tx++) {
+						renderHdTileColumn(tx, northZ);
+					}
+				}
+				int southZ = cz + r;
+				if (southZ >= anInt451 && southZ < anInt452) {
+					for (int tx = minX; tx <= maxX; tx++) {
+						renderHdTileColumn(tx, southZ);
+					}
+				}
+				int innerMinZ = Math.max(minZ, cz - r + 1);
+				int innerMaxZ = Math.min(maxZ, cz + r - 1);
+				int westX = cx - r;
+				if (westX >= anInt449 && westX < anInt450) {
+					for (int tz = innerMinZ; tz <= innerMaxZ; tz++) {
+						renderHdTileColumn(westX, tz);
+					}
+				}
+				int eastX = cx + r;
+				if (eastX >= anInt449 && eastX < anInt450) {
+					for (int tz = innerMinZ; tz <= innerMaxZ; tz++) {
+						renderHdTileColumn(eastX, tz);
+					}
+				}
+			}
+			aBoolean467 = false;
+			return;
+		}
+
+		int loopDist = (ClientSettings.HD_317 && HD317Pipeline.isGpuActive())
+				? Math.max(drawDistance, 104) : (ClientSettings.ANDROID ? effectiveDrawDist : drawDistance);
+
 		for (int l1 = anInt442; l1 < anInt437; l1++) {
 			Ground aclass30_sub3_1[][] = groundArray[l1];
-			for (int l2 = -drawDistance; l2 <= 0; l2++) {
+			for (int l2 = -loopDist; l2 <= 0; l2++) {
 				int i3 = anInt453 + l2;
 				int k3 = anInt453 - l2;
 				if (i3 >= anInt449 || k3 < anInt450) {
-					for (int i4 = -drawDistance; i4 <= 0; i4++) {
+					for (int i4 = -loopDist; i4 <= 0; i4++) {
 						int k4 = anInt454 + i4;
 						int i5 = anInt454 - i4;
 						if (i3 >= anInt449) {
@@ -996,11 +1060,11 @@ final class WorldController {
 
 		for (int j2 = anInt442; j2 < anInt437; j2++) {
 			Ground aclass30_sub3_2[][] = groundArray[j2];
-			for (int j3 = -drawDistance; j3 <= 0; j3++) {
+			for (int j3 = -loopDist; j3 <= 0; j3++) {
 				int l3 = anInt453 + j3;
 				int j4 = anInt453 - j3;
 				if (l3 >= anInt449 || j4 < anInt450) {
-					for (int l4 = -drawDistance; l4 <= 0; l4++) {
+					for (int l4 = -loopDist; l4 <= 0; l4++) {
 						int j5 = anInt454 + l4;
 						int k5 = anInt454 - l4;
 						if (l3 >= anInt449) {
@@ -1043,6 +1107,157 @@ final class WorldController {
 		}
 
 		aBoolean467 = false;
+	}
+
+	public static int hdPlayerTileX = 52;
+	public static int hdPlayerTileZ = 52;
+	public static int hdCamDistToPlayer = 1200;
+	public static int effectiveDrawDist = 25;
+	public static int hdMaxPlane = 3;
+
+	private boolean isHdTileInFrustum(int tx, int tz) {
+		int wx = (tx << 7) + 64 - anInt455;
+		int wz = (tz << 7) + 64 - anInt457;
+		int wy = anIntArrayArrayArray440[0][tx][tz] - anInt456;
+		int cz0 = wz * anInt461 - wx * anInt460 >> 16;
+		int cz = wy * anInt458 + cz0 * anInt459 >> 16;
+		// Keep a 10-tile margin behind camera for nearby shadow casters and large multi-tile objects
+		if (cz < -1280) {
+			return false;
+		}
+		int maxCamDepth = (drawDistance + (hdCamDistToPlayer >> 7) + 16) * 256;
+		if (cz > maxCamDepth) {
+			return false;
+		}
+		int cxCam = wz * anInt460 + wx * anInt461 >> 16;
+		if (cz > 256 && Math.abs(cxCam) > cz + 768) {
+			return false;
+		}
+		return true;
+	}
+
+	private void renderHdTileColumn(int tx, int tz) {
+		if (!isHdTileInFrustum(tx, tz)) {
+			return;
+		}
+		for (int plane = anInt442; plane < anInt437; plane++) {
+			Ground ground = groundArray[plane][tx][tz];
+			if (ground != null && ground.aBoolean1322) {
+				renderHdTile(ground);
+			}
+		}
+	}
+
+	private void renderHdAnimable(Animable animable, int orientation, int relX, int relY, int relZ, int uid) {
+		boolean prevAnimated = HD317Pipeline.drawingAnimatedObj;
+		HD317Pipeline.drawingAnimatedObj = !(animable instanceof Model);
+		try {
+			animable.method443(orientation, anInt458, anInt459, anInt460, anInt461, relX, relY, relZ, uid);
+		} finally {
+			HD317Pipeline.drawingAnimatedObj = prevAnimated;
+		}
+	}
+
+	private void renderHdTile(Ground class30_sub3_1) {
+		int i = class30_sub3_1.anInt1308;
+		int j = class30_sub3_1.anInt1309;
+		int l = class30_sub3_1.anInt1310;
+		class30_sub3_1.aBoolean1322 = false;
+		class30_sub3_1.aBoolean1323 = false;
+
+		if (class30_sub3_1.aClass30_Sub3_1329 != null) {
+			Ground class30_sub3_7 = class30_sub3_1.aClass30_Sub3_1329;
+			HD317Pipeline.drawingPlane = 0;
+			if (class30_sub3_7.aClass43_1311 != null) {
+				method315(class30_sub3_7.aClass43_1311, 0, anInt458, anInt459, anInt460, anInt461, i, j);
+			} else if (class30_sub3_7.aClass40_1312 != null) {
+				method316(i, anInt458, anInt460, class30_sub3_7.aClass40_1312, anInt459, j, anInt461);
+			}
+			Object1 class10 = class30_sub3_7.obj1;
+			if (class10 != null) {
+				HD317Pipeline.drawingWall = true;
+				if (class10.aClass30_Sub2_Sub4_278 != null) {
+					renderHdAnimable(class10.aClass30_Sub2_Sub4_278, 0, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
+				}
+				if (class10.aClass30_Sub2_Sub4_279 != null) {
+					renderHdAnimable(class10.aClass30_Sub2_Sub4_279, 0, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
+				}
+				HD317Pipeline.drawingWall = false;
+			}
+			for (int i2 = 0; i2 < class30_sub3_7.anInt1317; i2++) {
+				Object5 class28 = class30_sub3_7.obj5Array[i2];
+				if (class28 != null && class28.aClass30_Sub2_Sub4_521 != null) {
+					renderHdAnimable(class28.aClass30_Sub2_Sub4_521, class28.anInt522, class28.anInt519 - anInt455, class28.anInt518 - anInt456, class28.anInt520 - anInt457, class28.uid);
+				}
+			}
+		}
+
+		HD317Pipeline.drawingPlane = l;
+		if (class30_sub3_1.aClass43_1311 != null) {
+			method315(class30_sub3_1.aClass43_1311, l, anInt458, anInt459, anInt460, anInt461, i, j);
+		} else if (class30_sub3_1.aClass40_1312 != null) {
+			method316(i, anInt458, anInt460, class30_sub3_1.aClass40_1312, anInt459, j, anInt461);
+		}
+
+		Object1 class10_3 = class30_sub3_1.obj1;
+		if (class10_3 != null) {
+			HD317Pipeline.drawingWall = true;
+			if (class10_3.aClass30_Sub2_Sub4_278 != null) {
+				renderHdAnimable(class10_3.aClass30_Sub2_Sub4_278, 0, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
+			}
+			if (class10_3.aClass30_Sub2_Sub4_279 != null) {
+				renderHdAnimable(class10_3.aClass30_Sub2_Sub4_279, 0, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
+			}
+			HD317Pipeline.drawingWall = false;
+		}
+
+		Object2 class26 = class30_sub3_1.obj2;
+		if (class26 != null && class26.aClass30_Sub2_Sub4_504 != null) {
+			if ((class26.anInt502 & 0x300) != 0) {
+				int j4 = class26.anInt500 - anInt455;
+				int l5 = class26.anInt499 - anInt456;
+				int k6 = class26.anInt501 - anInt457;
+				int i8 = class26.anInt503;
+				if ((class26.anInt502 & 0x100) != 0) {
+					int i11 = j4 + anIntArray463[i8];
+					int k11 = k6 + anIntArray464[i8];
+					renderHdAnimable(class26.aClass30_Sub2_Sub4_504, i8 * 512 + 256, i11, l5, k11, class26.uid);
+				}
+				if ((class26.anInt502 & 0x200) != 0) {
+					int j11 = j4 + anIntArray465[i8];
+					int l11 = k6 + anIntArray466[i8];
+					renderHdAnimable(class26.aClass30_Sub2_Sub4_504, i8 * 512 + 1280 & 0x7ff, j11, l5, l11, class26.uid);
+				}
+			} else {
+				renderHdAnimable(class26.aClass30_Sub2_Sub4_504, class26.anInt503, class26.anInt500 - anInt455, class26.anInt499 - anInt456, class26.anInt501 - anInt457, class26.uid);
+			}
+		}
+
+		Object3 class49 = class30_sub3_1.obj3;
+		if (class49 != null && class49.aClass30_Sub2_Sub4_814 != null) {
+			renderHdAnimable(class49.aClass30_Sub2_Sub4_814, 0, class49.anInt812 - anInt455, class49.anInt811 - anInt456, class49.anInt813 - anInt457, class49.uid);
+		}
+
+		Object4 object4 = class30_sub3_1.obj4;
+		if (object4 != null) {
+			if (object4.aClass30_Sub2_Sub4_49 != null) {
+				object4.aClass30_Sub2_Sub4_49.method443(0, anInt458, anInt459, anInt460, anInt461, object4.anInt46 - anInt455, object4.anInt45 - anInt456 - object4.anInt52, object4.anInt47 - anInt457, object4.uid);
+			}
+			if (object4.aClass30_Sub2_Sub4_50 != null) {
+				object4.aClass30_Sub2_Sub4_50.method443(0, anInt458, anInt459, anInt460, anInt461, object4.anInt46 - anInt455, object4.anInt45 - anInt456 - object4.anInt52, object4.anInt47 - anInt457, object4.uid);
+			}
+			if (object4.aClass30_Sub2_Sub4_48 != null) {
+				object4.aClass30_Sub2_Sub4_48.method443(0, anInt458, anInt459, anInt460, anInt461, object4.anInt46 - anInt455, object4.anInt45 - anInt456 - object4.anInt52, object4.anInt47 - anInt457, object4.uid);
+			}
+		}
+
+		for (int k2 = 0; k2 < class30_sub3_1.anInt1317; k2++) {
+			Object5 class28 = class30_sub3_1.obj5Array[k2];
+			if (class28 != null && class28.anInt528 != anInt448 && class28.aClass30_Sub2_Sub4_521 != null) {
+				class28.anInt528 = anInt448;
+				renderHdAnimable(class28.aClass30_Sub2_Sub4_521, class28.anInt522, class28.anInt519 - anInt455, class28.anInt518 - anInt456, class28.anInt520 - anInt457, class28.uid);
+			}
+		}
 	}
 
 	private void method314(Ground class30_sub3, boolean flag) {
@@ -1118,7 +1333,8 @@ final class WorldController {
 
 				}
 				boolean flag1 = false;
-				if (class30_sub3_1.aClass43_1311 != null) {
+				HD317Pipeline.drawingPlane = l;
+		if (class30_sub3_1.aClass43_1311 != null) {
 					if (!method320(l, i, j)) {
 						flag1 = true;
 						method315(class30_sub3_1.aClass43_1311, l, anInt458, anInt459, anInt460, anInt461, i, j);
@@ -1495,6 +1711,66 @@ final class WorldController {
 	}
 
 	private void method315(Class43 class43, int i, int j, int k, int l, int i1, int j1, int k1) {
+		if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
+			if (aBoolean467) {
+				int l1;
+				int i2 = l1 = (j1 << 7) - anInt455;
+				int j2;
+				int k2 = j2 = (k1 << 7) - anInt457;
+				int l2;
+				int i3 = l2 = i2 + 128;
+				int j3;
+				int k3 = j3 = k2 + 128;
+				int l3 = anIntArrayArrayArray440[i][j1][k1] - anInt456;
+				int i4 = anIntArrayArrayArray440[i][j1 + 1][k1] - anInt456;
+				int j4 = anIntArrayArrayArray440[i][j1 + 1][k1 + 1] - anInt456;
+				int k4 = anIntArrayArrayArray440[i][j1][k1 + 1] - anInt456;
+				int l4 = k2 * l + i2 * i1 >> 16;
+				k2 = k2 * i1 - i2 * l >> 16;
+				i2 = l4;
+				l4 = l3 * k - k2 * j >> 16;
+				k2 = l3 * j + k2 * k >> 16;
+				l3 = l4;
+				l4 = j2 * l + i3 * i1 >> 16;
+				j2 = j2 * i1 - i3 * l >> 16;
+				i3 = l4;
+				l4 = i4 * k - j2 * j >> 16;
+				j2 = i4 * j + j2 * k >> 16;
+				i4 = l4;
+				l4 = k3 * l + l2 * i1 >> 16;
+				k3 = k3 * i1 - l2 * l >> 16;
+				l2 = l4;
+				l4 = j4 * k - k3 * j >> 16;
+				k3 = j4 * j + k3 * k >> 16;
+				j4 = l4;
+				l4 = j3 * l + l1 * i1 >> 16;
+				j3 = j3 * i1 - l1 * l >> 16;
+				l1 = l4;
+				l4 = k4 * k - j3 * j >> 16;
+				j3 = k4 * j + j3 * k >> 16;
+				k4 = l4;
+				if (k2 >= 50 && j2 >= 50 && k3 >= 50 && j3 >= 50) {
+					int i5 = Texture.textureInt1 + (i2 << 9) / k2;
+					int j5 = Texture.textureInt2 + (l3 << 9) / k2;
+					int k5 = Texture.textureInt1 + (i3 << 9) / j2;
+					int l5 = Texture.textureInt2 + (i4 << 9) / j2;
+					int i6 = Texture.textureInt1 + (l2 << 9) / k3;
+					int j6 = Texture.textureInt2 + (j4 << 9) / k3;
+					int k6 = Texture.textureInt1 + (l1 << 9) / j3;
+					int l6 = Texture.textureInt2 + (k4 << 9) / j3;
+					if ((i6 - k6) * (l5 - l6) - (j6 - l6) * (k5 - k6) > 0 && method318(anInt468, anInt469, j6, l6, l5, i6, k6, k5)) {
+						anInt470 = j1;
+						anInt471 = k1;
+					}
+					if ((i5 - k5) * (l6 - l5) - (j5 - l5) * (k6 - k5) > 0 && method318(anInt468, anInt469, j5, l5, l6, i5, k5, k6)) {
+						anInt470 = j1;
+						anInt471 = k1;
+					}
+				}
+			}
+			HD317Pipeline.drawSimpleTile(class43, i, j1, k1);
+			return;
+		}
 		int l1;
 		int i2 = l1 = (j1 << 7) - anInt455;
 		int j2;
@@ -1513,34 +1789,49 @@ final class WorldController {
 		l4 = l3 * k - k2 * j >> 16;
 		k2 = l3 * j + k2 * k >> 16;
 		l3 = l4;
-		if (k2 < 50) {
-			return;
-		}
 		l4 = j2 * l + i3 * i1 >> 16;
 		j2 = j2 * i1 - i3 * l >> 16;
 		i3 = l4;
 		l4 = i4 * k - j2 * j >> 16;
 		j2 = i4 * j + j2 * k >> 16;
 		i4 = l4;
-		if (j2 < 50) {
-			return;
-		}
 		l4 = k3 * l + l2 * i1 >> 16;
 		k3 = k3 * i1 - l2 * l >> 16;
 		l2 = l4;
 		l4 = j4 * k - k3 * j >> 16;
 		k3 = j4 * j + k3 * k >> 16;
 		j4 = l4;
-		if (k3 < 50) {
-			return;
-		}
 		l4 = j3 * l + l1 * i1 >> 16;
 		j3 = j3 * i1 - l1 * l >> 16;
 		l1 = l4;
 		l4 = k4 * k - j3 * j >> 16;
 		j3 = k4 * j + j3 * k >> 16;
 		k4 = l4;
-		if (j3 < 50) {
+		if (k2 < 48 && j2 < 48 && k3 < 48 && j3 < 48) {
+			return;
+		}
+		if (k2 < 48 || j2 < 48 || k3 < 48 || j3 < 48) {
+			Texture.anInt1465 = 0;
+			int texId = class43.anInt720;
+			if (texId == -1) {
+				if (class43.anInt718 != 0xbc614e) {
+					emitClippedTileTriangle(l2, j4, k3, class43.anInt718, l1, k4, j3, class43.anInt719, i3, i4, j2, class43.anInt717, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+				}
+				if (class43.anInt716 != 0xbc614e) {
+					emitClippedTileTriangle(i2, l3, k2, class43.anInt716, i3, i4, j2, class43.anInt717, l1, k4, j3, class43.anInt719, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+				}
+			} else if (!lowMem) {
+				if (class43.aBoolean721) {
+					emitClippedTileTriangle(l2, j4, k3, class43.anInt718, l1, k4, j3, class43.anInt719, i3, i4, j2, class43.anInt717, texId, i2, i3, l1, l3, i4, k4, k2, j2, j3);
+				} else {
+					emitClippedTileTriangle(l2, j4, k3, class43.anInt718, l1, k4, j3, class43.anInt719, i3, i4, j2, class43.anInt717, texId, l2, l1, i3, j4, k4, i4, k3, j3, j2);
+				}
+				emitClippedTileTriangle(i2, l3, k2, class43.anInt716, i3, i4, j2, class43.anInt717, l1, k4, j3, class43.anInt719, texId, i2, i3, l1, l3, i4, k4, k2, j2, j3);
+			} else {
+				int i7 = anIntArray485[texId];
+				emitClippedTileTriangle(l2, j4, k3, method317(i7, class43.anInt718), l1, k4, j3, method317(i7, class43.anInt719), i3, i4, j2, method317(i7, class43.anInt717), -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+				emitClippedTileTriangle(i2, l3, k2, method317(i7, class43.anInt716), i3, i4, j2, method317(i7, class43.anInt717), l1, k4, j3, method317(i7, class43.anInt719), -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+			}
 			return;
 		}
 		int i5 = Texture.textureInt1 + (i2 << 9) / k2;
@@ -1552,7 +1843,7 @@ final class WorldController {
 		int k6 = Texture.textureInt1 + (l1 << 9) / j3;
 		int l6 = Texture.textureInt2 + (k4 << 9) / j3;
 		Texture.anInt1465 = 0;
-		if ((i6 - k6) * (l5 - l6) - (j6 - l6) * (k5 - k6) > 0) {
+		if ((long) (i6 - k6) * (l5 - l6) - (long) (j6 - l6) * (k5 - k6) > 0) {
 			Texture.aBoolean1462 = i6 < 0 || k6 < 0 || k5 < 0 || i6 > DrawingArea.centerX || k6 > DrawingArea.centerX || k5 > DrawingArea.centerX;
 			if (aBoolean467 && method318(anInt468, anInt469, j6, l6, l5, i6, k6, k5)) {
 				anInt470 = j1;
@@ -1573,7 +1864,7 @@ final class WorldController {
 				Texture.method374(j6, l6, l5, i6, k6, k5, method317(i7, class43.anInt718), method317(i7, class43.anInt719), method317(i7, class43.anInt717));
 			}
 		}
-		if ((i5 - k5) * (l6 - l5) - (j5 - l5) * (k6 - k5) > 0) {
+		if ((long) (i5 - k5) * (l6 - l5) - (long) (j5 - l5) * (k6 - k5) > 0) {
 			Texture.aBoolean1462 = i5 < 0 || k5 < 0 || k6 < 0 || i5 > DrawingArea.centerX || k5 > DrawingArea.centerX || k6 > DrawingArea.centerX;
 			if (aBoolean467 && method318(anInt468, anInt469, j5, l5, l6, i5, k5, k6)) {
 				anInt470 = j1;
@@ -1595,7 +1886,60 @@ final class WorldController {
 	}
 
 	private void method316(int i, int j, int k, Class40 class40, int l, int i1, int j1) {
+		if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
+			if (aBoolean467) {
+				int k1 = class40.anIntArray673.length;
+				boolean allBehind = true;
+				for (int l1 = 0; l1 < k1; l1++) {
+					int i2 = class40.anIntArray673[l1] - anInt455;
+					int k2 = class40.anIntArray674[l1] - anInt456;
+					int i3 = class40.anIntArray675[l1] - anInt457;
+					int k3 = i3 * k + i2 * j1 >> 16;
+					i3 = i3 * j1 - i2 * k >> 16;
+					i2 = k3;
+					k3 = k2 * l - i3 * j >> 16;
+					i3 = k2 * j + i3 * l >> 16;
+					k2 = k3;
+					if (i3 >= 50) {
+						allBehind = false;
+						Class40.anIntArray688[l1] = Texture.textureInt1 + (i2 << 9) / i3;
+						Class40.anIntArray689[l1] = Texture.textureInt2 + (k2 << 9) / i3;
+					} else {
+						Class40.anIntArray688[l1] = -5000;
+						Class40.anIntArray689[l1] = -5000;
+					}
+				}
+				if (!allBehind) {
+					k1 = class40.anIntArray679.length;
+					for (int j2 = 0; j2 < k1; j2++) {
+						int l2 = class40.anIntArray679[j2];
+						int j3 = class40.anIntArray680[j2];
+						int l3 = class40.anIntArray681[j2];
+						int i4 = Class40.anIntArray688[l2];
+						int j4 = Class40.anIntArray688[j3];
+						int k4 = Class40.anIntArray688[l3];
+						int l4 = Class40.anIntArray689[l2];
+						int i5 = Class40.anIntArray689[j3];
+						int j5 = Class40.anIntArray689[l3];
+						if (i4 != -5000 && j4 != -5000 && k4 != -5000) {
+							if ((i4 - j4) * (j5 - i5) - (l4 - i5) * (k4 - j4) > 0 && method318(anInt468, anInt469, l4, i5, j5, i4, j4, k4)) {
+								anInt470 = i;
+								anInt471 = i1;
+							}
+						}
+					}
+				}
+			}
+			HD317Pipeline.drawShapedTile(class40, class40.plane, i, i1);
+			return;
+		}
+
 		int k1 = class40.anIntArray673.length;
+		int[] vx = new int[k1];
+		int[] vy = new int[k1];
+		int[] vz = new int[k1];
+		boolean anyVisible = false;
+		boolean anyNear = false;
 		for (int l1 = 0; l1 < k1; l1++) {
 			int i2 = class40.anIntArray673[l1] - anInt455;
 			int k2 = class40.anIntArray674[l1] - anInt456;
@@ -1606,16 +1950,51 @@ final class WorldController {
 			k3 = k2 * l - i3 * j >> 16;
 			i3 = k2 * j + i3 * l >> 16;
 			k2 = k3;
-			if (i3 < 50) {
-				return;
+			vx[l1] = i2;
+			vy[l1] = k2;
+			vz[l1] = i3;
+			if (i3 >= 48) {
+				anyVisible = true;
+			} else {
+				anyNear = true;
 			}
 			if (class40.anIntArray682 != null) {
 				Class40.anIntArray690[l1] = i2;
 				Class40.anIntArray691[l1] = k2;
 				Class40.anIntArray692[l1] = i3;
 			}
-			Class40.anIntArray688[l1] = Texture.textureInt1 + (i2 << 9) / i3;
-			Class40.anIntArray689[l1] = Texture.textureInt2 + (k2 << 9) / i3;
+			if (i3 >= 48) {
+				Class40.anIntArray688[l1] = Texture.textureInt1 + (i2 << 9) / i3;
+				Class40.anIntArray689[l1] = Texture.textureInt2 + (k2 << 9) / i3;
+			}
+		}
+		if (!anyVisible) {
+			return;
+		}
+		if (anyNear) {
+			Texture.anInt1465 = 0;
+			int triCount = class40.anIntArray679.length;
+			for (int j2 = 0; j2 < triCount; j2++) {
+				int v0 = class40.anIntArray679[j2];
+				int v1 = class40.anIntArray680[j2];
+				int v2 = class40.anIntArray681[j2];
+				int texId = (class40.anIntArray682 != null) ? class40.anIntArray682[j2] : -1;
+				if (texId == -1) {
+					if (class40.anIntArray676[j2] != 0xbc614e) {
+						emitClippedTileTriangle(vx[v0], vy[v0], vz[v0], class40.anIntArray676[j2], vx[v1], vy[v1], vz[v1], class40.anIntArray677[j2], vx[v2], vy[v2], vz[v2], class40.anIntArray678[j2], -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+					}
+				} else if (!lowMem) {
+					if (class40.aBoolean683) {
+						emitClippedTileTriangle(vx[v0], vy[v0], vz[v0], class40.anIntArray676[j2], vx[v1], vy[v1], vz[v1], class40.anIntArray677[j2], vx[v2], vy[v2], vz[v2], class40.anIntArray678[j2], texId, vx[0], vx[1], vx[3], vy[0], vy[1], vy[3], vz[0], vz[1], vz[3]);
+					} else {
+						emitClippedTileTriangle(vx[v0], vy[v0], vz[v0], class40.anIntArray676[j2], vx[v1], vy[v1], vz[v1], class40.anIntArray677[j2], vx[v2], vy[v2], vz[v2], class40.anIntArray678[j2], texId, vx[v0], vx[v1], vx[v2], vy[v0], vy[v1], vy[v2], vz[v0], vz[v1], vz[v2]);
+					}
+				} else {
+					int k5 = anIntArray485[texId];
+					emitClippedTileTriangle(vx[v0], vy[v0], vz[v0], method317(k5, class40.anIntArray676[j2]), vx[v1], vy[v1], vz[v1], method317(k5, class40.anIntArray677[j2]), vx[v2], vy[v2], vz[v2], method317(k5, class40.anIntArray678[j2]), -1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+				}
+			}
+			return;
 		}
 
 		Texture.anInt1465 = 0;
@@ -1630,7 +2009,7 @@ final class WorldController {
 			int l4 = Class40.anIntArray689[l2];
 			int i5 = Class40.anIntArray689[j3];
 			int j5 = Class40.anIntArray689[l3];
-			if ((i4 - j4) * (j5 - i5) - (l4 - i5) * (k4 - j4) > 0) {
+			if ((long) (i4 - j4) * (j5 - i5) - (long) (l4 - i5) * (k4 - j4) > 0) {
 				Texture.aBoolean1462 = i4 < 0 || j4 < 0 || k4 < 0 || i4 > DrawingArea.centerX || j4 > DrawingArea.centerX || k4 > DrawingArea.centerX;
 				if (aBoolean467 && method318(anInt468, anInt469, l4, i5, j5, i4, j4, k4)) {
 					anInt470 = i;
@@ -1653,6 +2032,70 @@ final class WorldController {
 			}
 		}
 
+	}
+
+	private void emitClippedTileTriangle(
+			int x0, int y0, int z0, int c0,
+			int x1, int y1, int z1, int c1,
+			int x2, int y2, int z2, int c2,
+			int texId,
+			int tx0, int tx1, int tx2,
+			int ty0, int ty1, int ty2,
+			int tz0, int tz1, int tz2) {
+		final int NEAR_Z = 48;
+		int[] px = { x0, x1, x2 };
+		int[] py = { y0, y1, y2 };
+		int[] pz = { z0, z1, z2 };
+		int[] pc = { c0, c1, c2 };
+		int[] rx = new int[4];
+		int[] ry = new int[4];
+		int[] rz = new int[4];
+		int[] rc = new int[4];
+		int count = 0;
+		for (int i = 0; i < 3; i++) {
+			int j = (i + 1) % 3;
+			boolean inA = pz[i] >= NEAR_Z;
+			boolean inB = pz[j] >= NEAR_Z;
+			if (inA) {
+				rx[count] = px[i];
+				ry[count] = py[i];
+				rz[count] = pz[i];
+				rc[count] = pc[i];
+				count++;
+			}
+			if (inA != inB) {
+				int dz = pz[j] - pz[i];
+				rx[count] = px[i] + (int) (((long) (px[j] - px[i]) * (NEAR_Z - pz[i])) / dz);
+				ry[count] = py[i] + (int) (((long) (py[j] - py[i]) * (NEAR_Z - pz[i])) / dz);
+				rz[count] = NEAR_Z;
+				rc[count] = pc[i];
+				count++;
+			}
+		}
+		if (count < 3) return;
+		int[] sx = new int[count];
+		int[] sy = new int[count];
+		for (int i = 0; i < count; i++) {
+			sx[i] = Texture.textureInt1 + (rx[i] << 9) / rz[i];
+			sy[i] = Texture.textureInt2 + (ry[i] << 9) / rz[i];
+		}
+		for (int i = 1; i < count - 1; i++) {
+			int ax = sx[0], ay = sy[0], ac = rc[0];
+			int bx = sx[i], by = sy[i], bc = rc[i];
+			int cx = sx[i + 1], cy = sy[i + 1], cc = rc[i + 1];
+			if (ax < -16000 || ax > 16000 || bx < -16000 || bx > 16000 || cx < -16000 || cx > 16000
+					|| ay < -16000 || ay > 16000 || by < -16000 || by > 16000 || cy < -16000 || cy > 16000) {
+				continue;
+			}
+			if ((long) (ax - bx) * (cy - by) - (long) (ay - by) * (cx - bx) > 0) {
+				Texture.aBoolean1462 = ax < 0 || bx < 0 || cx < 0 || ax > DrawingArea.centerX || bx > DrawingArea.centerX || cx > DrawingArea.centerX;
+				if (texId == -1) {
+					Texture.method374(ay, by, cy, ax, bx, cx, ac, bc, cc);
+				} else {
+					Texture.method378(ay, by, cy, ax, bx, cx, ac, bc, cc, tx0, tx1, tx2, ty0, ty1, ty2, Math.max(NEAR_Z, tz0), Math.max(NEAR_Z, tz1), Math.max(NEAR_Z, tz2), texId);
+				}
+			}
+		}
 	}
 
 	private int method317(int j, int k) {
@@ -1686,14 +2129,19 @@ final class WorldController {
 	}
 
 	private void method319() {
+		if (ClientSettings.HD_317 && HD317Pipeline.isGpuActive()) {
+			anInt475 = 0;
+			return;
+		}
 		int j = anIntArray473[anInt447];
 		Class47 aclass47[] = aClass47ArrayArray474[anInt447];
 		anInt475 = 0;
+		int maxGrid = ClientSettings.ANDROID ? (drawDistance * 2) : 50;
 		for (int k = 0; k < j; k++) {
 			Class47 class47 = aclass47[k];
 			if (class47.anInt791 == 1) {
 				int l = class47.anInt787 - anInt453 + drawDistance;
-				if (l < 0 || l > 50) {
+				if (l < 0 || l > maxGrid) {
 					continue;
 				}
 				int k1 = class47.anInt789 - anInt454 + drawDistance;
@@ -1701,8 +2149,8 @@ final class WorldController {
 					k1 = 0;
 				}
 				int j2 = class47.anInt790 - anInt454 + drawDistance;
-				if (j2 > 50) {
-					j2 = 50;
+				if (j2 > maxGrid) {
+					j2 = maxGrid;
 				}
 				boolean flag = false;
 				while (k1 <= j2) {
@@ -1733,7 +2181,7 @@ final class WorldController {
 			}
 			if (class47.anInt791 == 2) {
 				int i1 = class47.anInt789 - anInt454 + drawDistance;
-				if (i1 < 0 || i1 > 50) {
+				if (i1 < 0 || i1 > maxGrid) {
 					continue;
 				}
 				int l1 = class47.anInt787 - anInt453 + drawDistance;
@@ -1741,8 +2189,8 @@ final class WorldController {
 					l1 = 0;
 				}
 				int k2 = class47.anInt788 - anInt453 + drawDistance;
-				if (k2 > 50) {
-					k2 = 50;
+				if (k2 > maxGrid) {
+					k2 = maxGrid;
 				}
 				boolean flag1 = false;
 				while (l1 <= k2) {
@@ -1777,8 +2225,8 @@ final class WorldController {
 						i2 = 0;
 					}
 					int l2 = class47.anInt790 - anInt454 + drawDistance;
-					if (l2 > 50) {
-						l2 = 50;
+					if (l2 > maxGrid) {
+						l2 = maxGrid;
 					}
 					if (i2 <= l2) {
 						int i3 = class47.anInt787 - anInt453 + drawDistance;
@@ -1786,8 +2234,8 @@ final class WorldController {
 							i3 = 0;
 						}
 						int l3 = class47.anInt788 - anInt453 + drawDistance;
-						if (l3 > 50) {
-							l3 = 50;
+						if (l3 > maxGrid) {
+							l3 = maxGrid;
 						}
 						boolean flag2 = false;
 						label0 : for (int i4 = i3; i4 <= l3; i4++) {
@@ -2053,12 +2501,12 @@ final class WorldController {
 	private final int anInt437;
 	private final int anInt438;
 	private final int anInt439;
-	private final int[][][] anIntArrayArrayArray440;
-	private final Ground[][][] groundArray;
-	private int anInt442;
+	public final int[][][] anIntArrayArrayArray440;
+	public final Ground[][][] groundArray;
+	public int anInt442;
 	private int obj5CacheCurrPos;
 	private final Object5[] obj5Cache;
-	private final int[][][] anIntArrayArrayArray445;
+	public final int[][][] anIntArrayArrayArray445;
 	private static int anInt446;
 	private static int anInt447;
 	private static int anInt448;
@@ -2068,13 +2516,13 @@ final class WorldController {
 	private static int anInt452;
 	private static int anInt453;
 	private static int anInt454;
-	private static int anInt455;
-	private static int anInt456;
-	private static int anInt457;
-	private static int anInt458;
-	private static int anInt459;
-	private static int anInt460;
-	private static int anInt461;
+	public static int anInt455;
+	public static int anInt456;
+	public static int anInt457;
+	public static int anInt458;
+	public static int anInt459;
+	public static int anInt460;
+	public static int anInt461;
 	private static Object5[] aClass28Array462 = new Object5[100];
 	private static final int[] anIntArray463 = {53, -53, -53, 53};
 	private static final int[] anIntArray464 = {-53, -53, 53, 53};

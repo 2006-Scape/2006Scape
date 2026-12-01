@@ -19,5 +19,7 @@ services:
     working_dir: /usr/src/server
     ports: # You will need to open other ports if your world ID is not 1 (43598 for world 2)
       - 43594:43594 # Server
+      - 44594:44594 # WebSocket Server
+      - 44595:44595 # WebSocket JAGGRAB
       - 43595-43596:43595-43596 # File Server
     restart: unless-stopped

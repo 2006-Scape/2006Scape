@@ -94,6 +94,7 @@ public class Walking implements PacketType {
 			player.faceUpdate(0);
 			player.npcIndex = 0;
 			player.playerIndex = 0;
+			player.walkingToItem = false;
 			if (player.clickObjectType > 0) {
 				player.clickObjectType = 0;
 			} else if (player.clickNpcType > 0) {
@@ -177,53 +178,7 @@ public class Walking implements PacketType {
 		if (packet.getOpcode() == 248) {
 			packetSize -= 14;
 		}
-//
-//		if (player.clickToTele) {
-//			player.newWalkCmdSteps = (packetSize - 5) / 2;
-//			if (++player.newWalkCmdSteps > player.walkingQueueSize) {
-//				player.newWalkCmdSteps = 0;
-//				return;
-//			}
-//			player.getNewWalkCmdX()[0] = player.getNewWalkCmdY()[0] = 0;
-//			int firstStepX, firstStepY;
-//			firstStepX = player.getInStream().readSignedWordBigEndianA();
-//			for (int i = 1; i < player.newWalkCmdSteps; i++) {
-//				player.getNewWalkCmdX()[i] = player.getInStream().readSignedByte();
-//				player.getNewWalkCmdY()[i] = player.getInStream().readSignedByte();
-//			}
-//			firstStepY = player.getInStream().readSignedWordBigEndian();
-//			player.setNewWalkCmdIsRunning(player.getInStream().readSignedByteC() == 1 && player.playerEnergy > 0);
-//			for (int i1 = 0; i1 < player.newWalkCmdSteps; i1++) {
-//				player.getPlayerAssistant().movePlayer(player.getNewWalkCmdX()[i1] + firstStepX, player.getNewWalkCmdY()[i1] + firstStepY, player.heightLevel);
-//				player.getNewWalkCmdX()[i1] += firstStepX;
-//				player.getNewWalkCmdY()[i1] += firstStepY;
-//			}
-//		}
-//		else {
-//			player.getNewWalkCmdX()[0] = player.getNewWalkCmdY()[0] = 0;
-//			int steps = (packetSize - 5) / 2;
-//
-//			int[][] path = new int[steps][2];
-//			int firstStepX = player.getInStream().readSignedWordBigEndianA();
-//			for (int i = 0; i < steps; i++) {
-//				path[i][0] = player.getInStream().readSignedByte();
-//				path[i][1] = player.getInStream().readSignedByte();
-//			}
-//			int firstStepY = player.getInStream().readSignedWordBigEndian();
-//			int x = firstStepX;
-//			int y = firstStepY;
-//			player.setNewWalkCmdIsRunning(player.isRunning2 && player.playerEnergy > 0);
-//			for (int i = 0; i < steps; i++) {
-//				path[i][0] += firstStepX;
-//				path[i][1] += firstStepY;
-//				x = path[i][0];
-//				y = path[i][1];
-//			}
-//			//System.out.println("Player has requested to walk to: "+x+","+y);
-//			player.getPlayerAssistant().playerWalk(x, y);
-//		}
-//	}
-//}
+
 		player.newWalkCmdSteps = (packetSize - 5) / 2;
 		if (++player.newWalkCmdSteps > player.walkingQueueSize) {
 			player.newWalkCmdSteps = 0;

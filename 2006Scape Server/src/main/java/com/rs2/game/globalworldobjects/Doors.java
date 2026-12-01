@@ -14,6 +14,9 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import com.rs2.world.clip.Region;
+
+import static com.rs2.game.content.StaticObjectList.*;
 
 public class Doors {
 
@@ -48,15 +51,24 @@ public class Doors {
         this.open = open;
     }
 
-    private Doors getDoor(int id, int x, int y, int z) {
+    public Doors getDoor(int id, int x, int y, int z) {
         for (Doors d : doors) {
-            if (d.doorId == id) {
-                if (d.doorX == x && d.doorY == y && d.doorZ == z) {
+            if ((d.doorId == id || d.originalId == id) && d.doorZ == z) {
+                if ((d.doorX == x && d.doorY == y) || (d.originalX == x && d.originalY == y)) {
                     return d;
                 }
             }
         }
         return null;
+    }
+
+    public boolean canReachDoor(Player player, int id, int x, int y, int z) {
+        Doors d = getDoor(id, x, y, z);
+        if (d == null) {
+            return false;
+        }
+        return player.distanceToPoint(d.doorX, d.doorY) <= 1
+                || player.distanceToPoint(d.originalX, d.originalY) <= 1;
     }
 
     public boolean handleDoor(Player player, int id, int x, int y, int z) {
@@ -67,14 +79,12 @@ public class Doors {
             return DoubleDoors.getSingleton().handleDoor(player, id, x, y, z);
         }
 
-        //todo: improvment: if player manage to get to door then open the door.
-        if (player.distanceToPoint(x, y) > 1) {
-            //System.out.println("Door (single): " + id + " not in distance debug at x: " + x + " y: " + y + ".");
+        if (!canReachDoor(player, id, x, y, z)) {
             return false;
         }
 
-        //Remove clipping for old door (gets added back in placeObject)
-        //Region.removeClipping(x, y, z);
+        //Remove clipping for old door
+        Region.removeObject(d.doorId, d.doorX, d.doorY, d.doorZ, d.type, d.currentFace);
 
         int xAdjustment = 0, yAdjustment = 0;
         if (d.type == 0) {
@@ -135,21 +145,39 @@ public class Doors {
             d.doorX = d.originalX;
             d.doorY = d.originalY;
         }
-        if (d.doorId == d.originalId) {
-            if (d.open == 0) {
-                d.doorId += 1;
-            } else if (d.open == 1) {
-                d.doorId -= 1;
-            }
-        } else if (d.doorId != d.originalId) {
-            if (d.open == 0) {
-                d.doorId -= 1;
-            } else if (d.open == 1) {
-                d.doorId += 1;
-            }
-        }
-        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.doorX, d.doorY, d.doorZ, getNextFace(d), d.type, 0));
+        d.doorId = getToggledDoorId(d);
+        int nextFace = getNextFace(d);
+        GameEngine.objectHandler.placeObject(new Objects(d.doorId, d.doorX, d.doorY, d.doorZ, nextFace, d.type, 0));
+        Region.addObject(d.doorId, d.doorX, d.doorY, d.doorZ, d.type, nextFace, false);
         return true;
+    }
+
+    private int getToggledDoorId(Doors d) {
+        if (d.doorId != d.originalId) {
+            return d.originalId;
+        }
+        switch (d.originalId) {
+            case DOOR:
+                return DOOR_1531;
+            case DOOR_59:
+                return DOOR_1534;
+            case DOOR_2556:
+                return DOOR_1537;
+            case LARGE_DOOR_1508:
+                return LARGE_DOOR_1511;
+            case LARGE_DOOR_1511:
+                return LARGE_DOOR_1508;
+            case LARGE_DOOR_1512:
+                return LARGE_DOOR_1515;
+            case LARGE_DOOR_1515:
+                return LARGE_DOOR_1512;
+            case LARGE_DOOR_1513:
+                return LARGE_DOOR_1514;
+            case LARGE_DOOR_1514:
+                return LARGE_DOOR_1513;
+            default:
+                return (d.open == 0) ? (d.doorId + 1) : (d.doorId - 1);
+        }
     }
 
     private int getNextFace(Doors d) {

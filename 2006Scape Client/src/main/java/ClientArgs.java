@@ -36,15 +36,32 @@ public final class ClientArgs {
                 case "-check-crc":
                     ClientSettings.CHECK_CRC = true;
                     break;
+                case "-resizable":
+                case "-resize":
+                    if (!ClientSettings.ANDROID) {
+                        ClientSettings.RESIZABLE = true;
+                        ClientSettings.SHOW_NAVBAR = false;
+                    }
+                    break;
+                case "-hd":
+                case "-317hd":
+                    ClientSettings.HD_317 = true;
+                    break;
                 case "-qol":
                 case "-fixes":
+                case "-enable-qol":
                     ClientSettings.CUSTOM_SETTINGS_TAB = true;
+                    ClientSettings.ENABLE_QOL = true;
                     ClientSettings.BILINEAR_MINIMAP_FILTERING = true;
                     ClientSettings.FIX_TRANSPARENCY_OVERFLOW = true;
                     ClientSettings.FULL_512PX_VIEWPORT = true;
                     if (!ClientSettings.ANDROID) {
                         ClientSettings.CONTROL_KEY_ZOOMING = true;
                     }
+                    break;
+                case "-no-qol":
+                case "-disable-qol":
+                    ClientSettings.ENABLE_QOL = false;
                     break;
                 case "-no-nav":
                 case "-disable-nav":
@@ -111,6 +128,8 @@ public final class ClientArgs {
                 }
             }
         }
+        // Game copies SERVER_IP into Game.server in its constructor, which runs before these args are applied
+        Game.server = ClientSettings.SERVER_IP;
     }
 
     public static String[] splitArgs(String input) {

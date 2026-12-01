@@ -65,6 +65,11 @@ public final class ObjectDefinition {
 	 * Represents whether or not this object is clipped. By default, they are.
 	 */
 	private boolean clipped = true;
+
+	/**
+	 * The surrounding interaction mask (opcode 69).
+	 */
+	private int walkToMask = 0;
 	
 	/**
 	 * The object's description.
@@ -222,6 +227,24 @@ public final class ObjectDefinition {
 	 */
 	public boolean isSolid() {
 		return solid;
+	}
+
+	/**
+	 * Gets the surrounding interaction mask.
+	 *
+	 * @return The walk-to mask.
+	 */
+	public int getWalkToMask() {
+		return walkToMask;
+	}
+
+	/**
+	 * Sets the surrounding interaction mask.
+	 *
+	 * @param walkToMask The walk-to mask.
+	 */
+	public void setWalkToMask(int walkToMask) {
+		this.walkToMask = walkToMask;
 	}
 
 	/**

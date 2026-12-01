@@ -72,7 +72,6 @@ public class MagicOnFloorItems implements PacketType {
 				MagicData.MAGIC_SPELLS[51][4], 50, 10, 0, 50);
 		player.getPlayerAssistant().addSkillXP(MagicData.MAGIC_SPELLS[51][7], 6);
 		player.getPlayerAssistant().refreshSkill(Constants.MAGIC);
-		player.stopMovement();
 		CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
 			@Override
 			public void execute(CycleEventContainer container) {

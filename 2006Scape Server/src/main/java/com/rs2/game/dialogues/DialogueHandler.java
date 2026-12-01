@@ -31,6 +31,7 @@ public class DialogueHandler {
 	}
 	
 	public void endDialogue() {
+		player.getDialogueFactory().clear();
 		player.nextChat = 0;
 		player.dialogueAction = 0;
 		player.talkingNpc = -1;
@@ -313,140 +314,6 @@ public class DialogueHandler {
 				player.nextChat = 0;
 				player.ptjob = 2;
 				break;
-			case 50:
-				sendNpcChat1("What am I to do?", player.talkingNpc, "Cook");
-				player.nextChat = 51;
-				break;
-			case 51:
-				sendOption("What's wrong?", "Can you cook me a cake?",
-						"You don't look very happy.", "Nice hat.");
-				player.dialogueAction = 52;
-				break;
-			case 52:
-				sendPlayerChat("What's wrong?");
-				player.nextChat = 54;
-				break;
-			case 54:
-				sendNpcChat3(
-						"Oh dear, oh dear, oh dear, I'm in a terrible terrible",
-						"mess! It's the Duke's birthday today, and I should be",
-						"making him a lovely big birthday cake!",
-						player.talkingNpc, "Cook");
-				player.nextChat = 55;
-				break;
-			case 55:
-				sendNpcChat4(
-						"I've forgotten to buy the ingredients. I'll never get",
-						"them in time now. He'll sack me! What will I do? I have",
-						"four children and a goat to look after. Would you help",
-						"me? Please?", player.talkingNpc, "Cook");
-				player.nextChat = 56;
-				break;
-			case 56:
-				sendOption("I'm always happy to help a cook in distress.",
-						"I can't right now, Maybe later.");
-				player.dialogueAction = 57;
-				break;
-			case 57:
-				sendPlayerChat("Yes, I'll help you.");// 9157
-				player.nextChat = 60;
-				break;
-			case 58:
-				sendPlayerChat("I can't right now, Maybe later.");// 9158
-				player.nextChat = 59;
-				break;
-			case 59:
-				sendNpcChat1("Oh please! Hurry then!", player.talkingNpc, "Cook");
-				player.nextChat = 0;
-				break;
-			case 60:
-				sendNpcChat2("Oh thank you, thank you. I need milk, an egg, and",
-						"flour. I'd be very grateful if you can get them for me.",
-						player.talkingNpc, "Cook");
-				player.cookAss = 1;
-				QuestAssistant.sendStages(player);
-				player.nextChat = 61;
-				break;
-			case 61:
-				sendPlayerChat("So where do I find these ingredients then?");
-				player.nextChat = 62;
-				break;
-			case 62:
-				sendNpcChat3("You can find flour in any of the shops here.",
-						"You can find eggs by killing chickens.",
-						"You can find milk by using a bucket on a cow",
-						player.talkingNpc, "Cook");
-				player.nextChat = 0;
-				break;
-			case 63:
-				sendNpcChat1("I don't have time for your jibber-jabber!",
-						player.talkingNpc, "Cook");
-				player.nextChat = 0;
-				break;
-			case 64:
-				sendNpcChat1("Does it look like I have the time?",
-						player.talkingNpc, "Cook");
-				player.nextChat = 0;
-				break;
-			case 65:
-				sendPlayerChat("You don't look so happy.");
-				player.nextChat = 54;
-				break;
-			case 66:
-				sendNpcChat1(
-						"How are you getting on with finding the ingredients?",
-						player.talkingNpc, "Cook");
-				player.nextChat = 67;
-				break;
-			case 67:
-				if (player.getItemAssistant().playerHasItem(1944, 1)
-						&& player.getItemAssistant().playerHasItem(1927, 1)
-						&& player.getItemAssistant().playerHasItem(1933, 1)) {
-					sendPlayerChat("Here's all the items!");
-					player.nextChat = 68;
-				} else {
-					sendPlayerChat("I don't have all the items yet.");
-					player.nextChat = 59;
-				}
-				break;
-			case 68:
-				player.getItemAssistant().deleteItem(1944, 1);
-				player.getItemAssistant().deleteItem(1927, 1);
-				player.getItemAssistant().deleteItem(1933, 1);
-				player.cookAss = 2;
-				sendNpcChat2("You brought me everything I need! I'm saved!",
-						"Thank you!", player.talkingNpc, "Cook");
-				player.nextChat = 69;
-				break;
-			case 69:
-				sendPlayerChat("So do I get to go to the Duke's Party?");
-				player.nextChat = 70;
-				break;
-			case 70:
-				sendNpcChat2(
-						"I'm afraid not, only the big cheeses get to dine with the",
-						"Duke.", player.talkingNpc, "Cook");
-				player.nextChat = 72;
-				break;
-			case 72:
-				sendPlayerChat(
-						"Well, maybe one day I'll be important enough to sit on",
-						"the Duke's table");
-				player.nextChat = 74;
-				break;
-			case 74:
-				sendNpcChat1("Maybe, but I won't be holding my breath.",
-						player.talkingNpc, "Cook");
-				player.nextChat = 75;
-				break;
-			case 75:
-				QuestRewards.cookReward(player);
-				break;
-			case 76:
-				sendNpcChat1("Thanks for helping me out friend!",
-						player.talkingNpc, "Cook");
-				player.nextChat = 0;
-				break;
 			case 84:
 				sendNpcChat1("How are you getting on finding all my supplies",
 						player.talkingNpc, "Doric");
@@ -467,7 +334,7 @@ public class DialogueHandler {
 				player.getItemAssistant().deleteItem(434, 6);
 				player.getItemAssistant().deleteItem(436, 4);
 				player.getItemAssistant().deleteItem(440, 2);
-				player.doricQuest = 2;
+				player.doricQuest = 20;
 				sendNpcChat2("You brought me everything I need.", "Thank You!",
 						player.talkingNpc, "Doric");
 				player.nextChat = 87;
@@ -537,7 +404,7 @@ public class DialogueHandler {
 				break;
 			case 99:
 				sendPlayerChat("Certainly, I'll be right back!");
-				player.doricQuest = 1;
+				player.doricQuest = 10;
 				QuestAssistant.sendStages(player);
 				player.nextChat = 0;
 				break;
@@ -1288,7 +1155,7 @@ public class DialogueHandler {
 						"You give the research notes to Sedridor. He gives you an air talisman.",
 						290, 1);
 				player.getItemAssistant().deleteItem(290, 1);
-				player.runeMist = 4;
+				player.runeMist = 6;
 				QuestRewards.runeFinish(player);
 				player.nextChat = 0;
 				break;
@@ -1531,7 +1398,7 @@ public class DialogueHandler {
 					sendStatement("You give the lad 100 coins.");
 					player.getItemAssistant().deleteItem(995, 100);
 					player.nextChat = 314;
-					player.gertCat = 2;
+					player.gertCat = 1;
 				} else {
 					sendStatement("I don't have 100 coin's I should come back.");
 					player.nextChat = 0;
@@ -1996,7 +1863,7 @@ public class DialogueHandler {
 				player.nextChat = 407;
 				break;
 			case 407:
-				player.romeojuliet++;
+				player.romeojuliet = 10;
 				QuestAssistant.sendStages(player);
 				sendNpcChat2("Great, Juliet is just in the house west of here",
 						"You will most likely find her upstairs.",
@@ -2029,7 +1896,7 @@ public class DialogueHandler {
 			case 413:
 				sendNpcChat1("Take this...and go...", player.talkingNpc, "Juliet");
 				player.getItemAssistant().addOrDropItem(755, 1);
-				player.romeojuliet++;
+				player.romeojuliet = 20;
 				player.nextChat = 0;
 				break;
 			case 414:
@@ -2070,8 +1937,7 @@ public class DialogueHandler {
 				sendNpcChat1("This is my goodbyes...Juliet...", player.talkingNpc,
 						"Romeo");
 				player.nextChat = 0;
-				player.romeojuliet++;
-				player.romeojuliet++;
+				player.romeojuliet = 30;
 				break;
 			case 421:
 				sendNpcChat1("Well have you spoken to her?", player.talkingNpc,
@@ -2119,7 +1985,7 @@ public class DialogueHandler {
 			case 430:
 				sendNpcChat1("She'll know what to do.", player.talkingNpc, "Romeo");
 				player.nextChat = 0;
-				player.romeojuliet++;
+				player.romeojuliet = 40;
 				break;
 			case 431:
 				sendNpcChat1("Speak to Winelda. She's south west.",
@@ -2169,7 +2035,7 @@ public class DialogueHandler {
 						"that makes anyone tell the truth.", player.talkingNpc,
 						"Winelda");
 				player.nextChat = 0;
-				player.romeojuliet++;
+				player.romeojuliet = 45;
 				break;
 			case 441:
 				sendNpcChat1("You need, 1 rats tail, 1 bone, and a vial of water",
@@ -2216,7 +2082,7 @@ public class DialogueHandler {
 				break;
 			case 450:
 				sendNpcChat1("Here take this", player.talkingNpc, "Winelda");
-				player.romeojuliet++;
+				player.romeojuliet = 50;
 				player.getItemAssistant().addOrDropItem(4836, 1);
 				player.nextChat = 451;
 				break;
@@ -2292,7 +2158,7 @@ public class DialogueHandler {
 			case 467:
 				sendPlayerChat("I should get going");
 				player.nextChat = 0;
-				player.romeojuliet++;
+				player.romeojuliet = 60;
 				break;
 			case 468:
 				sendNpcChat1("Wait your not going to tell Romeo are you?",
@@ -2330,11 +2196,11 @@ public class DialogueHandler {
 				sendNpcChat2("Juliet and I have been great ever",
 						"since you've helped. Thank you adventurer",
 						player.talkingNpc, "Romeo");
-				player.romeojuliet = 9;
+				player.romeojuliet = 100;
 				player.nextChat = 0;
 				break;
 			case 475:
-				if (player.romeojuliet == 8) {
+				if (player.romeojuliet == 60) {
 					player.nextChat = 474;
 				}
 				break;
@@ -2534,7 +2400,7 @@ public class DialogueHandler {
 				break;
 			case 510:
 				sendNpcChat1("Cheersh, matey.", player.talkingNpc, "Doctor Harlow");
-				player.vampSlayer = 2;
+				player.vampSlayer = 1;
 				player.nextChat = 511;
 				break;
 			case 511:
@@ -2581,7 +2447,7 @@ public class DialogueHandler {
 				sendNpcChat1("Hmm, I think i have a spare hammer you can have.",
 						player.talkingNpc, "Doctor Harlow");
 				player.getItemAssistant().addOrDropItem(2347, 1);
-				player.vampSlayer = 3;
+				player.vampSlayer = 2;
 				player.nextChat = 519;
 				break;
 			case 519:
@@ -2661,7 +2527,7 @@ public class DialogueHandler {
 				if (player.getItemAssistant().playerHasItem(1549)) {
 					sendPlayerChat("I still need to kill the vampire.");
 					player.nextChat = 0;
-				} else if (!player.getItemAssistant().playerHasItem(1549) && player.vampSlayer == 3) {
+				} else if (!player.getItemAssistant().playerHasItem(1549) && player.vampSlayer == 2) {
 					player.getItemAssistant().addOrDropItem(1549, 1);
 					sendPlayerChat("Thank you, I will be more careful next time.");
 					player.nextChat = 0;
@@ -2943,7 +2809,7 @@ public class DialogueHandler {
 				break;
 			case 579:// 9157
 				sendPlayerChat("Ok thanks, I'll go and get it.");
-				player.pirateTreasure = 3;
+				player.pirateTreasure = 2;
 				player.nextChat = 0;
 				break;
 			case 580:// 9158
@@ -3298,7 +3164,7 @@ public class DialogueHandler {
 				break;
 			case 653:
 				sendPlayerChat("I'll go ask his squire and see if I can find one.");
-				player.knightS = 4;
+				player.knightS = 3;
 				player.nextChat = 0;
 				break;
 			// back to squire
@@ -3320,7 +3186,7 @@ public class DialogueHandler {
 				break;
 			case 658:
 				sendNpcChat2("Please don't let him catch you! He MUSTN'T know", "what happened!", player.talkingNpc, "Squire");
-				player.knightS = 5;
+				player.knightS = 4;
 				player.nextChat = 0;
 				break;
 			case 659:
@@ -3360,7 +3226,7 @@ public class DialogueHandler {
 				break;
 			case 667:
 				sendNpcChat2("You'll need a little bit of mining experience to be able to", "find it.", player.talkingNpc, "Thurgo");
-				player.knightS = 7;
+				player.knightS = 6;
 				player.nextChat = 668;
 				break;
 			case 668:
@@ -3383,13 +3249,13 @@ public class DialogueHandler {
 				}
 				break;
 			case 671:
-				if (player.knightS == 7 || player.knightS == 8) {
+				if (player.knightS == 6) {
 					sendStatement("You give the blurite ore and two bars to Thurgo. Thurgo starts", "to make the sword. Thurgo hands you a sword.");
 					player.getItemAssistant().deleteItem(2351, 1);
 					player.getItemAssistant().deleteItem(2351, 1);
 					player.getItemAssistant().deleteItem(668, 1);
 					player.getItemAssistant().addItem(667, 1);
-					player.knightS = 8;
+					player.knightS = 6;
 					player.nextChat = 672;
 				} else {
 					sendNpcChat1("You are not on this part of the quest right now.", player.talkingNpc, "Thurgo");
@@ -3467,7 +3333,7 @@ public class DialogueHandler {
 			case 684:
 				sendStatement("You give the sword to the squire.");
 				player.getItemAssistant().deleteItem(667, 1);
-				player.knightS = 8;
+				player.knightS = 6;
 				player.nextChat = 685;
 				break;
 			case 685:
@@ -3505,7 +3371,7 @@ public class DialogueHandler {
 			case 696:
 				sendPlayerChat("Aha! 'The Shield of Arrav'! Exactly what I was looking", "for");
 				player.getItemAssistant().addOrDropItem(757, 1);
-				player.shieldArrav = 2;
+				player.shieldArrav = 1;
 				player.nextChat = 0;
 				break;
 			//reldo
@@ -3519,7 +3385,7 @@ public class DialogueHandler {
 				break;
 			case 699:
 				sendNpcChat3("If i were you I would talk to Baraek, the fur trader in", "the market place. I've heard he has connections with the", "Phoenix Gang.", player.talkingNpc, "Reldo");
-				player.shieldArrav = 3;
+				player.shieldArrav = 2;
 				player.nextChat = 700;
 				break;
 			case 700:
@@ -3566,7 +3432,7 @@ public class DialogueHandler {
 						"somewhere along there is an alleyway to the south. The",
 						"door at the end of there is the entrance to the Phoenix",
 						player.talkingNpc, "Baraek");
-				player.shieldArrav = 4;
+				player.shieldArrav = 3;
 				player.nextChat = 709;
 				break;
 			case 709:
@@ -3589,9 +3455,9 @@ public class DialogueHandler {
 				sendNpcChat2("Hey! You can't go in there. Only authorised personnel",
 						"of the VTAM Corporation are allowed beyond this point.",
 						player.talkingNpc, "Straven");
-				if (player.shieldArrav < 4)
+				if (player.shieldArrav < 3)
 					player.nextChat = 0;
-				else if (player.shieldArrav == 4)
+				else if (player.shieldArrav == 3)
 					player.nextChat = 713;
 				break;
 			case 713:
@@ -3668,7 +3534,7 @@ public class DialogueHandler {
 				break;
 			case 729:
 				sendPlayerChat("Ok, I'll get right on it.");
-				player.shieldArrav = 5;
+				player.shieldArrav = 4;
 				player.nextChat = 0;
 				break;
 			case 730:
@@ -3721,7 +3587,7 @@ public class DialogueHandler {
 			case 740:
 				sendItemChat(759, 150, "", "Straven hands you a key");
 				player.getItemAssistant().addOrDropItem(759, 1);
-				player.shieldArrav = 6;
+				player.shieldArrav = 5;
 				player.nextChat = 0;
 				break;
 			case 741:
@@ -3731,7 +3597,7 @@ public class DialogueHandler {
 			//Phoenix gang weapons chest
 			case 742:
 				sendStatement("You search the chest.");
-				if (player.getItemAssistant().playerHasItem(763) || player.shieldArrav < 6)
+				if (player.getItemAssistant().playerHasItem(763) || player.shieldArrav < 5)
 					player.nextChat = 743;
 				else
 					player.nextChat = 744;
@@ -3747,7 +3613,7 @@ public class DialogueHandler {
 			//Curator Haig Halen
 			case 745:
 				sendNpcChat1("Welcome to the museum of Varrock.", player.talkingNpc, "Curator Haig Halen");
-				if (player.shieldArrav == 6 && (player.getItemAssistant().playerHasItem(763) || player.getItemAssistant().playerHasItem(765)))
+				if (player.shieldArrav == 5 && (player.getItemAssistant().playerHasItem(763) || player.getItemAssistant().playerHasItem(765)))
 					player.nextChat = 746;
 				else
 					player.nextChat = 0;
@@ -3806,7 +3672,7 @@ public class DialogueHandler {
 			case 755:
 				sendItemChat(769, 150, "", "The curator writes out a certificate.");
 				player.getItemAssistant().addOrDropItem(769, 1);
-				player.shieldArrav = 7;
+				player.shieldArrav = 6;
 				player.nextChat = 0;
 				break;
 			//King Roald
@@ -3977,49 +3843,6 @@ public class DialogueHandler {
 			/** I don't know option for Bank Pin **/
 			case 1017:
 				sendStartInfo("Since you don't know your P I N, it will be deleted in @red@3 days@bla@. If you", "wish to cancel this change, you may do so by entering your P I N", "correctly next time you attempt to use your bank.", "", "", false);
-				player.nextChat = 0;
-				break;
-
-			case 1018:
-				sendPlayerChat("Can I come through this gate?");
-				player.nextChat = 1019;
-				break;
-			case 1019:
-				sendNpcChat1("You must pay a toll of 10 gold coins to pass.",
-						player.talkingNpc, "Border Guard");
-				player.nextChat = 1020;
-				break;
-			case 1020:
-				sendOption("Okay, I'll pay.", "Who does my money go to?",
-						"No thanks, I'll walk around.");
-				player.dialogueAction = 502;
-				break;
-			case 1022:
-				sendPlayerChat("Who does my money go to?");
-				player.nextChat = 1023;
-				break;
-			case 1023:
-				sendNpcChat2("The money goes to the city of Al-Kharid.",
-						"Will you pay the toll?", player.talkingNpc > 0 ? player.talkingNpc : 925, "Border Guard");
-				player.nextChat = 1024;
-				break;
-			case 1024:
-				sendOption("Okay, I'll pay.", "No thanks, I'll walk around.");
-				player.dialogueAction = 508;
-				break;
-
-			case 1028:
-				sendNpcChat1("Well, you can't come through here then.", player.talkingNpc > 0 ? player.talkingNpc : 925, "Border Guard");
-				player.nextChat = 0;
-				break;
-
-			case 1029:
-				sendNpcChat1("Ok suit yourself.", player.talkingNpc > 0 ? player.talkingNpc : 925, "Border Guard");
-				player.nextChat = 0;
-				break;
-
-			case 1030:
-				sendNpcChat1("You may pass, friend of Al-Kharid.", player.talkingNpc > 0 ? player.talkingNpc : 925, "Border Guard");
 				player.nextChat = 0;
 				break;
 
@@ -5002,7 +4825,7 @@ public class DialogueHandler {
 				break;
 
 			case 2999:
-				if (!player.getItemAssistant().playerHasItem(1549) && player.vampSlayer == 3) {
+				if (!player.getItemAssistant().playerHasItem(1549) && player.vampSlayer == 2) {
 					player.getItemAssistant().addOrDropItem(1549, 1);
 					sendPlayerChat("Thank you, I will be more careful next time.");
 					player.nextChat = 0;
@@ -7432,7 +7255,7 @@ public class DialogueHandler {
 				player.getDialogueHandler().sendNpcChat3("Dramen staves are crafted from branches of the dramen tree, so they are.",
 						"I hear there's a dramen tree in a cave over on the", "island of Entrana...", player.talkingNpc, "Shamus");
 				player.nextChat = 3861;
-				if (player.lostCity != 3)
+				if (player.lostCity < 6)
 					player.lostCity = 2;
 				break;
 			case 3861:

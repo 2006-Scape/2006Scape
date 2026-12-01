@@ -83,7 +83,7 @@ public class Fishing extends SkillHandler {
                         c.getDialogueHandler().sendStatement(
                                 "You need more "
                                         + DeprecatedItems.getItemName(data[i][3])
-                                        .toLowerCase().toLowerCase()
+                                        .toLowerCase()
                                         + " in order to fish at this spot.");
                         return;
                     }
