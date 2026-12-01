@@ -15,7 +15,7 @@ public class ChangeRegions implements PacketType {
 
 	@Override
 	public void processPacket(Player player, Packet packet) {
-		if (Constants.SOUND && player.musicOn) {
+		if (Constants.SOUND) {
 			Music.playMusic(player);
 		}
 		GameEngine.objectHandler.updateObjects(player);//testing

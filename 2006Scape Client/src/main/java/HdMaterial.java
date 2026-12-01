@@ -118,19 +118,40 @@ public final class HdMaterial {
         boolean[] cutoutField = new boolean[layerPixels];
 
         // 1. Build Layers 0..49 from RS2 Cache Textures + 317HD Architectural Enhancements
+        final int layerBytes = size * size * 4;
         for (int texId = 0; texId < 50; texId++) {
             buildCacheTextureLayer(texId, rgbField, heightField, cutoutField);
-            writeLayerToBuffers(texId, rgbField, heightField, cutoutField, get(texId).normalStrength, diffuseBuf, normalBuf);
+            writeLayerToBuffers(texId, texId * layerBytes, rgbField, heightField, cutoutField, get(texId).normalStrength, diffuseBuf, normalBuf);
         }
 
         // 2. Build Layers 50..63 (Dedicated 317HD Procedural PBR Materials)
         for (int matId = 50; matId < layers; matId++) {
             buildProceduralHdLayer(matId, rgbField, heightField, cutoutField);
-            writeLayerToBuffers(matId, rgbField, heightField, cutoutField, get(matId).normalStrength, diffuseBuf, normalBuf);
+            writeLayerToBuffers(matId, matId * layerBytes, rgbField, heightField, cutoutField, get(matId).normalStrength, diffuseBuf, normalBuf);
         }
 
         ((Buffer) diffuseBuf).position(0);
         ((Buffer) normalBuf).position(0);
+    }
+
+    /**
+     * Populates a single 128x128 RGBA8 diffuse+heightfield and Sobel normal+specular layer at offset 0.
+     * Useful on memory-constrained platforms (e.g., Android) to stream layers via glTexSubImage3D.
+     */
+    public static void populateSingleLayer(int layerId, ByteBuffer diffuseLayerBuf, ByteBuffer normalLayerBuf) {
+        final int layerPixels = TEX_SIZE * TEX_SIZE;
+        float[] heightField = new float[layerPixels];
+        int[] rgbField = new int[layerPixels];
+        boolean[] cutoutField = new boolean[layerPixels];
+
+        if (layerId < 50) {
+            buildCacheTextureLayer(layerId, rgbField, heightField, cutoutField);
+        } else {
+            buildProceduralHdLayer(layerId, rgbField, heightField, cutoutField);
+        }
+        writeLayerToBuffers(layerId, 0, rgbField, heightField, cutoutField, get(layerId).normalStrength, diffuseLayerBuf, normalLayerBuf);
+        ((Buffer) diffuseLayerBuf).position(0);
+        ((Buffer) normalLayerBuf).position(0);
     }
 
     private static void buildCacheTextureLayer(int texId, int[] rgbField, float[] heightField, boolean[] cutoutField) {
@@ -477,11 +498,10 @@ public final class HdMaterial {
         }
     }
 
-    private static void writeLayerToBuffers(int layerId, int[] rgbField, float[] heightField, boolean[] cutoutField,
+    private static void writeLayerToBuffers(int layerId, int baseOffset, int[] rgbField, float[] heightField, boolean[] cutoutField,
                                             float normalStrength, ByteBuffer diffuseBuf, ByteBuffer normalBuf) {
         final int size = TEX_SIZE;
         final int mask = size - 1;
-        int baseOffset = layerId * size * size * 4;
 
         ((Buffer) diffuseBuf).position(baseOffset);
         ((Buffer) normalBuf).position(baseOffset);

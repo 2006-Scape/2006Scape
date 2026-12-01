@@ -75,9 +75,7 @@ public class ClickingButtons implements PacketType {
 		if (EnchantStaff.staffButtons(player, actionButtonId)) {
 			return;
 		}
-		if (player.musicOn) {
-			player.getPlayList().handleButton(actionButtonId);
-		}
+		player.getPlayList().handleButton(actionButtonId);
 
 		for (tanningData t : tanningData.values()) {
 			if (actionButtonId == t.getButtonId(actionButtonId)) {
@@ -1356,40 +1354,6 @@ public class ClickingButtons implements PacketType {
 						"Waiting for other player...", 3535);
 			}
 
-			break;
-		/* Player Options */
-		case 74176:
-			if (!player.mouseButton) {
-				player.mouseButton = true;
-				player.getPacketSender().sendConfig(500, 1);
-				player.getPacketSender().sendConfig(170, 1);
-			} else if (player.mouseButton) {
-				player.mouseButton = false;
-				player.getPacketSender().sendConfig(500, 0);
-				player.getPacketSender().sendConfig(170, 0);
-			}
-			break;
-		case 74180:
-			if (!player.chatEffects) {
-				player.chatEffects = true;
-				player.getPacketSender().sendConfig(501, 1);
-				player.getPacketSender().sendConfig(171, 0);
-			} else {
-				player.chatEffects = false;
-				player.getPacketSender().sendConfig(501, 0);
-				player.getPacketSender().sendConfig(171, 1);
-			}
-			break;
-		case 74188:
-			if (!player.acceptAid) {
-				player.acceptAid = true;
-				player.getPacketSender().sendConfig(503, 1);
-				player.getPacketSender().sendConfig(427, 1);
-			} else {
-				player.acceptAid = false;
-				player.getPacketSender().sendConfig(503, 0);
-				player.getPacketSender().sendConfig(427, 0);
-			}
 			break;
 		case 74192:
 			if (!player.isRunning2) {

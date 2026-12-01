@@ -1165,17 +1165,7 @@ public abstract class Player {
 	 *            the sound plays.
 	 */
 	public void sendSound(int id, int volume, int delay) {
-		try {
-			outStream.createFrameVarSize(174);
-			outStream.writeWord(id);
-			outStream.writeByte(volume);
-			outStream.writeWord(delay);
-			updateRequired = true;
-			appearanceUpdateRequired = true;
-			outStream.endFrameVarSize();
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
+		getPacketSender().sendSound(id, volume, delay);
 	}
 
 	/**
@@ -1406,6 +1396,8 @@ public abstract class Player {
 	}
 
 	public int miningAxe = -1, woodcuttingAxe = -1;
+
+	public int musicVolumeLevel = 0, soundVolumeLevel = 0;
 
 	public boolean initialized, musicOn = true, soundOn = true, luthas,
 			playerIsCooking, disconnected, ruleAgreeButton,
