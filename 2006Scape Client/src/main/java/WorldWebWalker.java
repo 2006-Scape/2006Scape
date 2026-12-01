@@ -51,7 +51,7 @@ public final class WorldWebWalker {
             {3222, 3218}, // 28: Lumbridge Castle
             {3218, 3238}, // 29: Lumbridge North Gate
             {3224, 3262}, // 30: Lumbridge Mid-West Road
-            {3236, 3293}, // 31: Lumbridge Chicken Coop Outside
+            {3238, 3288}, // 31: Lumbridge Chicken Coop Outside
             {3229, 3226}, // 32: Lumbridge Bridge West
             {3236, 3226}, // 33: Lumbridge Bridge East
             {3250, 3255}, // 34: Lumbridge Cow Pasture South
@@ -79,11 +79,16 @@ public final class WorldWebWalker {
             {3285, 3370}, // 52: Varrock South-East Mine
             {3254, 3322}, // 53: North of Cow Pasture / Fenced Field (east of River Lum)
             {3292, 3335}, // 54: Al-Kharid - Varrock SE Mine Road
-            {3115, 3482}, // 55: Edgeville Bridge
-            {3165, 3465}, // 56: Varrock NW / GE South Road
+            {3115, 3482}, // 55: Edgeville River East Bank
+            {3162, 3470}, // 56: Varrock NW / North of City Wall
             {3155, 3295}, // 57: Fred's Farm / Windmill Road
             {3145, 3215}, // 58: Draynor - Lumbridge Swamp Road
-            {3277, 3328}  // 59: Al-Kharid North-East Pass (above fenced field)
+            {3277, 3328}, // 59: Al-Kharid North-East Pass (above fenced field)
+            {3186, 3496}, // 60: Varrock Palace NW
+            {3215, 3508}, // 61: Varrock Palace North
+            {3244, 3503}, // 62: Varrock Palace NE
+            {3243, 3473}, // 63: Varrock East North Road
+            {3246, 3443}  // 64: Varrock East Bank North Road
     };
 
     public static final int[][] EDGES = {
@@ -95,14 +100,14 @@ public final class WorldWebWalker {
             {11, 12}, {12, 13}, {13, 14}, {14, 15}, {14, 16}, {14, 17},
             {17, 18}, {18, 19}, {16, 20}, {20, 22},
             // Barbarian Village / Edgeville
-            {2, 21}, {21, 22}, {22, 23}, {23, 24}, {24, 55}, {55, 56}, {56, 46},
+            {2, 21}, {21, 22}, {22, 23}, {23, 24}, {55, 56}, {56, 60}, {60, 61}, {61, 62}, {62, 63}, {63, 64}, {64, 50},
             // Lumbridge
-            {3, 25}, {25, 26}, {25, 28}, {26, 27}, {27, 31},
-            {28, 29}, {28, 32}, {28, 36}, {29, 30}, {30, 31},
-            {32, 33}, {33, 34}, {34, 35},
+            {3, 25}, {25, 26}, {25, 28}, {26, 27},
+            {28, 29}, {28, 32}, {28, 36}, {29, 30},
+            {32, 33}, {33, 34}, {34, 35}, {34, 31},
             // Al-Kharid free northern pass
-            {31, 37}, {37, 38}, {38, 39}, {39, 40}, {40, 41}, {41, 42},
-            {35, 53}, {53, 59}, {59, 38}, {38, 54}, {54, 52},
+            {31, 37}, {37, 53}, {53, 59}, {59, 38}, {38, 39}, {39, 40}, {40, 41}, {41, 42},
+            {38, 54}, {54, 52},
             // Varrock
             {22, 43}, {43, 44}, {44, 45}, {45, 46}, {46, 47},
             {31, 49}, {49, 48}, {48, 47},
@@ -121,7 +126,7 @@ public final class WorldWebWalker {
 
         for (int i = 0; i < n; i++) {
             int d = Math.max(Math.abs(NODES[i][0] - startX), Math.abs(NODES[i][1] - startY));
-            if (ctx != null && d <= 40 && ctx.canReach(NODES[i][0], NODES[i][1], 42, false)) {
+            if (ctx != null && d <= 50 && ctx.canReach(NODES[i][0], NODES[i][1], 52, false)) {
                 if (d < bestReachDist) {
                     bestReachDist = d;
                     startIdx = i;

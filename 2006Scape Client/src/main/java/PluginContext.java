@@ -708,6 +708,16 @@ public class PluginContext {
         return false;
     }
 
+    private boolean isTollGate(SceneObjectWrapper obj) {
+        if (obj == null || obj.actions == null) return false;
+        for (String act : obj.actions) {
+            if (act != null && act.toLowerCase().contains("pay-toll")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean isOpenGateOrDoor(SceneObjectWrapper obj) {
         if (obj == null) return false;
         int id = obj.id;
@@ -936,7 +946,7 @@ public class PluginContext {
         if (startLx < 0 || startLx >= 104 || startLy < 0 || startLy >= 104) return false;
         if (targetLx < 0 || targetLx >= 104 || targetLy < 0 || targetLy >= 104) return false;
 
-        int rad = Math.min(45, maxDistance);
+        int rad = Math.min(52, maxDistance);
         int minX = Math.max(0, startLx - rad);
         int maxX = Math.min(103, startLx + rad);
         int minY = Math.max(0, startLy - rad);
@@ -959,7 +969,8 @@ public class PluginContext {
                 {1, 1}, {-1, 1}, {1, -1}, {-1, -1}
         };
 
-        while (head != tail && iterations++ < 6000) {
+        int maxIterations = Math.max(6000, (rad * 2 + 1) * (rad * 2 + 1));
+        while (head != tail && iterations++ < maxIterations) {
             int cx = queueX[head];
             int cy = queueY[head];
             head = (head + 1) % queueX.length;
@@ -1306,14 +1317,65 @@ public class PluginContext {
                 ? game.variousSettings[43] : -1;
     }
 
+    private void collectWidgetsByType(RSInterface parent, int widgetType, List<RSInterface> out) {
+        if (parent == null || parent.children == null) return;
+        for (int childId : parent.children) {
+            if (childId < 0 || childId >= RSInterface.interfaceCache.length) continue;
+            RSInterface child = RSInterface.interfaceCache[childId];
+            if (child == null) continue;
+            if (child.type == widgetType) {
+                out.add(child);
+            }
+            if (child.children != null) {
+                collectWidgetsByType(child, widgetType, out);
+            }
+        }
+    }
+
+    private RSInterface findSpecialBarTextWidget() {
+        if (!isLoggedIn()) return null;
+        int tabId = (game.tabInterfaceIDs != null && game.tabInterfaceIDs.length > 0) ? game.tabInterfaceIDs[0] : -1;
+        if (tabId <= 0 || tabId >= RSInterface.interfaceCache.length) return null;
+        RSInterface tabRoot = RSInterface.interfaceCache[tabId];
+        List<RSInterface> labels = new ArrayList<>();
+        collectWidgetsByType(tabRoot, 4, labels);
+        for (RSInterface lbl : labels) {
+            if (lbl.disabledText == null) continue;
+            String txt = MenuEntry.stripColorTags(lbl.disabledText).toLowerCase();
+            if (txt.contains("special") || txt.contains("s p")) {
+                return lbl;
+            }
+        }
+        return null;
+    }
+
     /** Returns special attack energy from 0 to 100. */
     public int getSpecialEnergy() {
-        if (game.variousSettings == null || 300 >= game.variousSettings.length) return 0;
-        return Math.max(0, Math.min(100, game.variousSettings[300] / 10));
+        if (game.variousSettings != null && 300 < game.variousSettings.length && game.variousSettings[300] > 0) {
+            return Math.max(0, Math.min(100, game.variousSettings[300] / 10));
+        }
+        RSInterface bar = findSpecialBarTextWidget();
+        if (bar != null) {
+            int filled = 0;
+            for (int i = 1; i <= 10; i++) {
+                int segId = bar.id - i;
+                if (segId >= 0 && segId < RSInterface.interfaceCache.length
+                        && RSInterface.interfaceCache[segId] != null
+                        && RSInterface.interfaceCache[segId].anInt263 != 0) {
+                    filled++;
+                }
+            }
+            return filled * 10;
+        }
+        return 0;
     }
 
     public boolean isSpecialAttackActive() {
-        return game.variousSettings != null && 301 < game.variousSettings.length && game.variousSettings[301] == 1;
+        if (game.variousSettings != null && 301 < game.variousSettings.length && game.variousSettings[301] == 1) {
+            return true;
+        }
+        RSInterface bar = findSpecialBarTextWidget();
+        return bar != null && bar.disabledText != null && bar.disabledText.contains("@yel@");
     }
 
     public boolean toggleSpecialAttack() {
@@ -1321,9 +1383,15 @@ public class PluginContext {
         int tabId = (game.tabInterfaceIDs != null && game.tabInterfaceIDs.length > 0) ? game.tabInterfaceIDs[0] : -1;
         if (tabId > 0 && tabId < RSInterface.interfaceCache.length) {
             RSInterface tabRoot = RSInterface.interfaceCache[tabId];
+            int[] specButtonIds = {7462, 7487, 7537, 7562, 7587, 7612, 7637, 7662, 7687, 7712, 7737, 7812, 8481, 12311};
+            for (int id : specButtonIds) {
+                if (id < RSInterface.interfaceCache.length && RSInterface.interfaceCache[id] != null && containsChildId(tabRoot, id)) {
+                    invokeMenuAction("Use Special Attack", 315, 0, 0, id);
+                    return true;
+                }
+            }
             List<RSInterface> buttons = new ArrayList<>();
             collectDialogChildren(tabRoot, 1, buttons);
-            collectDialogChildren(tabRoot, 4, buttons);
             collectDialogChildren(tabRoot, 5, buttons);
             for (RSInterface btn : buttons) {
                 String tip = btn.tooltip != null ? MenuEntry.stripColorTags(btn.tooltip).toLowerCase() : "";
@@ -1331,13 +1399,6 @@ public class PluginContext {
                 String enTxt = btn.enabledText != null ? MenuEntry.stripColorTags(btn.enabledText).toLowerCase() : "";
                 if (tip.contains("special") || txt.contains("special") || enTxt.contains("special") || hasAction(btn.actions, "Use")) {
                     invokeMenuAction("Use Special Attack", 315, 0, 0, btn.id);
-                    return true;
-                }
-            }
-            int[] specButtonIds = {7487, 7562, 7587, 7612, 7637, 7662, 7687, 7712, 7737, 7812, 8481, 12323};
-            for (int id : specButtonIds) {
-                if (id < RSInterface.interfaceCache.length && RSInterface.interfaceCache[id] != null && containsChildId(tabRoot, id)) {
-                    invokeMenuAction("Use Special Attack", 315, 0, 0, id);
                     return true;
                 }
             }
@@ -2517,7 +2578,7 @@ public class PluginContext {
                 if (obj.name == null) continue;
                 String lower = obj.name.toLowerCase();
                 if (!lower.contains("door") && !lower.contains("gate")) continue;
-                if (!hasAction(obj, "Open") || hasAction(obj, "Pay-toll")) continue;
+                if (!hasAction(obj, "Open") || isTollGate(obj)) continue;
                 int lx = obj.worldX - game.baseX;
                 int ly = obj.worldY - game.baseY;
                 if (lx >= 0 && lx < 104 && ly >= 0 && ly < 104) {
@@ -2556,7 +2617,7 @@ public class PluginContext {
         long bestDistSq = (long) (startLx - targetLx) * (startLx - targetLx)
                 + (long) (startLy - targetLy) * (startLy - targetLy);
         int iterations = 0;
-        while (head != tail && iterations++ < 9500) {
+        while (head != tail && iterations++ < 104 * 104) {
             int cx = queueX[head];
             int cy = queueY[head];
             head = (head + 1) % queueX.length;
@@ -2647,16 +2708,30 @@ public class PluginContext {
         return walkToSmartInternal(targetWorldX, targetWorldY, false);
     }
 
+    private boolean isDoorReachable(SceneObjectWrapper door, int maxDistance) {
+        if (door == null) return false;
+        if (distanceTo(door.worldX, door.worldY) <= 1) return true;
+        if (canReach(door)) return true;
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] d : dirs) {
+            if (canReach(door.worldX + d[0], door.worldY + d[1], maxDistance + 2, false)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Opens the nearest reachable closed non-toll door or gate within maxDistance.
      */
     public boolean openNearestClosedDoor(int maxDistance) {
         if (!isLoggedIn()) return false;
-        SceneObjectWrapper door = objects(Math.max(4, maxDistance))
+        int searchDist = Math.max(4, maxDistance);
+        SceneObjectWrapper door = objects(searchDist)
                 .named("Door", "Gate", "Large door", "Wooden door")
                 .hasAction("Open")
-                .filter(o -> !isOpenGateOrDoor(o) && !hasAction(o, "Pay-toll"))
-                .reachable()
+                .filter(o -> !isOpenGateOrDoor(o) && !isTollGate(o))
+                .filter(o -> isDoorReachable(o, searchDist))
                 .nearest();
         if (door != null) {
             lastAutoDoorTime = System.currentTimeMillis();
@@ -2684,7 +2759,8 @@ public class PluginContext {
         // For long-distance or cross-river routes, follow a sticky F2P road/bridge route monotonically
         int effectiveTargetX = targetWorldX;
         int effectiveTargetY = targetWorldY;
-        if (dist > 35 && !canReach(targetWorldX, targetWorldY, 38, false)) {
+        if ((dist > 35 && !canReach(targetWorldX, targetWorldY, 38, false))
+                || findPath(targetWorldX, targetWorldY, 50, false, openDoors).isEmpty()) {
             if (activeWebRoute.isEmpty() || activeWebTargetX != targetWorldX || activeWebTargetY != targetWorldY) {
                 activeWebRoute = WorldWebWalker.findRoute(this, getPlayerX(), getPlayerY(), targetWorldX, targetWorldY);
                 activeWebRouteIndex = 0;
@@ -2733,11 +2809,14 @@ public class PluginContext {
                 && (px != committedLastPlayerX || py != committedLastPlayerY)) {
             committedLastPlayerX = px;
             committedLastPlayerY = py;
+            if (isPlayerMoving()) {
+                return true;
+            }
             return walkTo(committedGoalX, committedGoalY);
         }
 
         // Local/partial BFS up to 50 tiles
-        List<int[]> path = findPath(effectiveTargetX, effectiveTargetY, 50, true);
+        List<int[]> path = findPath(effectiveTargetX, effectiveTargetY, 50, true, openDoors);
         if (!path.isEmpty()) {
             int[] end = path.get(path.size() - 1);
             boolean reachedEndOfPartial = (end[0] != effectiveTargetX || end[1] != effectiveTargetY)
@@ -2748,7 +2827,8 @@ public class PluginContext {
                         return true;
                     }
                 }
-                if (distanceTo(effectiveTargetX, effectiveTargetY) <= 16) {
+                if (distanceTo(effectiveTargetX, effectiveTargetY) <= 16
+                        && canReach(effectiveTargetX, effectiveTargetY, 18, false)) {
                     committedGoalX = -1;
                     return walkTo(effectiveTargetX, effectiveTargetY);
                 }
@@ -2761,6 +2841,8 @@ public class PluginContext {
                     break;
                 }
             }
+            boolean sameGoal = best[0] == committedGoalX && best[1] == committedGoalY
+                    && (px != committedLastPlayerX || py != committedLastPlayerY);
             committedGoalX = best[0];
             committedGoalY = best[1];
             committedTargetX = targetWorldX;
@@ -2768,6 +2850,9 @@ public class PluginContext {
             committedGoalTimeMs = now;
             committedLastPlayerX = px;
             committedLastPlayerY = py;
+            if (sameGoal && isPlayerMoving()) {
+                return true;
+            }
             return walkTo(best[0], best[1]);
         }
 
