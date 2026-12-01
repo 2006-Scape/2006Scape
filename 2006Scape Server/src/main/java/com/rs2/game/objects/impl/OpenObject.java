@@ -27,14 +27,30 @@ public class OpenObject {
 
     public static void interactObject(Player player, int objectType) {
         for (final int[] element : OBJECT_DATA) {
+            int newId = -1;
             if (objectType == element[0]) {
-                GameEngine.objectHandler.placeObject(new Objects(element[1], player.objectX, player.objectY, player.getH(), ObjectDefaults.getObjectFace(player, objectType), 10, 0));
-                Region.addObject(element[1], player.objectX, player.objectY, player.getH(), ObjectDefaults.getObjectFace(player, objectType), 10, false);
-                player.startAnimation(832);
+                newId = element[1];
             } else if (objectType == element[1]) {
-                GameEngine.objectHandler.placeObject(new Objects(element[0], player.objectX, player.objectY, player.getH(), ObjectDefaults.getObjectFace(player, objectType), 10, 0));
-                Region.addObject(element[0], player.objectX, player.objectY, player.getH(), ObjectDefaults.getObjectFace(player, objectType), 10, false);
+                newId = element[0];
+            }
+            if (newId != -1) {
+                int x = player.objectX;
+                int y = player.objectY;
+                int h = player.getH();
+                int face = ObjectDefaults.getObjectFace(player, objectType);
+                Objects regionObj = Region.getObject(objectType, x, y, h);
+                int type = regionObj != null ? regionObj.objectType : 10;
+                Objects existing = GameEngine.objectHandler.objectExists(x, y, h);
+                if (existing != null) {
+                    GameEngine.objectHandler.removeObject(existing);
+                }
+                Objects newObj = new Objects(newId, x, y, h, face, type, 0);
+                GameEngine.objectHandler.addObject(newObj);
+                GameEngine.objectHandler.placeObject(newObj);
+                Region.removeObject(objectType, x, y, h, type, face);
+                Region.addObject(newId, x, y, h, type, face, false);
                 player.startAnimation(832);
+                return;
             }
         }
     }

@@ -2,7 +2,9 @@ package com.rs2.game.objects;
 
 import org.apollo.cache.def.ObjectDefinition;
 
+import com.rs2.GameEngine;
 import com.rs2.game.players.Player;
+import com.rs2.world.clip.Region;
 
 /**
  * ObjectDefaults
@@ -65,6 +67,14 @@ public class ObjectDefaults {
 	};
 	
 	public static int getObjectFace(Player player, int objectType) {
+		Objects regionObj = Region.getObject(objectType, player.objectX, player.objectY, player.getH());
+		if (regionObj != null) {
+			return regionObj.getObjectFace();
+		}
+		Objects globalObj = GameEngine.objectHandler.objectExists(player.objectX, player.objectY, player.getH());
+		if (globalObj != null && globalObj.getObjectId() == objectType) {
+			return globalObj.getObjectFace();
+		}
 		//default face
 		int face = SOUTH;
 		for (final int[] element : GET_FACE) {
