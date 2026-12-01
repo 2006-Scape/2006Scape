@@ -4,9 +4,8 @@ import com.rs2.Constants;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.music.sound.SoundList;
-import com.rs2.game.content.randomevents.RandomEventHandler;
-import com.rs2.game.content.randomevents.TreeSpirit;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.objects.Object;
@@ -327,11 +326,8 @@ public class Woodcutting {
 				if (p.isWoodcutting) {
 					BirdNest.birdNests(p);
 				}
-				if (p.isWoodcutting && p.tutorialProgress >= 36 && p.treeSpiritSpawned == false) {
-					RandomEventHandler.addRandom(p);
-				}
-				if (p.isWoodcutting && Misc.random(350) == 69 && p.tutorialProgress >= 36 && p.randomEventsEnabled) {
-					TreeSpirit.spawnTreeSpirit(p);
+				if (p.isWoodcutting && p.tutorialProgress >= 36) {
+					p.post(new RandomActionEvent("woodcutting"));
 				}
 				if (p.playerIsFletching || p.isFiremaking) {
 					container.stop();

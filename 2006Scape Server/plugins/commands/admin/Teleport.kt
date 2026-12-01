@@ -59,7 +59,8 @@ class Teleport : EventSubscriber<AdminCommandEvent> {
             "port sarim" to Triple(3041, 3202, 0),
             "rellekka" to Triple(2620, 3686, 0),
             "brimhaven" to Triple(2772, 3234, 0),
-            "entrana" to Triple(2834, 3335, 0)
+            "entrana" to Triple(2834, 3335, 0),
+            "zanaris" to Triple(2452, 4470, 0)
         )
 
         private val VALID_CITIES_MESSAGES = listOf(
@@ -70,7 +71,7 @@ class Teleport : EventSubscriber<AdminCommandEvent> {
             "         dareeyak, carrallangar, annakarl, ghorrock",
             "Other: barrows, taverley (tav), edgeville (edge), al kharid, karamja,",
             "       draynor, duel arena (duel), castle wars (cw), pest control (pc),",
-            "       port sarim, rellekka, brimhaven, entrana"
+            "       port sarim, rellekka, brimhaven, entrana, zanaris"
         )
     }
 

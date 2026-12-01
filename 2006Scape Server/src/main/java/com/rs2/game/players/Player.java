@@ -1423,22 +1423,21 @@ public abstract class Player {
 			clickedSpinning, hasPaidBrim, playerStun, playerFletch, isWoodcutting, playerIsFiremaking,
 			hasNpc, playerIsFishing, isOperate, below459 = true,
 			splitChat, strongHold, village, needsNewTask,
-			canSpeak = true, ignoreFrog, ratdied2,
+			canSpeak = true, ratdied2,
 			fishingWhirlPool, lostDuel, diedOnTut, storing, rope, rope2,
 			canWalkTutorial, closeTutorialInterface, isCrafting, showedUnfire,
 			showedFire, isPotCrafting, isFiremaking, playerIsFletching,
 			stopPlayerPacket, spiritTree, isSmelting,
 			isSmithing, hasPaid, canTeleport, magicCharge,
 			clickedVamp, allowFading, otherBank,
-			recievedReward, poison, golemSpawned, zombieSpawned, shadeSpawned,
-			treeSpiritSpawned,leprechaunSpawned, chickenSpawned, clickedTree, filter = true,
-			stopPlayer, npcCanAttack = true, gliderOpen, hasSandwhichLady,
+			poison, leprechaunSpawned, clickedTree, filter = true,
+			stopPlayer, npcCanAttack = true, gliderOpen,
 			isHarvesting, openDuel,  killedJad, canHealersRespawn = true, playerIsBusy, miningRock,
 			randomEventsEnabled, debugMode, clickToTele = false;
 
 	public int votePoints, saveDelay, playerKilled, gertCat, restGhost,
 			romeojuliet, runeMist, lostCity, vampSlayer, doricQuest, blackKnight, shieldArrav,
-			sheepShear, impsC, princeAli, randomActions, questVarpVersion = 0,
+			sheepShear, impsC, princeAli, questVarpVersion = 0,
 			totalPlayerDamageDealt, killedBy, lastChatId = 1, privateChat,
 			dialogueId, randomCoffin, newLocation, specEffect,
 			specBarId, attackLevelReq, defenceLevelReq, strengthLevelReq,
@@ -1566,13 +1565,7 @@ public abstract class Player {
 	public boolean stopPlayerSkill;
 	public int doAmount, addAmount;
 	public int lastNpcClickIndex;
-	public boolean[] killedPheasant = new boolean[5];
-	public boolean playerHasRandomEvent;
-	public boolean canLeaveArea;
-
-	public int pieSelect = 0, getPheasent, kebabSelect = 0, breadID,
-			chocSelect = 0, bagelSelect = 0, triangleSandwich = 0,
-			squareSandwich = 0, breadSelect = 0;
+	public int breadID;
 
 	public String properName;
 	public int lastX, lastY;

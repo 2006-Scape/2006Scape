@@ -158,7 +158,7 @@ public class PlayerSave {
 								player.crystalBowArrowCount = Integer.parseInt(token2);
 								break;
 							case "randomActions":
-								player.randomActions = Integer.parseInt(token2);
+								player.getPluginData().putInt("randomevents", "randomActions", Integer.parseInt(token2));
 								break;
 							case "debugMode":
 								player.debugMode = Boolean.parseBoolean(token2);
@@ -191,7 +191,7 @@ public class PlayerSave {
 								player.recievedMask = Boolean.parseBoolean(token2);
 								break;
 							case "recievedReward":
-								player.recievedReward = Boolean.parseBoolean(token2);
+								player.getPluginData().putBoolean("randomevents", "foresterRewarded", Boolean.parseBoolean(token2));
 								break;
 							case "splitChat":
 								player.splitChat = Boolean.parseBoolean(token2);
@@ -784,8 +784,6 @@ public class PlayerSave {
 			characterfile.newLine();
 			characterfile.write("recievedMask = " + player.recievedMask);
 			characterfile.newLine();
-			characterfile.write("recievedReward = " + player.recievedReward);
-			characterfile.newLine();
 			characterfile.write("global-damage = " + player.globalDamageDealt);
 			characterfile.newLine();
 			characterfile.write("brightness = " + player.brightness);
@@ -823,8 +821,6 @@ public class PlayerSave {
 				music += element + "\t";
 			}
 			characterfile.write("music = " + music.trim());
-			characterfile.newLine();
-			characterfile.write("randomActions = " + player.randomActions);
 			characterfile.newLine();
 			characterfile.write("blackMarks = " + player.blackMarks);
 			characterfile.newLine();

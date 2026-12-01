@@ -1,6 +1,7 @@
 package com.rs2.game.shops;
 
 import com.rs2.Constants;
+import com.rs2.event.impl.RandomActionEvent;
 import org.apollo.cache.def.ItemDefinition;
 
 import com.rs2.game.bots.BotHandler;
@@ -37,6 +38,7 @@ public class ShopAssistant {
 		player.shopId = ShopID;
 		player.getPacketSender().sendFrame248(3824, 3822);
 		player.getPacketSender().sendString(ShopHandler.shopName[ShopID], 3901);
+		player.post(new RandomActionEvent("general"));
 	}
 
 	public void updatePlayerShop() {

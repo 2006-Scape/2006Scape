@@ -3,9 +3,8 @@ package com.rs2.game.content.skills.prayer;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.music.sound.SoundList;
-import com.rs2.game.content.randomevents.Shade;
-import com.rs2.game.content.randomevents.Zombie;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.players.Player;
@@ -56,13 +55,6 @@ public class Prayer {
 	}
 
 	private static void handleBones(final Player c, int i, int slot) {
-		if(c.randomEventsEnabled) {
-			if (Misc.random(300) == 4 && c.shadeSpawned == false) {
-				Zombie.spawnZombie(c);
-			} else if (Misc.random(300) == 2 && c.zombieSpawned == false) {
-				Shade.spawnShade(c);
-			}
-		}
 		for (final int[] element : data) {
 			if (i == element[0]) {
 				if (!SkillHandler.PRAYER) {
@@ -72,6 +64,7 @@ public class Prayer {
 					c.getItemAssistant().deleteItem(element[0], slot, 1);
 					c.getPlayerAssistant().addSkillXP(element[1], 5);
 					c.buryDelay = System.currentTimeMillis();
+					c.post(new RandomActionEvent("prayer"));
 					c.startAnimation(827);
 					c.getPacketSender().sendSound(SoundList.BONE_BURY, 100, 0);
 					c.getPacketSender().sendMessage("You dig a hole in the ground...");

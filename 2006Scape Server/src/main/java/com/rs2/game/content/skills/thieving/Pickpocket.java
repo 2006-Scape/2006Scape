@@ -5,7 +5,7 @@ import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
 import com.rs2.game.content.music.sound.SoundList;
-import com.rs2.game.content.randomevents.RandomEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.npcs.NpcHandler;
 import com.rs2.game.players.Player;
@@ -229,7 +229,7 @@ public class Pickpocket extends SkillHandler {
 				player.getPacketSender().sendMessage("You attempt to pick the " + NpcHandler.getNpcListName(n.getNpc(npcId)).toLowerCase() + "'s pocket.");
 				player.startAnimation(881);
 				if (Misc.random(player.playerLevel[Constants.THIEVING] + 5) < Misc.random(n.getLevel())) {
-					RandomEventHandler.addRandom(player);
+					player.post(new RandomActionEvent("general"));
 					CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
 						@Override
 						public void execute(CycleEventContainer container) {

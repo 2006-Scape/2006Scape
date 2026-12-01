@@ -4,7 +4,7 @@ import com.rs2.Constants;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
-import com.rs2.game.content.randomevents.RandomEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.players.Player;
 import com.rs2.util.Misc;
 
@@ -81,7 +81,7 @@ public class SearchForTraps {
 
                     client.getPacketSender().sendMessage("You search the chest for traps");
                     client.startAnimation(536);
-                    RandomEventHandler.addRandom(client);
+                    client.post(new RandomActionEvent("general"));
                     int resetTime = getChestResetTime(chest.getChestId());
                     client.getPacketSender().sendMessage("You find a trap on the chest...");
                     client.getPacketSender().sendMessage("You disable the trap");

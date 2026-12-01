@@ -7,7 +7,7 @@ import com.rs2.GameEngine;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
-import com.rs2.game.content.randomevents.RandomEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.npcs.NpcHandler;
 import com.rs2.game.players.Player;
@@ -152,7 +152,7 @@ public class Stalls {
 					return;
 				}
 				p.startAnimation(832);
-				RandomEventHandler.addRandom(p);
+				p.post(new RandomActionEvent("general"));
 				int respawnTime = getRespawnTime(s.getObject());
 				GameEngine.objectHandler.createAnObject(p, 634, x, y, 0, getSpecialFace(p, s));
 				p.getPlayerAssistant().addSkillXP((int) s.getXp(), Constants.THIEVING);

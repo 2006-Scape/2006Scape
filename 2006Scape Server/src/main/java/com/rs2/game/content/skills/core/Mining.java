@@ -4,6 +4,7 @@ import com.rs2.Constants;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.StaticItemList;
 import com.rs2.game.content.StaticObjectList;
 import com.rs2.game.items.DeprecatedItems;
@@ -238,6 +239,9 @@ public class Mining {
                         player.getItemAssistant().addItem(oreID, 1);
                         player.getPlayerAssistant().addSkillXP(rock.getXp(), Constants.MINING);
                         player.getPacketSender().sendMessage("You manage to mine some " + DeprecatedItems.getItemName(oreID).toLowerCase() + ".");
+                        if (player.tutorialProgress >= 36) {
+                            player.post(new RandomActionEvent("mining"));
+                        }
                     } else {
                         obtainGem(player);
                     }
