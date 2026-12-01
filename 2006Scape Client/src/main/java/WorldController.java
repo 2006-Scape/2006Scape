@@ -1148,6 +1148,16 @@ public final class WorldController {
 		}
 	}
 
+	private void renderHdAnimable(Animable animable, int orientation, int relX, int relY, int relZ, int uid) {
+		boolean prevAnimated = HD317Pipeline.drawingAnimatedObj;
+		HD317Pipeline.drawingAnimatedObj = !(animable instanceof Model);
+		try {
+			animable.method443(orientation, anInt458, anInt459, anInt460, anInt461, relX, relY, relZ, uid);
+		} finally {
+			HD317Pipeline.drawingAnimatedObj = prevAnimated;
+		}
+	}
+
 	private void renderHdTile(Ground class30_sub3_1) {
 		int i = class30_sub3_1.anInt1308;
 		int j = class30_sub3_1.anInt1309;
@@ -1167,17 +1177,17 @@ public final class WorldController {
 			if (class10 != null) {
 				HD317Pipeline.drawingWall = true;
 				if (class10.aClass30_Sub2_Sub4_278 != null) {
-					class10.aClass30_Sub2_Sub4_278.method443(0, anInt458, anInt459, anInt460, anInt461, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
+					renderHdAnimable(class10.aClass30_Sub2_Sub4_278, 0, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
 				}
 				if (class10.aClass30_Sub2_Sub4_279 != null) {
-					class10.aClass30_Sub2_Sub4_279.method443(0, anInt458, anInt459, anInt460, anInt461, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
+					renderHdAnimable(class10.aClass30_Sub2_Sub4_279, 0, class10.anInt274 - anInt455, class10.anInt273 - anInt456, class10.anInt275 - anInt457, class10.uid);
 				}
 				HD317Pipeline.drawingWall = false;
 			}
 			for (int i2 = 0; i2 < class30_sub3_7.anInt1317; i2++) {
 				Object5 class28 = class30_sub3_7.obj5Array[i2];
 				if (class28 != null && class28.aClass30_Sub2_Sub4_521 != null) {
-					class28.aClass30_Sub2_Sub4_521.method443(class28.anInt522, anInt458, anInt459, anInt460, anInt461, class28.anInt519 - anInt455, class28.anInt518 - anInt456, class28.anInt520 - anInt457, class28.uid);
+					renderHdAnimable(class28.aClass30_Sub2_Sub4_521, class28.anInt522, class28.anInt519 - anInt455, class28.anInt518 - anInt456, class28.anInt520 - anInt457, class28.uid);
 				}
 			}
 		}
@@ -1193,10 +1203,10 @@ public final class WorldController {
 		if (class10_3 != null) {
 			HD317Pipeline.drawingWall = true;
 			if (class10_3.aClass30_Sub2_Sub4_278 != null) {
-				class10_3.aClass30_Sub2_Sub4_278.method443(0, anInt458, anInt459, anInt460, anInt461, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
+				renderHdAnimable(class10_3.aClass30_Sub2_Sub4_278, 0, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
 			}
 			if (class10_3.aClass30_Sub2_Sub4_279 != null) {
-				class10_3.aClass30_Sub2_Sub4_279.method443(0, anInt458, anInt459, anInt460, anInt461, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
+				renderHdAnimable(class10_3.aClass30_Sub2_Sub4_279, 0, class10_3.anInt274 - anInt455, class10_3.anInt273 - anInt456, class10_3.anInt275 - anInt457, class10_3.uid);
 			}
 			HD317Pipeline.drawingWall = false;
 		}
@@ -1211,21 +1221,21 @@ public final class WorldController {
 				if ((class26.anInt502 & 0x100) != 0) {
 					int i11 = j4 + anIntArray463[i8];
 					int k11 = k6 + anIntArray464[i8];
-					class26.aClass30_Sub2_Sub4_504.method443(i8 * 512 + 256, anInt458, anInt459, anInt460, anInt461, i11, l5, k11, class26.uid);
+					renderHdAnimable(class26.aClass30_Sub2_Sub4_504, i8 * 512 + 256, i11, l5, k11, class26.uid);
 				}
 				if ((class26.anInt502 & 0x200) != 0) {
 					int j11 = j4 + anIntArray465[i8];
 					int l11 = k6 + anIntArray466[i8];
-					class26.aClass30_Sub2_Sub4_504.method443(i8 * 512 + 1280 & 0x7ff, anInt458, anInt459, anInt460, anInt461, j11, l5, l11, class26.uid);
+					renderHdAnimable(class26.aClass30_Sub2_Sub4_504, i8 * 512 + 1280 & 0x7ff, j11, l5, l11, class26.uid);
 				}
 			} else {
-				class26.aClass30_Sub2_Sub4_504.method443(class26.anInt503, anInt458, anInt459, anInt460, anInt461, class26.anInt500 - anInt455, class26.anInt499 - anInt456, class26.anInt501 - anInt457, class26.uid);
+				renderHdAnimable(class26.aClass30_Sub2_Sub4_504, class26.anInt503, class26.anInt500 - anInt455, class26.anInt499 - anInt456, class26.anInt501 - anInt457, class26.uid);
 			}
 		}
 
 		Object3 class49 = class30_sub3_1.obj3;
 		if (class49 != null && class49.aClass30_Sub2_Sub4_814 != null) {
-			class49.aClass30_Sub2_Sub4_814.method443(0, anInt458, anInt459, anInt460, anInt461, class49.anInt812 - anInt455, class49.anInt811 - anInt456, class49.anInt813 - anInt457, class49.uid);
+			renderHdAnimable(class49.aClass30_Sub2_Sub4_814, 0, class49.anInt812 - anInt455, class49.anInt811 - anInt456, class49.anInt813 - anInt457, class49.uid);
 		}
 
 		Object4 object4 = class30_sub3_1.obj4;
@@ -1245,7 +1255,7 @@ public final class WorldController {
 			Object5 class28 = class30_sub3_1.obj5Array[k2];
 			if (class28 != null && class28.anInt528 != anInt448 && class28.aClass30_Sub2_Sub4_521 != null) {
 				class28.anInt528 = anInt448;
-				class28.aClass30_Sub2_Sub4_521.method443(class28.anInt522, anInt458, anInt459, anInt460, anInt461, class28.anInt519 - anInt455, class28.anInt518 - anInt456, class28.anInt520 - anInt457, class28.uid);
+				renderHdAnimable(class28.aClass30_Sub2_Sub4_521, class28.anInt522, class28.anInt519 - anInt455, class28.anInt518 - anInt456, class28.anInt520 - anInt457, class28.uid);
 			}
 		}
 	}

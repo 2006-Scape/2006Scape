@@ -613,7 +613,7 @@ public final class HdSceneUploader {
     public void appendModel(Model model, int orientation, int relX, int relY, int relZ, int uid) {
         if (model == null || model.anInt1630 <= 0) return;
 
-        boolean isStaticScenery = (uid != -1) && (uid == 0 || ((uid >>> 29) & 3) == 2);
+        boolean isStaticScenery = (uid != -1) && !HD317Pipeline.drawingAnimatedObj && (uid == 0 || ((uid >>> 29) & 3) == 2);
         if (HD317Pipeline.useStaticScenery && staticSceneryBuilt && !buildingStaticScenery && isStaticScenery) {
             return;
         }

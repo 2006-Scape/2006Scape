@@ -19,6 +19,7 @@ public final class HD317Pipeline {
     public static volatile HdRendererBackend backend = null;
     public static boolean useStaticScenery = true;
     public static boolean drawingWall = false;
+    public static boolean drawingAnimatedObj = false;
     public static int drawingPlane = 0;
 
     // Runtime 317HD Plugin Configuration
