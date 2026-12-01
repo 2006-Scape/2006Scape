@@ -1637,8 +1637,8 @@ public class PlayerAssistant {
 	}
 
 	public void followPlayer() {
-		if (PlayerHandler.players[player.followPlayerId] == null
-				|| PlayerHandler.players[player.followPlayerId].isDead) {
+		Player other = PlayerHandler.players[player.followPlayerId];
+		if (other == null || other.isDead) {
 			resetFollow();
 			return;
 		}
@@ -1649,11 +1649,11 @@ public class PlayerAssistant {
 			return;
 		}
 
-		int otherX = PlayerHandler.players[player.followPlayerId].getX();
-		int otherY = PlayerHandler.players[player.followPlayerId].getY();
+		int otherX = other.getX();
+		int otherY = other.getY();
 
-		if (!player.goodDistance(otherX, otherY, player.getX(), player.getY(),
-				25)) {
+		if (other.heightLevel != player.heightLevel
+				|| !player.goodDistance(otherX, otherY, player.getX(), player.getY(), 25)) {
 			player.followPlayerId = 0;
 			resetFollow();
 			return;
@@ -1682,10 +1682,28 @@ public class PlayerAssistant {
 					}
 				}
 			}
+			int[] follow = getFollowLocation(otherX, otherY);
+			PathFinder.getPathFinder().findRoute(player, follow[0], follow[1], true, 1, 1);
+			return;
 		}
 
-		int[] follow = getFollowLocation(otherX, otherY);
-		PathFinder.getPathFinder().findRoute(player, follow[0], follow[1], true, 1, 1);
+		int targetX = other.prevX;
+		int targetY = other.prevY;
+		boolean invalidPrev = (targetX == otherX && targetY == otherY)
+				|| (Region.getClipping(targetX, targetY, player.heightLevel) & 0x1280100) != 0
+				|| !PathFinder.getPathFinder().accessible(player.absX, player.absY, player.heightLevel, targetX, targetY);
+		if (invalidPrev) {
+			int[] follow = getFollowLocation(otherX, otherY);
+			targetX = follow[0];
+			targetY = follow[1];
+		}
+
+		if (player.absX == targetX && player.absY == targetY) {
+			player.stopMovement();
+			return;
+		}
+
+		PathFinder.getPathFinder().findRoute(player, targetX, targetY, true, 1, 1);
 	}
 
 

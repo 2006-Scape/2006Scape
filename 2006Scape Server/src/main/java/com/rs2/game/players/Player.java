@@ -1574,6 +1574,7 @@ public abstract class Player {
 
 	public String properName;
 	public int lastX, lastY;
+	public int prevX, prevY;
 	public int[] voidStatus = new int[5];
 	public int[] itemKeptId = new int[4];
 	public int[] pouches = new int[4];
@@ -2240,6 +2241,8 @@ public abstract class Player {
 			return -1;
 		}
 
+		prevX = absX;
+		prevY = absY;
 		currentX += Misc.directionDeltaX[dir];
 		currentY += Misc.directionDeltaY[dir];
 		absX += Misc.directionDeltaX[dir];
@@ -2293,6 +2296,8 @@ public abstract class Player {
 			if (heightLevel != newHeight)
 				GameEngine.itemHandler.reloadItems(this);
 			heightLevel = newHeight;
+			prevX = absX;
+			prevY = Region.canMove(absX, absY, absX, absY - 1, heightLevel, 1, 1) ? absY - 1 : absY;
 			resetWalkingQueue();
 
 			teleportToX = teleportToY = teleHeight = -1;
