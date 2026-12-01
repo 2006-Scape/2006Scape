@@ -2,16 +2,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 
 import javax.sound.sampled.*;
 
 public class SoundPlayer implements Runnable {
 
 	private static final int BUFFER_SIZE = 4096;
-	private static final ExecutorService SOUND_EXECUTOR = Executors.newFixedThreadPool(4, r -> {
-		Thread t = new Thread(r, "SoundEffectPlayer");
-		t.setDaemon(true);
-		return t;
+	private static final ExecutorService SOUND_EXECUTOR = Executors.newFixedThreadPool(4, new ThreadFactory() {
+		@Override
+		public Thread newThread(Runnable runnable) {
+			Thread t = new Thread(runnable, "SoundEffectPlayer");
+			t.setDaemon(true);
+			return t;
+		}
 	});
 
 	private final InputStream soundStream;
