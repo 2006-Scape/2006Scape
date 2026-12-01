@@ -1,9 +1,7 @@
 package com.rs2.game.content.traveling;
 
 import com.rs2.Constants;
-import com.rs2.event.CycleEvent;
-import com.rs2.event.CycleEventContainer;
-import com.rs2.event.CycleEventHandler;
+import com.rs2.game.content.StaticItemList;
 import com.rs2.game.items.ItemConstants;
 import com.rs2.game.players.Player;
 import com.rs2.util.Misc;
@@ -17,29 +15,21 @@ import com.rs2.world.Boundary;
 public class DesertHeat {
 
 	/**
-	 * Damage dealt to player
-	 */
-	private static int DAMAGE = 1+Misc.random(8);
-	/**
 	 * Waterskin animation
 	 */
 	private static final int ANIMATION = 829;
 	/**
 	 * Time player has if they don't have protection (90 seconds)
 	 */
-	private static int REGULAR_TIMER = 90000;
+	private static final int REGULAR_TIMER = 90000;
 	/**
-	 * Integer to check if player has waterskins
+	 * Waterskins before and after, ordered from lowest to highest dose
 	 */
-	private static int waterskin = -1;
-	/**
-	 * Waterskins before and after
-	 */
-	private static int[][] WATERSKINS = {
-			{1825, 1823},//waterskin 3
-			{1827, 1825},//waterskin 2
-			{1829, 1827},//waterskin 1
-			{1831, 1829}//waterskin 0
+	private static final int[][] WATERSKINS = {
+			{StaticItemList.WATERSKIN0, StaticItemList.WATERSKIN1},
+			{StaticItemList.WATERSKIN1, StaticItemList.WATERSKIN2},
+			{StaticItemList.WATERSKIN2, StaticItemList.WATERSKIN3},
+			{StaticItemList.WATERSKIN3, StaticItemList.WATERSKIN4}
 	};
 	/**
 	 * Desert clothes
@@ -49,9 +39,10 @@ public class DesertHeat {
 		};
 	
 	private static void doDamage(Player player) {
+		int damage = 1 + Misc.random(9);
 		player.getPacketSender().sendMessage("You should get a waterskin for any traveling in the desert.");
-		player.handleHitMask(DAMAGE);
-		player.dealDamage(DAMAGE);
+		player.handleHitMask(damage);
+		player.dealDamage(damage);
 		player.getPlayerAssistant().refreshSkill(Constants.HITPOINTS);
 	}
 	
@@ -78,53 +69,36 @@ public class DesertHeat {
 	}
 
 	public static void callHeat(final Player player) {
-		if (!Boundary.isIn(player, Boundary.DESERT) 
-			|| player.playerLevel[Constants.HITPOINTS] <= 0
+		if (!Boundary.isIn(player, Boundary.DESERT)
+			|| player.heightLevel != 0
 			|| preventHeat(player)) {
+			player.lastDesert = 0;
 			return;
 		}
-		CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
-			@Override
-			public void execute(CycleEventContainer container) {
-				if (!Boundary.isIn(player, Boundary.DESERT) 
-					|| player.playerLevel[Constants.HITPOINTS] <= 0
-					|| player.disconnected 
-					|| preventHeat(player)) {
-					container.stop();
-					return;
-				}
-				if (System.currentTimeMillis() - player.lastDesert > getTimer(player)) {
-					player.lastDesert = System.currentTimeMillis();
-					if (!checkWaterskin(player)) {
-						doDamage(player);
-					}
-					container.stop();
-				} else if (player.playerLevel[Constants.HITPOINTS] <= 0) {
-					player.isDead = true;
-					container.stop();
-				}
+		if (player.playerLevel[Constants.HITPOINTS] <= 0 || player.isDead || player.disconnected) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (player.lastDesert == 0) {
+			player.lastDesert = now;
+			return;
+		}
+		if (now - player.lastDesert >= getTimer(player)) {
+			player.lastDesert = now;
+			if (!checkWaterskin(player)) {
+				doDamage(player);
 			}
-			@Override
-			public void stop() {
-				
-			}
-		}, 1);
+		}
 	}
 	
 	public static boolean checkWaterskin(final Player player) {
-	  for (int i = 0; i < WATERSKINS.length; i++) {
-	    	if (player.getItemAssistant().playerHasItem(WATERSKINS[i][1])) {
-	    		waterskin = i;
-           }
-        }
-		if (waterskin == -1) {//empty waterskin
-			return false;
-		}
-		if (waterskin >= 0) {
-		    player.getItemAssistant().deleteItem(WATERSKINS[waterskin][1], 1);
-		    player.getItemAssistant().addItem(WATERSKINS[waterskin][0], 1);
-			player.startAnimation(ANIMATION);
-			return true;
+		for (int[] skin : WATERSKINS) {
+			if (player.getItemAssistant().playerHasItem(skin[1])) {
+				player.getItemAssistant().deleteItem(skin[1], 1);
+				player.getItemAssistant().addItem(skin[0], 1);
+				player.startAnimation(ANIMATION);
+				return true;
+			}
 		}
 		return false;
 	}

@@ -950,9 +950,7 @@ public abstract class Player {
 	}
 
 	public void process() {
-		if (Boundary.isIn(this, Boundary.DESERT) && heightLevel == 0) {
-			DesertHeat.callHeat(this);
-		}
+		DesertHeat.callHeat(this);
 		if (playerEnergy < 100 && System.currentTimeMillis() - lastIncrease >= getPlayerAssistant().raiseTimer()) {
 			playerEnergy += 1;
 			lastIncrease = System.currentTimeMillis();
