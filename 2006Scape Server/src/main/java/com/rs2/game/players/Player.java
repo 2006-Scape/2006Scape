@@ -789,6 +789,10 @@ public abstract class Player {
 		eventProvider.post(null, event);
 	}
 
+	public static boolean postNpcTick(int index, Npc npc) {
+		return eventProvider.postNpcTick(index, npc);
+	}
+
 	/**
 	 * Provides an event subscriber to this worlds event provider.
 	 *

@@ -594,6 +594,10 @@ public class NpcHandler {
                     npcs[i].underAttackBy = 0;
                 }
 
+                if (Player.postNpcTick(i, npcs[i])) {
+                    continue;
+                }
+
                 if ((npcs[i].killerId > 0 || npcs[i].underAttack) && !npcs[i].walkingHome && retaliates(npcs[i].npcType)) {
                     if (!npcs[i].isDead) {
                         int p = npcs[i].killerId;

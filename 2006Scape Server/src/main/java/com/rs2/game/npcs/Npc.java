@@ -50,6 +50,7 @@ public class Npc {
     public String forcedText;
     public boolean transformUpdateRequired = false, isTransformed = false;
     public int transformId;
+    public boolean teleported = false;
 
     public Npc(int _npcId, int _npcType) {
         npcId = _npcId;
@@ -346,6 +347,7 @@ public class Npc {
         focusPointX = -1;
         focusPointY = -1;
         turnUpdateRequired = false;
+        teleported = false;
     }
 
     public int getNextWalkingDirection() {

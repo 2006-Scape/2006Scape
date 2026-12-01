@@ -3,6 +3,8 @@ package com.rs2.event;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
+import com.rs2.event.impl.NpcTickEvent;
+import com.rs2.game.npcs.Npc;
 import com.rs2.game.players.Player;
 import com.rs2.util.ClassUtils;
 
@@ -23,6 +25,11 @@ public final class UniversalEventProvider implements EventProvider {
 	private final Multimap<Class<? extends Event>, EventSubscriber<? super Event>> events = ArrayListMultimap.create();
 
 	/**
+	 * A {@link Multimap} of NPC type IDs to {@link NpcTickEvent} subscribers for O(1) per-tick lookup.
+	 */
+	private final Multimap<Integer, EventSubscriber<? super NpcTickEvent>> npcTickSubscribers = ArrayListMultimap.create();
+
+	/**
 	 * The universal context of this event provider.
 	 */
 	private final EventContext context = new UniversalEventContext();
@@ -30,13 +37,29 @@ public final class UniversalEventProvider implements EventProvider {
 	@SuppressWarnings("unchecked")
 	@Override
 	public void provideSubscriber(EventSubscriber<?> subscriber) {
-		checkSubscriber(subscriber, annotation -> events.put(annotation.value(), (EventSubscriber<? super Event>) subscriber));
+		checkSubscriber(subscriber, annotation -> {
+			events.put(annotation.value(), (EventSubscriber<? super Event>) subscriber);
+			if (annotation.value() == NpcTickEvent.class && subscriber instanceof NpcTickSubscriber) {
+				EventSubscriber<? super NpcTickEvent> tickSub = (EventSubscriber<? super NpcTickEvent>) subscriber;
+				for (int npcType : ((NpcTickSubscriber) subscriber).npcTypes()) {
+					npcTickSubscribers.put(npcType, tickSub);
+				}
+			}
+		});
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	public void depriveSubscriber(EventSubscriber<?> subscriber) {
-		checkSubscriber(subscriber, annotation -> events.remove(annotation.value(), (EventSubscriber<? super Event>) subscriber));
+		checkSubscriber(subscriber, annotation -> {
+			events.remove(annotation.value(), (EventSubscriber<? super Event>) subscriber);
+			if (annotation.value() == NpcTickEvent.class && subscriber instanceof NpcTickSubscriber) {
+				EventSubscriber<? super NpcTickEvent> tickSub = (EventSubscriber<? super NpcTickEvent>) subscriber;
+				for (int npcType : ((NpcTickSubscriber) subscriber).npcTypes()) {
+					npcTickSubscribers.remove(npcType, tickSub);
+				}
+			}
+		});
 	}
 
 	private void checkSubscriber(EventSubscriber<?> subscriber, Consumer<SubscribesTo> consumer) {
@@ -62,6 +85,25 @@ public final class UniversalEventProvider implements EventProvider {
 		}
 
 		context.repairSubscriberChain();
+	}
+
+	@Override
+	public boolean postNpcTick(int index, Npc npc) {
+		Collection<EventSubscriber<? super NpcTickEvent>> subscribers = npcTickSubscribers.get(npc.npcType);
+		if (subscribers.isEmpty()) {
+			return false;
+		}
+		NpcTickEvent event = new NpcTickEvent(index, npc);
+		for (EventSubscriber<? super NpcTickEvent> subscriber : subscribers) {
+			if (subscriber.test(event)) {
+				subscriber.subscribe(context, null, event);
+				if (context.isChainBroken()) {
+					break;
+				}
+			}
+		}
+		context.repairSubscriberChain();
+		return event.isTickCancelled();
 	}
 	
 	public Multimap<Class<? extends Event>, EventSubscriber<? super Event>> getEvents() {
