@@ -175,7 +175,7 @@ public class Game extends RSApplet {
 	}
 	
 	static final boolean constructMusic() {
-		anInt720 = 20;
+		anInt720 = 0;
 		try {
 			if (ClientSettings.ANDROID) {
 				aClass56_749 = (Class56) AndroidHooks.getMusicPlayer();
@@ -224,14 +224,7 @@ public class Game extends RSApplet {
 			if (fetchMusic) {
 				byte[] is = musicData;
 				if (is != null) {
-					if (ClientSettings.ANDROID)
-						method853(musicVolume2, is, aBoolean995);
-					else if (anInt116 >= 0)
-						method684(aBoolean995, anInt116, musicVolume2, is);
-					else if (anInt139 >= 0)
-						method899(anInt139, -1, aBoolean995, is, musicVolume2);
-					else
-						method853(musicVolume2, is, aBoolean995);
+					method853(musicVolume2, is, aBoolean995);
 					fetchMusic = false;
 				}
 			}
@@ -249,7 +242,7 @@ public class Game extends RSApplet {
 				aClass56_749.method833();
 				anInt478 = -1;
 				aByteArray347 = null;
-				anInt720 = 20;
+				anInt720 = 0;
 				anInt155 = 0;
 			}
 		    if (is != null) {
@@ -337,7 +330,7 @@ public class Game extends RSApplet {
 				anInt720--;
 				if (anInt720 == 0) {
 					aClass56_749.method833();
-					anInt720 = 20;
+					anInt720 = 0;
 					anInt478 = -1;
 				}
 			}
@@ -9936,11 +9929,7 @@ public class Game extends RSApplet {
 		boolean isPortrait = isModern && (ClientSettings.VIEWPORT_WIDTH < ClientSettings.VIEWPORT_HEIGHT);
 		int tooltipX = isModern ? (ClientSettings.ANDROID ? (isPortrait ? 16 : 72) : 8) : 4;
 		int tooltipY = isModern ? (ClientSettings.ANDROID ? 28 : 20) : 15;
-		if (HD317Pipeline.isGpuActive()) {
-			chatTextDrawingArea.textLeftShadow(true, tooltipX, 0xffffff, s, tooltipY);
-		} else {
-			chatTextDrawingArea.method390(tooltipX, 0xffffff, s, loopCycle / 1000, tooltipY);
-		}
+		chatTextDrawingArea.textLeftShadow(true, tooltipX, 0xffffff, s, tooltipY);
 	}
 
 	public void drawMinimap() {

@@ -98,6 +98,12 @@ public class PacketSender {
 				}
 			}
 		}
+		player.getPacketSender().sendConfig(168, player.musicOn ? player.musicVolumeLevel : 4);
+		player.getPacketSender().sendConfig(169, player.soundOn ? player.soundVolumeLevel : 4);
+		player.getPlayList().sendMusicConfigs();
+		if (Constants.SOUND) {
+			Music.playMusic(player);
+		}
 		player.lastLoginDate = player.getLastLogin();
 		QuestAssistant.sendStages(player);
 		if (player.hasNpc) {
@@ -155,12 +161,6 @@ public class PacketSender {
 		} else {
 			player.getPacketSender().sendConfig(504, 0);
 			player.getPacketSender().sendConfig(173, 0);
-		}
-		player.getPacketSender().sendConfig(168, player.musicOn ? player.musicVolumeLevel : 4);
-		player.getPacketSender().sendConfig(169, player.soundOn ? player.soundVolumeLevel : 4);
-		player.getPlayList().sendMusicConfigs();
-		if (Constants.SOUND) {
-			Music.playMusic(player);
 		}
 		player.getPlayerAction().setAction(false);
 		player.getPlayerAction().canWalk(true);
