@@ -704,9 +704,6 @@ public class NpcActions {
             case TRAMP_641:
                 player.getDialogueHandler().sendDialogues(11, npcType);
                 break;
-            case FREAKY_FORESTER:
-                player.getDialogueHandler().sendDialogues(2, npcType);
-                break;
             case BARTENDER:
                 player.getDialogueHandler().sendDialogues(19, npcType);
                 break;

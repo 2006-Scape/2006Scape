@@ -1,7 +1,7 @@
 package com.rs2.game.content.combat.magic;
 
 import com.rs2.Constants;
-import com.rs2.game.content.randomevents.RandomEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.players.Player;
 
 public class MagicTeleports {
@@ -35,7 +35,7 @@ public class MagicTeleports {
 			player.getPacketSender().sendMessage("You don't have the required runes to cast this spell.");
 			return;
 		}
-		RandomEventHandler.addRandom(player);
+		player.post(new RandomActionEvent("general"));
 		CastRequirements.deleteRunes(player, teleport.getRequiredRunes());
 		player.getPlayerAssistant().startTeleport(teleport.getDestX(), teleport.getDestY(), teleport.getDestZ(), teleport.getType());
 		player.getPlayerAssistant().addSkillXP(teleport.getExperienceGained(), Constants.MAGIC);

@@ -3,7 +3,7 @@ package com.rs2.game.content.skills.crafting;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
-import com.rs2.game.content.randomevents.RandomEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.players.Player;
 
 /**
@@ -30,7 +30,7 @@ public class SoftClay {
 					player.getItemAssistant().deleteItem(CLAY, 1);
 					player.getItemAssistant().addItem(SOFT_CLAY, 1);
 					player.doAmount--;
-					RandomEventHandler.addRandom(player);
+					player.post(new RandomActionEvent("general"));
 					player.getPacketSender().sendMessage("You turn the clay into soft clay.");
 					if (player.disconnected || player.isSpinning == false || player.doAmount == 0) {
 						container.stop();

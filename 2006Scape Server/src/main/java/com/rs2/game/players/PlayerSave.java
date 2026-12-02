@@ -158,7 +158,7 @@ public class PlayerSave {
 								player.crystalBowArrowCount = Integer.parseInt(token2);
 								break;
 							case "randomActions":
-								player.randomActions = Integer.parseInt(token2);
+								player.getPluginData().putInt("randomevents", "randomActions", Integer.parseInt(token2));
 								break;
 							case "debugMode":
 								player.debugMode = Boolean.parseBoolean(token2);
@@ -191,10 +191,19 @@ public class PlayerSave {
 								player.recievedMask = Boolean.parseBoolean(token2);
 								break;
 							case "recievedReward":
-								player.recievedReward = Boolean.parseBoolean(token2);
+								player.getPluginData().putBoolean("randomevents", "foresterRewarded", Boolean.parseBoolean(token2));
 								break;
 							case "splitChat":
 								player.splitChat = Boolean.parseBoolean(token2);
+								break;
+							case "mouseButton":
+								player.mouseButton = Boolean.parseBoolean(token2);
+								break;
+							case "chatEffects":
+								player.chatEffects = Boolean.parseBoolean(token2);
+								break;
+							case "acceptAid":
+								player.acceptAid = Boolean.parseBoolean(token2);
 								break;
 							case "hasPaid":
 								player.hasPaid = Boolean.parseBoolean(token2);
@@ -214,9 +223,23 @@ public class PlayerSave {
 								break;
 							case "musicOn":
 								player.musicOn = Boolean.parseBoolean(token2);
+								if (!player.musicOn) {
+									player.musicVolumeLevel = 4;
+								}
+								break;
+							case "musicVolume":
+								player.musicVolumeLevel = Math.max(0, Math.min(4, Integer.parseInt(token2)));
+								player.musicOn = player.musicVolumeLevel != 4;
 								break;
 							case "soundOn":
 								player.soundOn = Boolean.parseBoolean(token2);
+								if (!player.soundOn) {
+									player.soundVolumeLevel = 4;
+								}
+								break;
+							case "soundVolume":
+								player.soundVolumeLevel = Math.max(0, Math.min(4, Integer.parseInt(token2)));
+								player.soundOn = player.soundVolumeLevel != 4;
 								break;
 							case "barrowsNpcs":
 								player.barrowsNpcs[Integer.parseInt(token3[0])][1] = Integer.parseInt(token3[1]);
@@ -409,9 +432,17 @@ public class PlayerSave {
 								player.creationAddress = token2;
 								break;
 							case "music":
-								for (int j = 0; j < token3.length; j++) {
+								for (int j = 0; j < token3.length && j < player.getPlayList().unlocked.length; j++) {
 									player.getPlayList().unlocked[j] = Boolean.parseBoolean(token3[j]);
 								}
+								// Default-unlocked tracks in RS2
+								player.getPlayList().unlocked[28] = true;
+								player.getPlayList().unlocked[92] = true;
+								player.getPlayList().unlocked[93] = true;
+								player.getPlayList().unlocked[94] = true;
+								player.getPlayList().unlocked[95] = true;
+								player.getPlayList().unlocked[204] = true;
+								player.getPlayList().unlocked[316] = true;
 								break;
 							case "void":
 								for (int j = 0; j < token3.length; j++) {
@@ -784,8 +815,6 @@ public class PlayerSave {
 			characterfile.newLine();
 			characterfile.write("recievedMask = " + player.recievedMask);
 			characterfile.newLine();
-			characterfile.write("recievedReward = " + player.recievedReward);
-			characterfile.newLine();
 			characterfile.write("global-damage = " + player.globalDamageDealt);
 			characterfile.newLine();
 			characterfile.write("brightness = " + player.brightness);
@@ -808,6 +837,12 @@ public class PlayerSave {
 			characterfile.newLine();
 			characterfile.write("splitChat = " + player.splitChat);
 			characterfile.newLine();
+			characterfile.write("mouseButton = " + player.mouseButton);
+			characterfile.newLine();
+			characterfile.write("chatEffects = " + player.chatEffects);
+			characterfile.newLine();
+			characterfile.write("acceptAid = " + player.acceptAid);
+			characterfile.newLine();
 			characterfile.write("canSpeak = " + player.canSpeak);
 			characterfile.newLine();
 			for (int b = 0; b < player.barrowsNpcs.length; b++) {
@@ -823,8 +858,6 @@ public class PlayerSave {
 				music += element + "\t";
 			}
 			characterfile.write("music = " + music.trim());
-			characterfile.newLine();
-			characterfile.write("randomActions = " + player.randomActions);
 			characterfile.newLine();
 			characterfile.write("blackMarks = " + player.blackMarks);
 			characterfile.newLine();
@@ -862,7 +895,11 @@ public class PlayerSave {
 			characterfile.newLine();
 			characterfile.write("musicOn = " + player.musicOn);
 			characterfile.newLine();
+			characterfile.write("musicVolume = " + player.musicVolumeLevel);
+			characterfile.newLine();
 			characterfile.write("soundOn = " + player.soundOn);
+			characterfile.newLine();
+			characterfile.write("soundVolume = " + player.soundVolumeLevel);
 			characterfile.newLine();
 			characterfile.write("needsNewTask = " + player.needsNewTask);
 			characterfile.newLine();

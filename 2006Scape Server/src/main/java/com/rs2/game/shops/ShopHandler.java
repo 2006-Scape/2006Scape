@@ -68,31 +68,32 @@ public class ShopHandler {
     }
 
     public void process() {
-        boolean DidUpdate = false;
         for (int i = 1; i <= totalshops; i++) {
 			if (shopBModifier[i] == 0 || shopSModifier[i] == 0) {
 				continue;
 			}
+            boolean shopUpdated = false;
             for (int j = 0; j < MAX_SHOP_ITEMS; j++) {
                 if (shopItems[i][j] > 0) {
                     if (shopItemsDelay[i][j] >= SHOW_DELAY) {
-                        if (j <= shopItemsStandard[i] && shopItemsN[i][j] <= shopItemsSN[i][j]) {
+                        if (j < shopItemsStandard[i] && shopItemsN[i][j] <= shopItemsSN[i][j]) {
                             if (shopItemsN[i][j] < shopItemsSN[i][j] && System.currentTimeMillis() - shopItemsRestock[i][j] > restockTimeItem(shopItems[i][j])) {
                                 shopItemsN[i][j] += 1;
-                                shopItemsDelay[i][j] = 1;
                                 shopItemsDelay[i][j] = 0;
-                                DidUpdate = true;
+                                shopUpdated = true;
                                 shopItemsRestock[i][j] = System.currentTimeMillis();
                             }
                         } else if (shopItemsDelay[i][j] >= SPECIAL_DELAY) {
                             DiscountItem(i, j);
                             shopItemsDelay[i][j] = 0;
-                            DidUpdate = true;
+                            shopUpdated = true;
                         }
-                        refreshshop(i);
                     }
                     shopItemsDelay[i][j]++;
                 }
+            }
+            if (shopUpdated) {
+                refreshshop(i);
             }
         }
     }
@@ -114,6 +115,7 @@ public class ShopHandler {
         shopItems[shopID][ArrayID] = 0;
         shopItemsN[shopID][ArrayID] = 0;
         shopItemsDelay[shopID][ArrayID] = 0;
+        shopItemsRestock[shopID][ArrayID] = 0;
     }
 
     public void loadShops() {
@@ -294,7 +296,12 @@ public class ShopHandler {
         item_id++;
         for (int j = 0; j < MAX_SHOP_ITEMS; j++) {
             if (shopItems[shop_id][j] == item_id) {
+                boolean wasAtOrAboveMax = shopItemsN[shop_id][j] >= shopItemsSN[shop_id][j];
                 shopItemsN[shop_id][j] -= amount;
+                if (wasAtOrAboveMax && shopItemsN[shop_id][j] < shopItemsSN[shop_id][j]) {
+                    shopItemsRestock[shop_id][j] = System.currentTimeMillis();
+                    shopItemsDelay[shop_id][j] = 0;
+                }
             }
         }
         refreshshop(shop_id);

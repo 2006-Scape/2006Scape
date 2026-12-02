@@ -468,12 +468,6 @@ public class Commands implements PacketType {
                 }
                 player.getPacketSender().showInterface(8134);
                 break;
-            case "randomtoggle":
-            case "togglerandom":
-            case "random":
-                player.randomEventsEnabled = !player.randomEventsEnabled;
-                player.getPacketSender().sendMessage("You will " + (player.randomEventsEnabled ? "now" : "no longer") + " receieve random events.");
-                break;
             case "debug":
             case "debugmode":
                 player.debugMode = !player.debugMode;

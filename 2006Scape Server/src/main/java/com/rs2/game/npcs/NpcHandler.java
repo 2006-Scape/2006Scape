@@ -7,6 +7,8 @@ import com.rs2.GameEngine;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
+import com.rs2.event.impl.NpcDeathEvent;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.StaticItemList;
 import com.rs2.game.content.combat.AttackType;
 import com.rs2.game.content.combat.CombatConstants;
@@ -16,9 +18,6 @@ import com.rs2.game.content.combat.npcs.NpcEmotes;
 import com.rs2.game.content.minigames.FightCaves;
 import com.rs2.game.content.minigames.PestControl;
 import com.rs2.game.content.music.sound.CombatSounds;
-import com.rs2.game.content.randomevents.FreakyForester;
-import com.rs2.game.content.randomevents.RandomEventHandler;
-import com.rs2.game.content.randomevents.RiverTroll;
 import com.rs2.game.npcs.drops.ItemDrop;
 import com.rs2.game.npcs.drops.NPCDropsHandler;
 import com.rs2.game.npcs.impl.Pets;
@@ -260,6 +259,12 @@ public class NpcHandler {
     public static void spawnNpc(Player client, int npcType, int x, int y,
                                 int heightLevel, int WalkingType, int HP, int maxHit, int attack,
                                 int defence, boolean attackPlayer, boolean headIcon) {
+        spawnNpcReturn(client, npcType, x, y, heightLevel, WalkingType, HP, maxHit, attack, defence, attackPlayer, headIcon);
+    }
+
+    public static Npc spawnNpcReturn(Player client, int npcType, int x, int y,
+                                     int heightLevel, int WalkingType, int HP, int maxHit, int attack,
+                                     int defence, boolean attackPlayer, boolean headIcon) {
         // first, search for a free slot
         int slot = -1;
         for (int i = 1; i < MAX_NPCS; i++) {
@@ -270,7 +275,7 @@ public class NpcHandler {
         }
         if (slot == -1) {
             // System.out.println("No Free Slot");
-            return; // no free slot found
+            return null; // no free slot found
         }
         Npc newNPC = new Npc(slot, npcType);
         newNPC.absX = x;
@@ -304,6 +309,7 @@ public class NpcHandler {
             }
         }
         npcs[slot] = newNPC;
+        return newNPC;
     }
 
     public void spawnNpc2(int npcType, int x, int y, int heightLevel, int WalkingType, int HP, int maxHit, int attack, int defence, boolean attackPlayer) {
@@ -594,7 +600,7 @@ public class NpcHandler {
                     npcs[i].underAttackBy = 0;
                 }
 
-                if (Player.postNpcTick(i, npcs[i])) {
+                if (Player.postNpcTick(i, npcs[i]) || npcs[i] == null) {
                     continue;
                 }
 
@@ -846,26 +852,11 @@ public class NpcHandler {
                             player.getPacketSender().sendMessage(
                                     "You have defeated the tree spirit.");
                         }
-                        if (npcs[i].npcType > BAT && npcs[i].npcType < ZOMBIE_419) {
-                            player.golemSpawned = false;
-                        }
-                        if (npcs[i].npcType == COUNT_DRAYNOR && player.vampSlayer == 2) {
+                        if (npcs[i].npcType == COUNT_DRAYNOR && player != null && player.vampSlayer == 2) {
                             com.rs2.game.content.quests.QuestRewards.vampFinish(player);
                         }
-                        if (npcs[i].npcType > BIG_FISH && npcs[i].npcType < COW_397) {
-                            RiverTroll.hasRiverTroll = false;
-                        }
-                        if (npcs[i].npcType > ROCK_GOLEM_418 && npcs[i].npcType < SHADE) {
-                            player.zombieSpawned = false;
-                        }
-                        if (npcs[i].npcType > ZOMBIE_424 && npcs[i].npcType < WATCHMAN_431) {
-                            player.shadeSpawned = false;
-                        }
-                        if (npcs[i].npcType > CAPN_IZZY_NOBEARD && npcs[i].npcType < GOBLIN_444) {
-                            player.treeSpiritSpawned = false;
-                        }
-                        if (npcs[i].npcType > PHEASANT_2462 && npcs[i].npcType < FROG_2469) {
-                            player.chickenSpawned = false;
+                        if (player != null) {
+                            player.post(new NpcDeathEvent(npcs[i].npcType, i, npcs[i]));
                         }
                         npcs[i].absX = npcs[i].makeX;
                         npcs[i].absY = npcs[i].makeY;
@@ -1057,19 +1048,9 @@ public class NpcHandler {
             }
             switch (npcs[i].npcType) {
                 case PHEASANT:
-                    FreakyForester.killedPheasant(c, 0);
-                    GameEngine.itemHandler.createGroundItem(c, StaticItemList.RAW_PHEASANT, npcs[i].absX, npcs[i].absY, 1, c.playerId);
-                    break;
                 case PHEASANT_2460:
-                    FreakyForester.killedPheasant(c, 1);
-                    GameEngine.itemHandler.createGroundItem(c, StaticItemList.RAW_PHEASANT, npcs[i].absX, npcs[i].absY, 1, c.playerId);
-                    break;
                 case PHEASANT_2461:
-                    FreakyForester.killedPheasant(c, 2);
-                    GameEngine.itemHandler.createGroundItem(c, StaticItemList.RAW_PHEASANT, npcs[i].absX, npcs[i].absY, 1, c.playerId);
-                    break;
                 case PHEASANT_2462:
-                    FreakyForester.killedPheasant(c, 3);
                     GameEngine.itemHandler.createGroundItem(c, StaticItemList.RAW_PHEASANT, npcs[i].absX, npcs[i].absY, 1, c.playerId);
                     break;
                 case SKELETON_92:
@@ -1146,7 +1127,7 @@ public class NpcHandler {
     public void resetEvent(int i) {
         Player c = (Client) PlayerHandler.players[npcs[i].killedBy];
         if (c != null) {
-            RandomEventHandler.addRandom(c);
+            c.post(new RandomActionEvent("general"));
         }
     }
 

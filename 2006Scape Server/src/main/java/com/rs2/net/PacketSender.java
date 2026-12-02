@@ -3,6 +3,7 @@ package com.rs2.net;
 import java.text.DecimalFormat;
 import com.rs2.Connection;
 import com.rs2.Constants;
+import com.rs2.game.content.music.Music;
 import com.rs2.GameEngine;
 import com.rs2.game.content.combat.magic.MagicTeleports;
 import com.rs2.game.content.quests.QuestAssistant;
@@ -144,13 +145,10 @@ public class PacketSender {
 		if (player.inWild()) {
 			player.wildernessWarning = true;
 		}
-		if (player.splitChat) {
-			player.getPacketSender().sendConfig(502, 1);
-			player.getPacketSender().sendConfig(287, 1);
-		} else {
-			player.getPacketSender().sendConfig(502, 0);
-			player.getPacketSender().sendConfig(287, 0);
-		}
+		player.getPacketSender().sendConfig(170, player.mouseButton ? 1 : 0);
+		player.getPacketSender().sendConfig(171, player.chatEffects ? 0 : 1);
+		player.getPacketSender().sendConfig(287, player.splitChat ? 1 : 0);
+		player.getPacketSender().sendConfig(427, player.acceptAid ? 1 : 0);
 		if (player.isRunning2) {
 			player.getPacketSender().sendConfig(504, 1);
 			player.getPacketSender().sendConfig(173, 1);
@@ -158,7 +156,12 @@ public class PacketSender {
 			player.getPacketSender().sendConfig(504, 0);
 			player.getPacketSender().sendConfig(173, 0);
 		}
-		player.getPlayList().fixAllColors();
+		player.getPacketSender().sendConfig(168, player.musicOn ? player.musicVolumeLevel : 4);
+		player.getPacketSender().sendConfig(169, player.soundOn ? player.soundVolumeLevel : 4);
+		player.getPlayList().sendMusicConfigs();
+		if (Constants.SOUND) {
+			Music.playMusic(player);
+		}
 		player.getPlayerAction().setAction(false);
 		player.getPlayerAction().canWalk(true);
 		player.getPlayerAssistant().handleWeaponStyle();
@@ -1118,11 +1121,14 @@ public class PacketSender {
 	 */
 
 	public PacketSender sendSong(int id) {
-		if (player.getOutStream() == null)
+		if (player == null || player.getOutStream() == null)
 			return this;
-		if (player != null && id != -1) {
+		if (!player.musicOn && id != -1)
+			return this;
+		if (id != -1) {
 			player.getOutStream().createFrame(74);
 			player.getOutStream().writeWordBigEndian(id);
+			player.flushOutStream();
 		}
 		return this;
 	}
@@ -1148,17 +1154,7 @@ public class PacketSender {
 	 */
 
 	public PacketSender sendSound(int id, int type, int delay, int volume) {
-		if (player.getOutStream() == null)
-			return this;
-		if (player != null && id != -1) {
-			player.getOutStream().createFrame(174);
-			player.getOutStream().writeWord(id);
-			player.getOutStream().writeByte(type);
-			player.getOutStream().writeWord(delay);
-			player.getOutStream().writeWord(volume);
-			player.flushOutStream();
-		}
-		return this;
+		return sendSound(id, volume, delay);
 	}
 
 	/**

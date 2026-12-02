@@ -240,7 +240,7 @@ public class ClickNPC implements PacketType {
 			player.npcClickIndex = packet.readSignedWordBigEndian();
 			NpcInteraction.handle(player, 1, npc -> {
 				player.getNpcs().firstClickNpc(player.npcType);
-				player.post(new NpcFirstClickEvent(player.npcType, player.npcClickIndex));
+				player.post(new NpcFirstClickEvent(player.npcType, npc.npcId));
 			});
 			break;
 

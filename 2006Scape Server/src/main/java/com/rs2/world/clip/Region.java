@@ -97,6 +97,24 @@ public class Region {
 	    return false;
 	}
 
+	/**
+	 * Returns true if a static scenery object (type >= 9, excluding ground decorations)
+	 * occupies the given tile.
+	 */
+	public static boolean hasSceneryObject(int x, int y, int z) {
+		Region r = getRegion(x, y);
+		if (r == null) {
+			return false;
+		}
+		for (Objects o : r.realObjects) {
+			if (o.objectX == x && o.objectY == y && o.objectHeight == z
+					&& o.objectType >= 9 && o.objectType != 22) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private void addClip(int x, int y, int height, int shift) {
 		int regionAbsX = (id >> 8) * 64;
 		int regionAbsY = (id & 0xff) * 64;

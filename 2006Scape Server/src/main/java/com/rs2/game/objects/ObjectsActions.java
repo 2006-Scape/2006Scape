@@ -13,7 +13,6 @@ import com.rs2.game.content.minigames.castlewars.CastleWarObjects;
 import com.rs2.game.content.minigames.castlewars.CastleWars;
 import com.rs2.game.content.quests.QuestRewards;
 import com.rs2.game.content.random.PartyRoom;
-import com.rs2.game.content.randomevents.FreakyForester;
 import com.rs2.game.content.skills.agility.AgilityShortcut;
 import com.rs2.game.content.skills.core.Mining;
 import com.rs2.game.content.skills.crafting.Spinning;
@@ -2243,14 +2242,6 @@ public class ObjectsActions {
                 // Sailing.startTravel(c, 15);
                 player.getPlayerAssistant().movePlayer(3041, 3202, 0);
                 player.getDialogueHandler().sendStatement("You arrive safely.");
-                break;
-
-            case 8972:
-                if (!player.canLeaveArea) {
-                    player.getDialogueHandler().sendDialogues(3, 2458);
-                } else {
-                    FreakyForester.leaveArea(player);
-                }
                 break;
 
             case 1765://down

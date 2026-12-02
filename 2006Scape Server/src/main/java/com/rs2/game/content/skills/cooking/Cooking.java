@@ -7,7 +7,7 @@ import com.rs2.event.CycleEventHandler;
 import com.rs2.game.content.StaticItemList;
 import com.rs2.game.content.StaticObjectList;
 import com.rs2.game.content.music.sound.SoundList;
-import com.rs2.game.content.randomevents.RandomEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.items.ItemConstants;
@@ -199,7 +199,7 @@ public class Cooking extends SkillHandler {
         final CookingItems item = forId(itemId);
         if (item != null) {
             setCooking(player, true);
-            RandomEventHandler.addRandom(player);
+            player.post(new RandomActionEvent("general"));
             player.getPacketSender().closeAllWindows();
             player.doAmount = amount;
             if (player.doAmount > player.getItemAssistant().getItemAmount(itemId)) {

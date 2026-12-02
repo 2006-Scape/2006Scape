@@ -9,7 +9,6 @@ import com.rs2.game.content.combat.prayer.ActivatePrayers;
 import com.rs2.game.content.music.sound.SoundList;
 import com.rs2.game.content.quests.QuestAssistant;
 import com.rs2.game.content.random.PartyRoom;
-import com.rs2.game.content.randomevents.SandwhichLady;
 import com.rs2.game.content.skills.cooking.Cooking;
 import com.rs2.game.content.skills.cooking.CookingTutorialIsland;
 import com.rs2.game.content.skills.cooking.DairyChurn;
@@ -28,7 +27,6 @@ import com.rs2.game.dialogues.DialogueOptions;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.items.GameItem;
 import com.rs2.game.items.impl.EnchantStaff;
-import com.rs2.game.items.impl.ExperienceLamp;
 import com.rs2.game.objects.impl.Climbing;
 import com.rs2.game.players.Client;
 import com.rs2.game.players.Player;
@@ -65,10 +63,8 @@ public class ClickingButtons implements PacketType {
 		QuestAssistant.questButtons(player, actionButtonId);
 		LogCutting.handleClick(player, actionButtonId);
 		Smelting.getBar(player, actionButtonId);
-		ExperienceLamp.buttons(player, actionButtonId);
 		Herblore.handleHerbloreButtons(player, actionButtonId);
 		LeatherMaking.craftLeather(player, actionButtonId);
-		SandwhichLady.handleOptions(player, actionButtonId);
 		SilverCrafting.makeSilver(player, actionButtonId, 0);
 		Climbing.handleLadderButtons(player, actionButtonId);
 		Specials.specialClicking(player, actionButtonId);
@@ -79,9 +75,7 @@ public class ClickingButtons implements PacketType {
 		if (EnchantStaff.staffButtons(player, actionButtonId)) {
 			return;
 		}
-		if (player.musicOn) {
-			player.getPlayList().handleButton(actionButtonId);
-		}
+		player.getPlayList().handleButton(actionButtonId);
 
 		for (tanningData t : tanningData.values()) {
 			if (actionButtonId == t.getButtonId(actionButtonId)) {
@@ -1360,40 +1354,6 @@ public class ClickingButtons implements PacketType {
 						"Waiting for other player...", 3535);
 			}
 
-			break;
-		/* Player Options */
-		case 74176:
-			if (!player.mouseButton) {
-				player.mouseButton = true;
-				player.getPacketSender().sendConfig(500, 1);
-				player.getPacketSender().sendConfig(170, 1);
-			} else if (player.mouseButton) {
-				player.mouseButton = false;
-				player.getPacketSender().sendConfig(500, 0);
-				player.getPacketSender().sendConfig(170, 0);
-			}
-			break;
-		case 74180:
-			if (!player.chatEffects) {
-				player.chatEffects = true;
-				player.getPacketSender().sendConfig(501, 1);
-				player.getPacketSender().sendConfig(171, 0);
-			} else {
-				player.chatEffects = false;
-				player.getPacketSender().sendConfig(501, 0);
-				player.getPacketSender().sendConfig(171, 1);
-			}
-			break;
-		case 74188:
-			if (!player.acceptAid) {
-				player.acceptAid = true;
-				player.getPacketSender().sendConfig(503, 1);
-				player.getPacketSender().sendConfig(427, 1);
-			} else {
-				player.acceptAid = false;
-				player.getPacketSender().sendConfig(503, 0);
-				player.getPacketSender().sendConfig(427, 0);
-			}
 			break;
 		case 74192:
 			if (!player.isRunning2) {

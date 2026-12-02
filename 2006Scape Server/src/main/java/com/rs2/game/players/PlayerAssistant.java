@@ -16,7 +16,7 @@ import com.rs2.game.content.minigames.FightPits;
 import com.rs2.game.content.minigames.PestControl;
 import com.rs2.game.content.minigames.castlewars.CastleWars;
 import com.rs2.game.content.music.sound.SoundList;
-import com.rs2.game.content.randomevents.RandomEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.skills.SkillData;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.items.DeprecatedItems;
@@ -1220,7 +1220,7 @@ public class PlayerAssistant {
 				addSkillXP(31, 6);
 				player.getPacketSender().sendSound(
 						SoundList.LOW_ALCHEMY, 100, 0);
-				RandomEventHandler.addRandom(player);
+				player.post(new RandomActionEvent("general"));
 				refreshSkill(6);
 			}
 			break;
@@ -1285,7 +1285,7 @@ public class PlayerAssistant {
 				player.gfx100(MagicData.MAGIC_SPELLS[50][3]);
 				player.alchDelay = System.currentTimeMillis();
 				player.getPacketSender().sendShowTab(6);
-				RandomEventHandler.addRandom(player);
+				player.post(new RandomActionEvent("general"));
 				addSkillXP(65, 6);
 				player.getPacketSender().sendSound(
 						SoundList.HIGH_ALCHEMY, 100, 0);

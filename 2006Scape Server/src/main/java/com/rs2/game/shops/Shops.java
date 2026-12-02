@@ -2,7 +2,6 @@ package com.rs2.game.shops;
 
 import java.util.HashMap;
 
-import com.rs2.game.content.randomevents.RandomEventHandler;
 import com.rs2.game.players.Player;
 import static com.rs2.game.content.StaticNpcList.*;
 
@@ -16,7 +15,7 @@ public class Shops {
 	public enum Shop {
 		SHOP1(DAVON, 2), SHOP2(LOWE, 3), SHOP3(HICKTON, 4), SHOP4(DALLDAV, 5),
 		SHOP5(SQUIRE_3796, 6), SHOP6(BRIAN_1860, 7), SHOP7(BRIAN, 9), SHOP8(CANDLE_MAKER, 10),
-		SHOP9(WAYNE, 11), SHOP10(THESSALIA, 12), SHOP11(FANCY_DRESS_SHOP_OWNER, 13), SHOP12(ROMETTI, 14),
+		SHOP9(WAYNE, 11), SHOP11(FANCY_DRESS_SHOP_OWNER, 13), SHOP12(ROMETTI, 14),
 		SHOP13(YRSA, 15), SHOP14(BARKER, 16), SHOP15(ORONWEN, 17), SHOP16(MIKE, 18),
 		SHOP17(AGMUNDI, 19), SHOP18(VERMUNDI, 20), SHOP19(HUDO, 21), SHOP20(HECKEL_FUNCH, 22),
 		SHOP21(FRENITA, 23), SHOP22(DOMMIK, 24), SHOP23(ROMMIK, 25), SHOP24(VANESSA, 26),
@@ -98,7 +97,6 @@ public class Shops {
 			return;
 		if (npcClickId == shops.getNpc()) {
 			c.getShopAssistant().openShop(shops.getShop());
-			RandomEventHandler.addRandom(c);
 		}
 	}
 	

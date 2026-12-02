@@ -2,7 +2,7 @@ package com.rs2.game.content.skills.cooking;
 
 import com.rs2.Constants;
 import com.rs2.game.content.StaticItemList;
-import com.rs2.game.content.randomevents.RandomEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.players.Player;
 
@@ -107,7 +107,7 @@ public class Potatoes extends SkillHandler {
                 c.getPacketSender().sendMessage("You put the topping on.");
                 c.getItemAssistant().addItem(potato.getNewPotatoID(), 1);
                 c.getPlayerAssistant().addSkillXP(potato.getXP(), Constants.COOKING);
-                RandomEventHandler.addRandom(c);
+                c.post(new RandomActionEvent("general"));
             } else {
                 c.getPacketSender().sendMessage("You need a cooking level of " + potato.getReq() + " to make this potato.");
             }

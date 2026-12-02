@@ -13,7 +13,6 @@ import com.rs2.game.content.skills.herblore.Herblore;
 import com.rs2.game.content.skills.prayer.Prayer;
 import com.rs2.game.content.skills.woodcutting.BirdNest;
 import com.rs2.game.items.DeprecatedItems;
-import com.rs2.game.items.impl.ExperienceLamp;
 import com.rs2.game.items.impl.Flowers;
 import com.rs2.game.items.impl.GodBooks;
 import com.rs2.game.players.Player;
@@ -141,11 +140,6 @@ public class ClickItem implements PacketType {
 		case 1971:
 			Kebabs.eat(player, itemSlot);
 			break;
-
-		case 2528:
-		case 4447:
-			ExperienceLamp.rubLamp(player, itemId);
-			break;
 			
 		case 2677:
 			if (Constants.CLUES_ENABLED) {
@@ -185,10 +179,6 @@ public class ClickItem implements PacketType {
 			player.getItemAssistant().addItem(3690, 1);
 			player.getPlayerAssistant().startTeleport(2661, 3310, 0, "modern");
 			break;
-
-		// case 2528:
-		// ExperienceLamp.showInterface(c);
-		// break;
 
 		case 5070:
 			if (player.getItemAssistant().freeSlots() >= 2) {

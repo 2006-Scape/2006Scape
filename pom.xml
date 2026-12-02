@@ -9,6 +9,11 @@
     <packaging>pom</packaging>
     <version>1.0</version>
 
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    </properties>
+
     <modules>
         <module>2006Scape Client</module>
         <module>2006Scape Server</module>

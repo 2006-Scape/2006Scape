@@ -215,10 +215,8 @@ public final class DesktopHooks {
     public static Synthesizer synthesizer = null;
     public static Sequence sequence = null;
 
-    public static void playSignlinkMidi(String location, int midiVolume) {
-        music = null;
-        synthesizer = null;
-        sequence = null;
+    public static synchronized void playSignlinkMidi(String location, int midiVolume) {
+        stopSignlinkMidi();
         File midiFile = new File(location);
         try {
             sequence = MidiSystem.getSequence(midiFile);
@@ -257,12 +255,13 @@ public final class DesktopHooks {
         }
         int CHANGE_VOLUME = 7;
         if (synthesizer.getDefaultSoundbank() == null) {
-            try {
+            try (javax.sound.midi.Receiver receiver = MidiSystem.getReceiver()) {
                 ShortMessage volumeMessage = new ShortMessage();
                 for (int i = 0; i < 16; i++) {
                     volumeMessage.setMessage(ShortMessage.CONTROL_CHANGE, i, CHANGE_VOLUME, midiVolume);
+                    receiver.send(volumeMessage, -1);
                     volumeMessage.setMessage(ShortMessage.CONTROL_CHANGE, i, 39, midiVolume);
-                    MidiSystem.getReceiver().send(volumeMessage, -1);
+                    receiver.send(volumeMessage, -1);
                 }
             } catch (Exception e) {
                 e.printStackTrace();
@@ -283,14 +282,23 @@ public final class DesktopHooks {
         return true;
     }
 
-    public static void stopSignlinkMidi() {
+    public static synchronized void stopSignlinkMidi() {
         if (music != null) {
             try {
-                music.stop();
+                if (music.isRunning()) {
+                    music.stop();
+                }
                 music.close();
             } catch (Exception ignored) {}
             music = null;
         }
+        if (synthesizer != null) {
+            try {
+                synthesizer.close();
+            } catch (Exception ignored) {}
+            synthesizer = null;
+        }
+        sequence = null;
     }
 
     public static void showKeyboard() {}

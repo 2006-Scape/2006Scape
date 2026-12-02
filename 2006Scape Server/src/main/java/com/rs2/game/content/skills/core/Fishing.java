@@ -4,8 +4,7 @@ import com.rs2.Constants;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
-import com.rs2.game.content.randomevents.RandomEventHandler;
-import com.rs2.game.content.randomevents.RiverTroll;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.players.Player;
@@ -17,12 +16,7 @@ import static com.rs2.game.content.StaticNpcList.*;
 public class Fishing extends SkillHandler {
 
     public static void randomEvents(Player client) {
-        if (Misc.random(350) == 5) {
-            RiverTroll.spawnRiverTroll(client);
-        }
-        if (RiverTroll.hasRiverTroll == false) {
-            RandomEventHandler.addRandom(client);
-        }
+        client.post(new RandomActionEvent("fishing"));
     }
 
     /**

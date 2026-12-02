@@ -6,8 +6,6 @@ import com.rs2.game.bots.Bot;
 import com.rs2.game.bots.BotHandler;
 import com.rs2.game.content.quests.QuestAssistant;
 import com.rs2.game.content.quests.QuestRewards;
-import com.rs2.game.content.randomevents.FreakyForester;
-import com.rs2.game.content.randomevents.RandomEventHandler;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.content.skills.farming.Farmers;
 import com.rs2.game.content.skills.slayer.Slayer;
@@ -58,35 +56,6 @@ public class DialogueHandler {
 				sendOption("I would like to reset my barrows brothers.",
 						"I would like to fix all my barrows");
 				player.dialogueAction = 8;
-				break;
-
-			case 2:
-				if (player.canLeaveArea) {
-					sendNpcChat2(
-							"Just step through the glowing portal when you're ready",
-							"to leave, and I'll ensure you get a nice reward.",
-							player.talkingNpc, "Freaky Forester");
-					player.getItemAssistant().deleteItem(6178, player.getItemAssistant().getItemSlot(6178), player.getItemAssistant().getItemAmount(6178));
-				} else if (FreakyForester.hasKilledPheasant(player)
-						&& player.getItemAssistant().playerHasItem(6178, 1)) {
-					sendNpcChat1(
-							"Thank you. I take that pheasant, you can leave now.",
-							player.talkingNpc, "Freaky Forester");
-					player.canLeaveArea = true;
-					player.getItemAssistant().deleteItem(6178, player.getItemAssistant().getItemSlot(6178), player.getItemAssistant().getItemAmount(6178));
-				} else {
-					sendNpcChat2("Hello there mate. Can you please kill a "
-									+ FreakyForester.getPheasant(player) + " and",
-							"bring it back to me and I shall let you leave.",
-							player.talkingNpc, "Freaky Forester");
-				}
-				player.nextChat = 0;
-				break;// go to where they appear or whatever
-
-			case 3:
-				sendNpcChat1("Come back mate! You can't leave yet!",
-						player.talkingNpc, "Freaky Forester");
-				player.nextChat = 0;
 				break;
 
 			case 4:
@@ -4294,81 +4263,9 @@ public class DialogueHandler {
 					if (shop != null) {
 						if (shop.getNpc() == player.talkingNpc) {
 							player.getShopAssistant().openShop(shop.getShop());
-							RandomEventHandler.addRandom(player);
 							player.nextChat = 0;
 						}
 					}
-				}
-				break;
-
-			case 1329:
-				sendNpcChat2("Hello " + Misc.capitalize(player.playerName) + ".",
-						"Are you interested in buying anything?",
-						player.talkingNpc,
-						NpcHandler.getNpcListName(player.talkingNpc));
-				player.nextChat = 1330;
-				break;
-
-			case 1330:
-				sendOption("Yes please.", "No Thanks.",
-						"I have a frog token I would like to exchange.");
-				player.dialogueAction = 148;
-				break;
-
-			case 1331:
-				sendPlayerChat("No thanks.");
-				player.nextChat = 0;
-				break;
-
-			case 1332:
-				sendPlayerChat("Yes please.");
-				player.nextChat = 1334;
-				break;
-
-			case 1333:
-				sendOption("A frog mask please!", "A frog outfit, please!");
-				player.dialogueAction = 149;
-				break;
-
-			case 1334:
-				player.getShopAssistant().openShop(12);
-				RandomEventHandler.addRandom(player);
-				break;
-
-			case 1335:
-				if (player.getItemAssistant().playerHasItem(6183, 1)) {
-					sendPlayerChat("A frog mask please!");
-					player.getItemAssistant().deleteItem(6183, 1);
-					player.getItemAssistant().addOrDropItem(6188, 1);
-					player.nextChat = 0;
-				} else {
-					sendNpcChat1("You don't have any frog tokens.",
-							player.talkingNpc,
-							NpcHandler.getNpcListName(player.talkingNpc));
-					player.nextChat = 0;
-				}
-				break;
-
-			case 1336:
-				if (player.getItemAssistant().playerHasItem(6183, 1)
-						&& player.playerAppearance[0] == 0) {
-					sendPlayerChat("A frog prince outfit, please!");
-					player.getItemAssistant().deleteItem(6183, 1);
-					player.getItemAssistant().addOrDropItem(6184, 1);
-					player.getItemAssistant().addOrDropItem(6185, 1);
-					player.nextChat = 0;
-				} else if (player.getItemAssistant().playerHasItem(6183, 1)
-						&& player.playerAppearance[0] == 1) {
-					sendPlayerChat("A frog princess outfit, please!");
-					player.getItemAssistant().deleteItem(6183, 1);
-					player.getItemAssistant().addOrDropItem(6186, 1);
-					player.getItemAssistant().addOrDropItem(6187, 1);
-					player.nextChat = 0;
-				} else {
-					sendNpcChat1("You don't have any frog tokens.",
-							player.talkingNpc,
-							NpcHandler.getNpcListName(player.talkingNpc));
-					player.nextChat = 0;
 				}
 				break;
 
@@ -4698,7 +4595,6 @@ public class DialogueHandler {
 				} else if (player.npcType == 536) {
 					player.getShopAssistant().openShop(125);
 				}
-				RandomEventHandler.addRandom(player);
 				player.nextChat = 0;
 				break;
 

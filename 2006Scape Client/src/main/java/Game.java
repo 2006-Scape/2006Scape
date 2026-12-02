@@ -195,7 +195,7 @@ public class Game extends RSApplet {
 			onDemandFetcher.method558(2, nextSong);
 			musicVolume2 = volume;
 			anInt139 = -1;
-			aBoolean995 = true;
+			aBoolean995 = !loggedIn || variousSettings[19] == 1;
 			anInt116 = i_30_;
 		}
 	}
@@ -206,7 +206,7 @@ public class Game extends RSApplet {
 			onDemandFetcher.method558(2, nextSong);
 			musicVolume2 = i;
 			anInt139 = -1;
-			aBoolean995 = true;
+			aBoolean995 = bool && (!loggedIn || variousSettings[19] == 1);
 		    anInt116 = -1;
 		}
 	}
@@ -1430,6 +1430,13 @@ public class Game extends RSApplet {
 	}
 
 	public void method33(int i) {
+		if (i == 19 && aClass56_749 != null) {
+			boolean loop = !loggedIn || variousSettings[19] == 1;
+			aBoolean995 = loop;
+			aBoolean475 = loop;
+			boolean restartIfStopped = loop && loggedIn && musicVolume != 0 && currentSong != -1 && previousSong == 0;
+			aClass56_749.setLoop(loop, restartIfStopped);
+		}
 		int action = Varp.cache[i].anInt709;
 		if (action == 0) {
 			return;
@@ -1472,7 +1479,7 @@ public class Game extends RSApplet {
 						previousSong = 0;
 					}
 				} else {
-					method56(volume, false, currentSong);
+					method56(volume, true, currentSong);
 					previousSong = 0;//TODO temp music
 				}
 				musicVolume = volume;
@@ -6309,6 +6316,8 @@ public class Game extends RSApplet {
 				super.awtFocus = true;
 				aBoolean954 = true;
 				loggedIn = true;
+				method55(false);
+				currentSong = -1;
 				stream.currentOffset = 0;
 				inStream.currentOffset = 0;
 				pktType = -1;
@@ -6671,7 +6680,7 @@ public class Game extends RSApplet {
 		if (!flag1) {
 			if (flag) {
 				int i5 = 100;
-				for (int k5 = 1; k5 < 2; k5++) {
+				for (int k5 = 1; k5 < 11; k5++) {
 					for (int i6 = k2 - k5; i6 <= k2 + k5; i6++) {
 						for (int l6 = i2 - k5; l6 <= i2 + k5; l6++) {
 							if (i6 >= 0 && l6 >= 0 && i6 < 104 && l6 < 104 && anIntArrayArray825[i6][l6] < i5) {
@@ -7123,7 +7132,7 @@ public class Game extends RSApplet {
 			if (previousSong < 0)
 				previousSong = 0;
 			if (previousSong == 0 && musicVolume != 0 && currentSong != -1) {
-				method56(musicVolume, false, currentSong);
+				method56(musicVolume, true, currentSong);
 			}
 		}
 	}

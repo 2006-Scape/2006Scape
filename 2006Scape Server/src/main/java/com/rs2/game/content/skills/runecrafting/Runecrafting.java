@@ -2,7 +2,7 @@ package com.rs2.game.content.skills.runecrafting;
 
 import com.rs2.Constants;
 import com.rs2.game.content.music.sound.SoundList;
-import com.rs2.game.content.randomevents.RandomEventHandler;
+import com.rs2.event.impl.RandomActionEvent;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.players.Player;
 
@@ -150,7 +150,7 @@ public class Runecrafting {
 	public boolean craftRunes(int obj) {
 		Altar_Data ad = forObj(obj);
 		if (ad != null) {
-			RandomEventHandler.addRandom(c);
+			c.post(new RandomActionEvent("general"));
 			if (!SkillHandler.RUNECRAFTING) {
 				c.getPacketSender().sendMessage("This skill is currently disabled.");
 				return false;
