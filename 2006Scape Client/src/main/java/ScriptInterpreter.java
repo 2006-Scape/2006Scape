@@ -745,6 +745,9 @@ public class ScriptInterpreter {
         if (expr.matches("^0[xX][0-9a-fA-F]+$")) {
             return (int) Long.parseLong(expr.substring(2), 16);
         }
+        if (expr.matches("^-?\\d+[lL]$")) {
+            return Long.parseLong(expr.substring(0, expr.length() - 1));
+        }
         if (expr.matches("^-?\\d+$")) {
             try {
                 return Integer.parseInt(expr);
