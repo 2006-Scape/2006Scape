@@ -105,4 +105,32 @@ public class ScriptInterpreterTest {
         assertTrue(map.containsKey("cow"));
         assertEquals("hide", env.invoke("mapLookup", map, "cow"));
     }
+
+    @Test
+    public void evaluatesTernaryModuloConstructorsAndIndexing() {
+        String src =
+            "int runCalc(int x) {\n" +
+            "    int val = x > 5 ? x * 2 : x + 10;\n" +
+            "    val *= 2;\n" +
+            "    val /= 4;\n" +
+            "    val %= 7;\n" +
+            "    return val;\n" +
+            "}\n" +
+            "String testContainersAndIndexing() {\n" +
+            "    List items = [10, 20, 30];\n" +
+            "    items[1] = 25;\n" +
+            "    Map m = new HashMap();\n" +
+            "    m[\"key\"] = \"hello\";\n" +
+            "    StringBuilder sb = new StringBuilder();\n" +
+            "    sb.append(m[\"key\"]).append(\" (\").append(items[1]).append(\")-\").append(17 % 5);\n" +
+            "    return sb.toString();\n" +
+            "}\n";
+
+        ScriptInterpreter.Environment env = ScriptInterpreter.compile(src);
+        // x = 6 -> 12 * 2 = 24 / 4 = 6 % 7 = 6
+        assertEquals(6, ((Number) env.invoke("runCalc", 6)).intValue());
+        // x = 3 -> 13 * 2 = 26 / 4 = 6 % 7 = 6
+        assertEquals(6, ((Number) env.invoke("runCalc", 3)).intValue());
+        assertEquals("hello (25)-2", env.invoke("testContainersAndIndexing"));
+    }
 }
