@@ -136,27 +136,45 @@ public class PluginManager {
             plugins.add(plugin);
         }
 
-        // Load saved enabled state or default
+        applyConfigToPlugin(plugin, true);
+    }
+
+    private void applyConfigToPlugin(ClientPlugin plugin, boolean startIfEnabled) {
         String key = "plugin." + plugin.getName().replace(' ', '_') + ".enabled";
+        boolean wasEnabled = plugin.isEnabled();
         boolean enabled = Boolean.parseBoolean(configProps.getProperty(key, String.valueOf(plugin.isEnabledByDefault())));
         plugin.setEnabled(enabled);
 
-        // Load saved config items
         for (PluginConfigItem item : plugin.getConfigItems()) {
             String propKey = "config." + plugin.getName().replace(' ', '_') + "." + item.getKey();
             if (configProps.containsKey(propKey)) {
-                String valStr = configProps.getProperty(propKey);
-                applyConfigValue(plugin, item, valStr);
+                applyConfigValue(plugin, item, configProps.getProperty(propKey));
             }
         }
 
-        if (enabled) {
+        if (enabled && (!wasEnabled || startIfEnabled)) {
             try {
                 plugin.onStart(context);
             } catch (Throwable t) {
                 System.err.println("Error starting plugin " + plugin.getName() + ": " + t.getMessage());
             }
+        } else if (!enabled && wasEnabled) {
+            try {
+                plugin.onStop();
+            } catch (Throwable ignored) {}
         }
+    }
+
+    public synchronized void reloadStorage() {
+        configProps.clear();
+        loadConfig();
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (!(p instanceof ScriptInterpreter.InterpretedPlugin)) {
+                applyConfigToPlugin(p, false);
+            }
+        }
+        reloadExternal();
     }
 
     public synchronized void registerScript(ClientScript script) {
@@ -353,6 +371,8 @@ public class PluginManager {
             parseConfigLines(webCfg);
             return;
         }
+        // Seed web localStorage config on first boot so the Storage editor sees plugin_config.ini
+        saveConfig();
         if (!configFile.exists()) return;
         try (FileInputStream fis = new FileInputStream(configFile);
              java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(fis, java.nio.charset.StandardCharsets.UTF_8))) {
