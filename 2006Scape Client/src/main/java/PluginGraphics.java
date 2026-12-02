@@ -237,6 +237,85 @@ public class PluginGraphics {
     }
 
     /**
+     * Renders pre-computed ground item tile batches in compiled Java, avoiding per-frame
+     * script loop and reflection overhead (critical for TeaVM/Web performance).
+     */
+    @SuppressWarnings("unchecked")
+    public void drawTileLabelBatches(java.util.List<?> tiles, int boxOpacity, int textOpacity) {
+        if (tiles == null || tiles.isEmpty()) return;
+        for (int t = 0; t < tiles.size(); t++) {
+            Object tileObj = tiles.get(t);
+            if (!(tileObj instanceof java.util.Map)) continue;
+            java.util.Map<Object, Object> tile = (java.util.Map<Object, Object>) tileObj;
+
+            int tileX = toIntValue(tile.get("x"), 0);
+            int tileY = toIntValue(tile.get("y"), 0);
+
+            Object beamFlag = tile.get("hasBeam");
+            if (beamFlag instanceof Boolean && ((Boolean) beamFlag).booleanValue()) {
+                drawLootbeam(tileX, tileY, toIntValue(tile.get("beamColor"), 0xffffff));
+            }
+
+            int baseX;
+            int baseY;
+            if (game != null) {
+                int[] pos = worldToScreen(tileX, tileY, 20);
+                if (pos == null) continue;
+                baseX = pos[0];
+                baseY = pos[1];
+            } else {
+                java.util.List<Integer> screen = worldToScreenList(tileX, tileY, 20);
+                if (screen == null || screen.size() < 2) continue;
+                baseX = screen.get(0);
+                baseY = screen.get(1);
+            }
+
+            Object itemsObj = tile.get("items");
+            if (!(itemsObj instanceof java.util.List)) continue;
+            java.util.List<?> itemsOnTile = (java.util.List<?>) itemsObj;
+
+            for (int rowIdx = 0; rowIdx < itemsOnTile.size(); rowIdx++) {
+                Object itemObj = itemsOnTile.get(rowIdx);
+                if (!(itemObj instanceof java.util.Map)) continue;
+                java.util.Map<Object, Object> item = (java.util.Map<Object, Object>) itemObj;
+
+                int rowY = baseY - (rowIdx * 14);
+                int color = toIntValue(item.get("color"), 0xffffff);
+                int borderColor = toIntValue(item.get("borderColor"), -1);
+                Object labelObj = item.get("label");
+                String label = labelObj != null ? labelObj.toString() : "";
+
+                int textW = toIntValue(item.get("textW"), -1);
+                if (textW < 0) {
+                    textW = getTextWidth(label);
+                    item.put("textW", textW);
+                }
+
+                int halfW = textW / 2;
+                int boxX = baseX - halfW - 3;
+                int boxY = rowY - 11;
+                int boxW = textW + 6;
+                int boxH = 13;
+
+                if (boxOpacity > 0) {
+                    fillRect(boxX, boxY, boxW, boxH, 0x000000, boxOpacity);
+                }
+                if (borderColor != -1) {
+                    drawRect(boxX, boxY, boxW, boxH, borderColor);
+                }
+                drawCenteredString(label, baseX, rowY - 1, color, textOpacity);
+            }
+        }
+    }
+
+    private static int toIntValue(Object val, int fallback) {
+        if (val instanceof Number) {
+            return ((Number) val).intValue();
+        }
+        return fallback;
+    }
+
+    /**
      * Renders a list of world {x, y} path tiles as step markers on screen.
      */
     public void drawPathOverlay(java.util.List<int[]> path, int rgb) {
