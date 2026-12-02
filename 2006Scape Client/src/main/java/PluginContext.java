@@ -2,7 +2,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /**
@@ -631,6 +634,239 @@ public class PluginContext {
         }
         list.sort(Comparator.comparingInt(GroundItemWrapper::getDistance));
         return list;
+    }
+
+    /**
+     * Lightweight fingerprint of ground items within {@code radius} tiles without allocating wrappers or looking up ItemDefs.
+     */
+    public long getGroundItemsSignature(int radius) {
+        if (!isLoggedIn()) return 0L;
+        if (game == null) {
+            List<GroundItemWrapper> items = getGroundItems(radius);
+            long h = 1469598103934665603L;
+            for (int i = 0; i < items.size(); i++) {
+                GroundItemWrapper w = items.get(i);
+                h = (h * 1099511628211L) ^ w.worldX ^ ((long) w.worldY << 16) ^ ((long) w.id << 32) ^ ((long) w.amount << 48);
+            }
+            return h ^ items.size();
+        }
+        int p = game.plane;
+        int plx = getPlayerLocalX();
+        int ply = getPlayerLocalY();
+        int minX = Math.max(0, plx - radius);
+        int maxX = Math.min(103, plx + radius);
+        int minY = Math.max(0, ply - radius);
+        int maxY = Math.min(103, ply + radius);
+        long h = 1469598103934665603L;
+        int count = 0;
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                NodeList nodeList = game.groundArray[p][x][y];
+                if (nodeList != null) {
+                    for (Item item = (Item) nodeList.getFirst(); item != null; item = (Item) nodeList.getNext()) {
+                        int wx = x + game.baseX;
+                        int wy = y + game.baseY;
+                        h = (h * 1099511628211L) ^ wx ^ ((long) wy << 16) ^ ((long) item.ID << 32) ^ ((long) item.amount << 48);
+                        count++;
+                    }
+                }
+            }
+        }
+        return (h ^ ((long) p << 24) ^ count);
+    }
+
+    /**
+     * Builds grouped, collapsed, sorted, and pre-labeled ground item tile batches in compiled Java
+     * for {@link PluginGraphics#drawTileLabelBatches}.
+     */
+    public List<Map<String, Object>> buildGroundItemTiles(
+            int radius,
+            List<?> highlightedPatterns,
+            List<?> hiddenPatterns,
+            boolean collapseEntries,
+            boolean showQuantities,
+            boolean showValues,
+            boolean showLootbeam,
+            int lowThresh,
+            int medThresh,
+            int highThresh,
+            int insaneThresh) {
+        List<GroundItemWrapper> rawItems = getGroundItems(radius);
+        if (rawItems == null || rawItems.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        Map<Long, List<Map<String, Object>>> tileItemsMap = new LinkedHashMap<>();
+        for (int i = 0; i < rawItems.size(); i++) {
+            GroundItemWrapper raw = rawItems.get(i);
+            if (raw.getDistance() > radius || matchesAnyPattern(raw.name, hiddenPatterns)) {
+                continue;
+            }
+            boolean isHl = matchesAnyPattern(raw.name, highlightedPatterns);
+            long tileKey = (((long) raw.worldX) << 32) | (raw.worldY & 0xffffffffL);
+            List<Map<String, Object>> list = tileItemsMap.get(tileKey);
+            if (list == null) {
+                list = new ArrayList<>(2);
+                tileItemsMap.put(tileKey, list);
+            }
+
+            boolean collapsed = false;
+            if (collapseEntries) {
+                for (int j = 0; j < list.size(); j++) {
+                    Map<String, Object> existing = list.get(j);
+                    if (((Number) existing.get("id")).intValue() == raw.id) {
+                        int newAmount = ((Number) existing.get("amount")).intValue() + raw.amount;
+                        long singleVal = ((Number) existing.get("singleValue")).longValue();
+                        long newTotal = singleVal * newAmount;
+                        boolean existingHl = Boolean.TRUE.equals(existing.get("isHighlighted"));
+                        existing.put("amount", newAmount);
+                        existing.put("totalValue", newTotal);
+                        existing.put("color", getGroundItemColor(newTotal, existingHl, lowThresh, medThresh, highThresh, insaneThresh));
+                        collapsed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!collapsed) {
+                Map<String, Object> entry = new HashMap<>(12);
+                entry.put("id", raw.id);
+                entry.put("name", raw.name);
+                entry.put("amount", raw.amount);
+                entry.put("singleValue", (long) raw.value);
+                entry.put("totalValue", raw.totalValue);
+                entry.put("isHighlighted", isHl);
+                entry.put("color", getGroundItemColor(raw.totalValue, isHl, lowThresh, medThresh, highThresh, insaneThresh));
+                list.add(entry);
+            }
+        }
+
+        if (tileItemsMap.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Map<String, Object>> builtTiles = new ArrayList<>(tileItemsMap.size());
+        for (Map.Entry<Long, List<Map<String, Object>>> entry : tileItemsMap.entrySet()) {
+            List<Map<String, Object>> itemsOnTile = entry.getValue();
+            if (itemsOnTile.isEmpty()) continue;
+
+            itemsOnTile.sort((a, b) -> {
+                boolean hlA = Boolean.TRUE.equals(a.get("isHighlighted"));
+                boolean hlB = Boolean.TRUE.equals(b.get("isHighlighted"));
+                if (hlA != hlB) return hlA ? 1 : -1;
+                long valA = ((Number) a.get("totalValue")).longValue();
+                long valB = ((Number) b.get("totalValue")).longValue();
+                return Long.compare(valA, valB);
+            });
+
+            long key = entry.getKey();
+            int tileX = (int) (key >> 32);
+            int tileY = (int) key;
+
+            Map<String, Object> tileMap = new HashMap<>(6);
+            tileMap.put("x", tileX);
+            tileMap.put("y", tileY);
+
+            boolean hasBeam = false;
+            int beamColor = 0;
+            if (showLootbeam) {
+                Map<String, Object> best = itemsOnTile.get(itemsOnTile.size() - 1);
+                boolean bestHl = Boolean.TRUE.equals(best.get("isHighlighted"));
+                long bestVal = ((Number) best.get("totalValue")).longValue();
+                if (bestHl || bestVal >= highThresh) {
+                    hasBeam = true;
+                    beamColor = ((Number) best.get("color")).intValue();
+                }
+            }
+            tileMap.put("hasBeam", hasBeam);
+            tileMap.put("beamColor", beamColor);
+
+            for (int r = 0; r < itemsOnTile.size(); r++) {
+                Map<String, Object> item = itemsOnTile.get(r);
+                int color = ((Number) item.get("color")).intValue();
+                long totalValue = ((Number) item.get("totalValue")).longValue();
+                boolean isHl = Boolean.TRUE.equals(item.get("isHighlighted"));
+                int amount = ((Number) item.get("amount")).intValue();
+
+                StringBuilder sb = new StringBuilder(String.valueOf(item.get("name")));
+                if (showQuantities && amount > 1) {
+                    sb.append(" (").append(formatItemQuantity(amount)).append(')');
+                }
+                if (showValues && totalValue > 0) {
+                    sb.append(" [").append(formatItemValue(totalValue)).append(']');
+                }
+                item.put("label", sb.toString());
+                item.put("textW", -1);
+                if (isHl || totalValue >= insaneThresh) {
+                    item.put("borderColor", color);
+                } else if (totalValue >= highThresh) {
+                    item.put("borderColor", 0x4a4338);
+                } else {
+                    item.put("borderColor", -1);
+                }
+            }
+
+            tileMap.put("items", itemsOnTile);
+            builtTiles.add(tileMap);
+        }
+        return builtTiles;
+    }
+
+    private static boolean matchesAnyPattern(String text, List<?> patterns) {
+        if (text == null || patterns == null || patterns.isEmpty()) return false;
+        String clean = text.trim().toLowerCase();
+        for (int i = 0; i < patterns.size(); i++) {
+            Object pObj = patterns.get(i);
+            if (pObj == null) continue;
+            String pat = pObj.toString();
+            if (pat.isEmpty()) continue;
+            if ("*".equals(pat)) return true;
+            if (pat.startsWith("*") && pat.endsWith("*")) {
+                if (pat.length() <= 2 || clean.contains(pat.substring(1, pat.length() - 1))) return true;
+            } else if (pat.startsWith("*")) {
+                if (clean.endsWith(pat.substring(1))) return true;
+            } else if (pat.endsWith("*")) {
+                if (clean.startsWith(pat.substring(0, pat.length() - 1))) return true;
+            } else if (clean.equals(pat)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int getGroundItemColor(long totalValue, boolean isHl, int low, int med, int high, int insane) {
+        if (isHl) return 0xdc00ff;
+        if (totalValue >= insane) return 0xff9810;
+        if (totalValue >= high) return 0xffd700;
+        if (totalValue >= med) return 0x00ffff;
+        if (totalValue >= low) return 0x66ff66;
+        return 0xffffff;
+    }
+
+    private static String formatItemQuantity(int amount) {
+        if (amount >= 10000000) return (amount / 1000000) + "m";
+        if (amount >= 100000) return (amount / 1000) + "k";
+        if (amount >= 1000) {
+            String s = Integer.toString(amount);
+            StringBuilder out = new StringBuilder(s.length() + 2);
+            int len = s.length();
+            for (int i = 0; i < len; i++) {
+                if (i > 0 && (len - i) % 3 == 0) out.append(',');
+                out.append(s.charAt(i));
+            }
+            return out.toString();
+        }
+        return Integer.toString(amount);
+    }
+
+    private static String formatItemValue(long value) {
+        if (value >= 10000000) return (value / 1000000) + "M gp";
+        if (value >= 1000000) {
+            long tenths = value / 100000;
+            return (tenths / 10) + "." + (tenths % 10) + "M gp";
+        }
+        if (value >= 1000) return (value / 1000) + "k gp";
+        return value + " gp";
     }
 
     public GroundItemWrapper findNearestGroundItem(String... names) {
