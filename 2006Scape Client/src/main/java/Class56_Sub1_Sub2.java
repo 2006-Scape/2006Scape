@@ -31,7 +31,7 @@ final class Class56_Sub1_Sub2 extends Class56_Sub1 implements Runnable
 
     @Override
     final synchronized void setLoop(boolean loop, boolean restartIfStopped) {
-    	aBoolean1854 = loop;
+        aBoolean1854 = loop;
     }
     
     final void method836(int i, int i_4_, int i_5_, long l) {
