@@ -19,7 +19,6 @@ public class Music {
 			{ 29, 70, 470 }, // Strange Place
 			{ 29, 72, 376 }, // Temple of Light
 			{ 29, 75, 38 }, // Trawler
-			{ 29, 81, 537 }, // Song 537
 			{ 29, 83, 583 }, // Chef Surprise
 			{ 30, 68, 198 }, // Dagannoth Dawn
 			{ 30, 72, 375 }, // Fight or Flight
@@ -33,7 +32,6 @@ public class Music {
 			{ 31, 74, 247 }, // Artistry
 			{ 31, 75, 51 }, // Trawler Minor
 			{ 31, 78, 244 }, // Waterlogged
-			{ 31, 81, 558 }, // Song 558
 			{ 32, 69, 511 }, // In the Clink
 			{ 33, 48, 91 }, // Riverside
 			{ 33, 49, 254 }, // Meridian
@@ -46,7 +44,6 @@ public class Music {
 			{ 33, 78, 286 }, // Shadowland
 			{ 33, 79, 497 }, // Aye Car Rum Ba
 			{ 33, 80, 498 }, // Blistering Barnacles
-			{ 33, 82, 559 }, // Song 559
 			{ 34, 48, 270 }, // Exposed
 			{ 34, 49, 254 }, // Meridian
 			{ 34, 50, 255 }, // Woodland
@@ -75,7 +72,6 @@ public class Music {
 			{ 36, 57, 544 }, // Making Waves
 			{ 36, 77, 373 }, // Claustrophobia
 			{ 36, 78, 84 }, // Dead Quiet
-			{ 36, 81, 560 }, // Song 560
 			{ 36, 149, 271 }, // Well of Voyage
 			{ 36, 150, 271 }, // Well of Voyage
 			{ 36, 153, 95 }, // Intrepid
