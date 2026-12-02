@@ -676,7 +676,7 @@ public class PluginPanelUI {
         drawStoneBox(g, mx, my, MODAL_WIDTH, MODAL_HEIGHT);
 
         // 2. Centered Header in Authentic RuneScape Gold with drop shadow
-        String title = scriptsAvailable ? "RUNELITE PLUGIN & SCRIPT HUB" : "RUNELITE PLUGIN HUB";
+        String title = scriptsAvailable ? ClientSettings.SERVER_NAME + " PLUGIN & SCRIPT HUB" : ClientSettings.SERVER_NAME + " PLUGIN HUB";
         if (game != null && game.aTextDrawingArea_1271 != null) {
             game.aTextDrawingArea_1271.textCenterShadow(0xff981f, mx + (MODAL_WIDTH / 2), title, my + 19, true);
         } else {
