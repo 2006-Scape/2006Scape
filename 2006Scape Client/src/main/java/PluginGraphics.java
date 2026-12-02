@@ -179,6 +179,18 @@ public class PluginGraphics {
     }
 
     /**
+     * Projects world coordinate to screen (viewport) coordinate as a 2-element List [x, y], or null if off-screen.
+     */
+    public java.util.List<Integer> worldToScreenList(int worldX, int worldY, int heightOffset) {
+        int[] pos = worldToScreen(worldX, worldY, heightOffset);
+        if (pos == null) return null;
+        java.util.List<Integer> list = new java.util.ArrayList<>(2);
+        list.add(pos[0]);
+        list.add(pos[1]);
+        return list;
+    }
+
+    /**
      * Draws a tile highlight marker and label in the 3D world.
      */
     public void drawTileOverlay(int worldX, int worldY, int rgb, String label) {

@@ -19,6 +19,7 @@ public class ScriptInterpreter {
         public String version = "1.0.0";
         public String minApiVersion = "1.0.0";
         public String type = "script"; // "plugin" or "script"
+        public boolean defaultEnabled = false;
         public List<String> commands = new ArrayList<>();
         public List<PluginConfigItem> configItems = new ArrayList<>();
     }
@@ -42,6 +43,8 @@ public class ScriptInterpreter {
                     meta.version = comment.substring(8).trim();
                 } else if (comment.startsWith("@minApi")) {
                     meta.minApiVersion = comment.substring(7).trim();
+                } else if (comment.startsWith("@defaultEnabled")) {
+                    meta.defaultEnabled = Boolean.parseBoolean(comment.substring(15).trim());
                 } else if (comment.startsWith("@command")) {
                     String rawCmds = comment.substring(8).trim();
                     for (String c : rawCmds.split(",")) {
@@ -234,6 +237,7 @@ public class ScriptInterpreter {
         env.setVariable("NpcID", NpcID.class);
         env.setVariable("ObjectID", ObjectID.class);
         env.setVariable("PluginContext", PluginContext.class);
+        env.setVariable("MenuEntry", MenuEntry.class);
         String cleaned = cleanComments(source);
         Scope globalScope = new Scope(env.globals, true);
 
@@ -1136,6 +1140,11 @@ public class ScriptInterpreter {
         }
 
         @Override
+        public boolean isEnabledByDefault() {
+            return metadata.defaultEnabled;
+        }
+
+        @Override
         public List<PluginConfigItem> getConfigItems() {
             return metadata.configItems;
         }
@@ -1240,6 +1249,16 @@ public class ScriptInterpreter {
             if (env.hasFunction("onRenderOverlay")) {
                 env.invoke("onRenderOverlay", ctx, g);
             }
+        }
+
+        @Override
+        public boolean onCommand(String command, String[] args) {
+            if (env.hasFunction("onCommand")) {
+                String joined = (args != null && args.length > 0) ? String.join(" ", args) : "";
+                Object res = env.invoke("onCommand", command, joined);
+                return Boolean.TRUE.equals(res);
+            }
+            return false;
         }
     }
 

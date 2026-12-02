@@ -1669,6 +1669,14 @@ public class PluginContext {
     // Utilities & Configuration
     // =========================================================================
 
+    public List<Object> createList() {
+        return new ArrayList<>();
+    }
+
+    public java.util.Map<Object, Object> createMap() {
+        return new java.util.HashMap<>();
+    }
+
     public void sendClientMessage(String msg) {
         if (game != null && msg != null) {
             game.pushMessage(msg, 0, "");

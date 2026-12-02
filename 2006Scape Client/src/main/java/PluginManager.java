@@ -90,8 +90,6 @@ public class PluginManager {
     // =========================================================================
 
     private void registerBuiltIns() {
-        registerPlugin(new MenuEntrySwapperPlugin());
-        registerPlugin(new GroundItemsOverlayPlugin());
         registerPlugin(new Hd317Plugin());
     }
 
