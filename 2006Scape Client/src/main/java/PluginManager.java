@@ -22,6 +22,7 @@ public class PluginManager {
     private final List<ClientPlugin> plugins = new ArrayList<>();
     private final List<ClientScript> scripts = new ArrayList<>();
     private final List<String> lastLoadErrors = new ArrayList<>();
+    private final Set<String> reportedPluginErrors = new HashSet<>();
     private ClientScript activeScript = null;
     private final int[] lastSkillXp = new int[25];
     private int lastPlayerAnim = Integer.MIN_VALUE;
@@ -220,6 +221,7 @@ public class PluginManager {
     }
 
     public synchronized void reloadExternal() {
+        reportedPluginErrors.clear();
         // Stop active external scripts/plugins first
         if (activeScript != null) {
             stopScript(activeScript);
@@ -594,7 +596,7 @@ public class PluginManager {
                 try {
                     p.onGameTick();
                 } catch (Throwable t) {
-                    System.err.println("Plugin " + p.getName() + " tick error: " + t.getMessage());
+                    reportPluginError(p, "onGameTick", t);
                 }
             }
         }
@@ -619,7 +621,7 @@ public class PluginManager {
                 try {
                     p.onPreMenuRender(entries);
                 } catch (Throwable t) {
-                    System.err.println("Plugin " + p.getName() + " menu error: " + t.getMessage());
+                    reportPluginError(p, "onPreMenuRender", t);
                 }
             }
         }
@@ -746,7 +748,7 @@ public class PluginManager {
                 try {
                     p.onRenderOverlay(graphics);
                 } catch (Throwable t) {
-                    System.err.println("Plugin " + p.getName() + " overlay error: " + t.getMessage());
+                    reportPluginError(p, "onRenderOverlay", t);
                 }
             }
         }
@@ -757,6 +759,15 @@ public class PluginManager {
             } catch (Throwable t) {
                 System.err.println("Script " + activeScript.getName() + " overlay error: " + t.getMessage());
             }
+        }
+    }
+
+    private void reportPluginError(ClientPlugin p, String phase, Throwable t) {
+        String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+        System.err.println("Plugin " + p.getName() + " " + phase + " error: " + msg);
+        String key = p.getName() + ":" + phase;
+        if (reportedPluginErrors.add(key) && context != null && context.isLoggedIn()) {
+            context.sendClientMessage("@red@[Plugin Error] " + p.getName() + " (" + phase + "): " + msg);
         }
     }
 

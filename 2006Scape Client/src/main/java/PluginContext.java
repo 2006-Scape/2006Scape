@@ -580,18 +580,51 @@ public class PluginContext {
     }
 
     public List<GroundItemWrapper> getGroundItems() {
+        return getGroundItemsInternal(104);
+    }
+
+    /**
+     * Scans only tiles within {@code radius} of the player instead of the full 104x104 region.
+     */
+    public List<GroundItemWrapper> getGroundItems(int radius) {
         if (!isLoggedIn()) return Collections.emptyList();
+        if (game == null) {
+            // Allow test mocks that override getGroundItems() to continue working without a Game instance.
+            List<GroundItemWrapper> all = getGroundItems();
+            if (all == null || all.isEmpty()) return Collections.emptyList();
+            List<GroundItemWrapper> filtered = new ArrayList<>();
+            for (GroundItemWrapper item : all) {
+                if (item.getDistance() <= radius) {
+                    filtered.add(item);
+                }
+            }
+            return filtered;
+        }
+        return getGroundItemsInternal(radius);
+    }
+
+    private List<GroundItemWrapper> getGroundItemsInternal(int radius) {
+        if (!isLoggedIn() || game == null) return Collections.emptyList();
         List<GroundItemWrapper> list = new ArrayList<>();
         int p = game.plane;
+        int plx = getPlayerLocalX();
+        int ply = getPlayerLocalY();
         int px = getPlayerX();
         int py = getPlayerY();
+        int minX = Math.max(0, plx - radius);
+        int maxX = Math.min(103, plx + radius);
+        int minY = Math.max(0, ply - radius);
+        int maxY = Math.min(103, ply + radius);
 
-        for (int x = 0; x < 104; x++) {
-            for (int y = 0; y < 104; y++) {
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
                 NodeList nodeList = game.groundArray[p][x][y];
                 if (nodeList != null) {
                     for (Item item = (Item) nodeList.getFirst(); item != null; item = (Item) nodeList.getNext()) {
-                        list.add(new GroundItemWrapper(item, x, y, p, game.baseX, game.baseY, px, py));
+                        GroundItemWrapper w = new GroundItemWrapper(item, x, y, p, game.baseX, game.baseY, px, py);
+                        if (w.getDistance() <= radius) {
+                            list.add(w);
+                        }
                     }
                 }
             }
