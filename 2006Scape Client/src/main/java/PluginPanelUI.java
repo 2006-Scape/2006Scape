@@ -17,6 +17,13 @@ public class PluginPanelUI {
     private static int scrollOffset = 0;
     private static String searchQuery = "";
     private static boolean searchFocused = false;
+    private static String editingStringKey = null;
+    private static String editingStringValue = "";
+    private static int editingStringCursor = 0;
+    private static List<String> editorLines = null;
+    private static List<Integer> editorLineStarts = null;
+    private static int editorStartLine = 0;
+    private static PluginGraphics lastEditorGraphics = null;
     private static String openDropdownKey = null;
     private static int dropdownScrollOffset = 0;
     private static boolean isDraggingDropdown = false;
@@ -39,11 +46,68 @@ public class PluginPanelUI {
     }
 
     public static boolean isSearchFocused() {
-        return modalOpen && searchFocused && (currentModalTab == 0 || currentModalTab == 1 || currentModalTab == 2);
+        return modalOpen && ((searchFocused && (currentModalTab == 0 || currentModalTab == 1 || currentModalTab == 2))
+                || (currentModalTab == 3 && editingStringKey != null));
+    }
+
+    private static void commitStringEdit(PluginManager pm) {
+        if (editingStringKey == null) return;
+        if (pm != null && configTarget != null) {
+            List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
+            if (items != null) {
+                for (PluginConfigItem item : items) {
+                    if (editingStringKey.equals(item.getKey())) {
+                        pm.setConfigValue(configTarget, item, editingStringValue != null ? editingStringValue : "");
+                        break;
+                    }
+                }
+            }
+        }
+        editingStringKey = null;
+        editingStringValue = "";
+        editingStringCursor = 0;
+        editorLines = null;
+        editorLineStarts = null;
     }
 
     public static void handleKeyChar(int ch) {
         if (!isSearchFocused()) {
+            return;
+        }
+        if (currentModalTab == 3 && editingStringKey != null) {
+            if (editingStringValue == null) editingStringValue = "";
+            int len = editingStringValue.length();
+            if (editingStringCursor < 0) editingStringCursor = 0;
+            if (editingStringCursor > len) editingStringCursor = len;
+
+            if (ch == 1) {
+                if (editingStringCursor > 0) editingStringCursor--;
+            } else if (ch == 2) {
+                if (editingStringCursor < len) editingStringCursor++;
+            } else if (ch == 1000) {
+                editingStringCursor = 0;
+            } else if (ch == 1001) {
+                editingStringCursor = len;
+            } else if (ch == 8) {
+                if (editingStringCursor > 0) {
+                    editingStringValue = editingStringValue.substring(0, editingStringCursor - 1)
+                            + editingStringValue.substring(editingStringCursor);
+                    editingStringCursor--;
+                }
+            } else if (ch == 10 || ch == 13) {
+                commitStringEdit(PluginManager.get());
+            } else if (ch == 27) {
+                editingStringKey = null;
+                editingStringValue = "";
+                editingStringCursor = 0;
+                editorLines = null;
+                editorLineStarts = null;
+            } else if (ch >= 32 && ch <= 126 && len < 1024) {
+                editingStringValue = editingStringValue.substring(0, editingStringCursor)
+                        + (char) ch
+                        + editingStringValue.substring(editingStringCursor);
+                editingStringCursor++;
+            }
             return;
         }
         if (ch == 8) {
@@ -82,6 +146,7 @@ public class PluginPanelUI {
     }
 
     public static void closeModal() {
+        commitStringEdit(PluginManager.get());
         modalOpen = false;
         searchFocused = false;
         configTarget = null;
@@ -676,7 +741,7 @@ public class PluginPanelUI {
         drawStoneBox(g, mx, my, MODAL_WIDTH, MODAL_HEIGHT);
 
         // 2. Centered Header in Authentic RuneScape Gold with drop shadow
-        String title = scriptsAvailable ? "RUNELITE PLUGIN & SCRIPT HUB" : "RUNELITE PLUGIN HUB";
+        String title = scriptsAvailable ? ClientSettings.SERVER_NAME + " PLUGIN & SCRIPT HUB" : ClientSettings.SERVER_NAME + " PLUGIN HUB";
         if (game != null && game.aTextDrawingArea_1271 != null) {
             game.aTextDrawingArea_1271.textCenterShadow(0xff981f, mx + (MODAL_WIDTH / 2), title, my + 19, true);
         } else {
@@ -791,6 +856,7 @@ public class PluginPanelUI {
                     DrawingArea.defaultDrawingAreaSize();
                 }
                 drawConfigDropdownOverlay(g, pm, wellInnerX, wellInnerW, contentY, contentH, headerH);
+                drawConfigStringEditorOverlay(g, pm, wellInnerX, wellInnerW, contentY, contentH, headerH);
             } else {
                 currentModalTab = 0;
             }
@@ -1298,7 +1364,7 @@ public class PluginPanelUI {
 
                 int maxLabelW = (item.getType() == PluginConfigItem.Type.BOOLEAN) ? (w - 60 - 20)
                         : (item.getType() == PluginConfigItem.Type.INTEGER) ? (w - 126 - 20)
-                        : (item.getType() == PluginConfigItem.Type.CHOICE) ? (w - DROPDOWN_WIDTH - 20) : (w - 180);
+                        : (item.getType() == PluginConfigItem.Type.CHOICE) ? (w - DROPDOWN_WIDTH - 20) : (w - 230);
                 g.drawStringTruncated(item.getLabel(), x + 10, rowY + 20, maxLabelW, 0xffffff, false);
 
                 if (item.getType() == PluginConfigItem.Type.BOOLEAN) {
@@ -1364,7 +1430,19 @@ public class PluginPanelUI {
                     g.drawHorizontalLine(arrowX + 1, btnY + 1, 22, 0x655542);
                     g.drawStringBold(isOpen ? "^" : "v", arrowX + 8, btnY + 19, 0xffffff, true);
                 } else {
-                    g.drawString("(Edit in .properties or chat)", x + w - 170, rowY + 20, 0xa09484, false);
+                    int boxW = 220;
+                    int boxX = x + w - boxW;
+                    int boxY = rowY + 3;
+                    int boxH = 24;
+                    boolean isEditing = item.getKey().equals(editingStringKey);
+                    Object rawVal = pm.getConfigValue(configTarget, item);
+                    String strVal = isEditing ? editingStringValue : (rawVal != null ? String.valueOf(rawVal) : "");
+                    String displayVal = strVal.isEmpty() ? "(click to edit)" : strVal;
+
+                    g.fillRect(boxX, boxY, boxW, boxH, isEditing ? 0x1a1712 : 0x221d17, 255);
+                    g.drawRect(boxX, boxY, boxW, boxH, isEditing ? 0xd9a84e : 0x4e4230);
+                    g.drawStringTruncated(displayVal, boxX + 6, boxY + 17, boxW - 12,
+                            isEditing ? 0xffffff : (strVal.isEmpty() ? 0x807566 : 0xe6d5a8), false);
                 }
             }
             rowY += 32;
@@ -1430,6 +1508,142 @@ public class PluginPanelUI {
             int thumbY = trackY + (avail * dropdownScrollOffset) / maxDropScroll;
             g.fillRect(trackX, thumbY, 4, thumbH, 0x766654, 255);
         }
+    }
+
+    private static int[] getStringEditorBounds(int wellInnerX, int wellInnerW, int contentY, int contentH, int headerH) {
+        int edX = wellInnerX + 12;
+        int edW = Math.max(200, wellInnerW - 24);
+        int availH = Math.max(100, contentH - headerH);
+        int edH = Math.min(166, availH - 12);
+        int edY = contentY + headerH + Math.max(4, (availH - edH) / 2);
+        return new int[]{edX, edY, edW, edH};
+    }
+
+    private static void wrapTextForWidth(PluginGraphics g, String text, int maxW, List<String> outLines, List<Integer> outStarts) {
+        outLines.clear();
+        outStarts.clear();
+        if (text == null || text.isEmpty()) {
+            outLines.add("");
+            outStarts.add(0);
+            return;
+        }
+        int start = 0;
+        int len = text.length();
+        while (start < len) {
+            int end = start;
+            int lastBreak = -1;
+            while (end < len) {
+                char c = text.charAt(end);
+                if (c == ',' || c == ' ') {
+                    lastBreak = end + 1;
+                }
+                if (g.getTextWidth(text.substring(start, end + 1)) > maxW) {
+                    break;
+                }
+                end++;
+            }
+            if (end == start) {
+                end = start + 1;
+            } else if (end < len && lastBreak > start) {
+                end = lastBreak;
+            }
+            outLines.add(text.substring(start, end));
+            outStarts.add(start);
+            start = end;
+        }
+    }
+
+    private static void drawConfigStringEditorOverlay(PluginGraphics g, PluginManager pm, int wellInnerX, int wellInnerW,
+            int contentY, int contentH, int headerH) {
+        if (editingStringKey == null || configTarget == null) {
+            return;
+        }
+        List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
+        PluginConfigItem targetItem = null;
+        if (items != null) {
+            for (PluginConfigItem item : items) {
+                if (editingStringKey.equals(item.getKey())) {
+                    targetItem = item;
+                    break;
+                }
+            }
+        }
+        if (targetItem == null) {
+            return;
+        }
+
+        // Dim background over config list
+        g.fillRect(wellInnerX, contentY + headerH, wellInnerW, contentH - headerH, 0x0a0907, 175);
+
+        int[] b = getStringEditorBounds(wellInnerX, wellInnerW, contentY, contentH, headerH);
+        int edX = b[0], edY = b[1], edW = b[2], edH = b[3];
+
+        g.fillRect(edX, edY, edW, edH, 0x2a241d, 255);
+        g.drawRect(edX, edY, edW, edH, 0x0e0c09);
+        g.drawRect(edX + 1, edY + 1, edW - 2, edH - 2, 0x52473a);
+
+        g.drawStringBoldTruncated("Edit: " + targetItem.getLabel(), edX + 10, edY + 18, edW - 20, 0xff981f, true);
+
+        int inputX = edX + 10;
+        int inputY = edY + 25;
+        int inputW = edW - 20;
+        int inputH = edH - 61;
+        g.fillRect(inputX, inputY, inputW, inputH, 0x16130f, 255);
+        g.drawRect(inputX, inputY, inputW, inputH, 0xd9a84e);
+
+        String val = editingStringValue != null ? editingStringValue : "";
+        int cursor = Math.max(0, Math.min(val.length(), editingStringCursor));
+        if (editorLines == null) editorLines = new java.util.ArrayList<String>();
+        if (editorLineStarts == null) editorLineStarts = new java.util.ArrayList<Integer>();
+        wrapTextForWidth(g, val, inputW - 14, editorLines, editorLineStarts);
+        lastEditorGraphics = g;
+
+        int cursorLine = Math.max(0, editorLines.size() - 1);
+        for (int li = 0; li < editorLines.size(); li++) {
+            int lStart = editorLineStarts.get(li);
+            int lEnd = lStart + editorLines.get(li).length();
+            boolean isLast = (li == editorLines.size() - 1);
+            if (cursor >= lStart && (cursor < lEnd || isLast)) {
+                cursorLine = li;
+                break;
+            }
+        }
+
+        int lineH = 14;
+        int maxLines = Math.max(1, (inputH - 8) / lineH);
+        if (editorLines.size() <= maxLines) {
+            editorStartLine = 0;
+        } else {
+            if (cursorLine < editorStartLine) {
+                editorStartLine = cursorLine;
+            } else if (cursorLine >= editorStartLine + maxLines) {
+                editorStartLine = cursorLine - maxLines + 1;
+            }
+            if (editorStartLine > editorLines.size() - maxLines) {
+                editorStartLine = editorLines.size() - maxLines;
+            }
+            if (editorStartLine < 0) editorStartLine = 0;
+        }
+
+        int textY = inputY + 16;
+        int endLine = Math.min(editorLines.size(), editorStartLine + maxLines);
+        for (int li = editorStartLine; li < endLine; li++) {
+            String line = editorLines.get(li);
+            g.drawString(line, inputX + 7, textY, 0xffffff, false);
+            if (li == cursorLine) {
+                int inLine = Math.max(0, Math.min(line.length(), cursor - editorLineStarts.get(li)));
+                int caretX = inputX + 7 + g.getTextWidth(line.substring(0, inLine));
+                g.drawVerticalLine(caretX, textY - 11, 13, 0xffd700);
+            }
+            textY += lineH;
+        }
+
+        int btnY = edY + edH - 28;
+        int btnH = 22;
+        int btnW = 64;
+        drawColoredButton(g, edX + 10, btnY, btnW, btnH, "Clear", 0x4a2020, 0x6e3232, 0x281111, 0xffb0b0);
+        drawColoredButton(g, edX + edW - 10 - btnW * 2 - 8, btnY, btnW, btnH, "Cancel", 0x332c23, 0x52473a, 0x181410, 0xffffff);
+        drawColoredButton(g, edX + edW - 10 - btnW, btnY, btnW, btnH, "Save", 0x1b461f, 0x347c3c, 0x0f2611, 0x76ff76);
     }
 
     // =========================================================================
@@ -1712,6 +1926,7 @@ public class PluginPanelUI {
             }
             if (cx >= wellInnerX + wellInnerW - 58 && cx <= wellInnerX + wellInnerW - 2
                     && cy >= contentY + 2 && cy <= contentY + 22) {
+                commitStringEdit(pm);
                 currentModalTab = configReturnTab;
                 configTarget = null;
                 scrollOffset = 0;
@@ -1724,6 +1939,68 @@ public class PluginPanelUI {
             if (items == null) return true;
 
             int headerH = getConfigHeaderHeight();
+            if (editingStringKey != null) {
+                int[] b = getStringEditorBounds(wellInnerX, wellInnerW, contentY, contentH, headerH);
+                int edX = b[0], edY = b[1], edW = b[2], edH = b[3];
+                int btnY = edY + edH - 28;
+                int btnH = 22;
+                int btnW = 64;
+                // Clear
+                if (cx >= edX + 10 && cx <= edX + 10 + btnW && cy >= btnY && cy <= btnY + btnH) {
+                    editingStringValue = "";
+                    editingStringCursor = 0;
+                    return true;
+                }
+                // Cancel
+                int cancelX = edX + edW - 10 - btnW * 2 - 8;
+                if (cx >= cancelX && cx <= cancelX + btnW && cy >= btnY && cy <= btnY + btnH) {
+                    editingStringKey = null;
+                    editingStringValue = "";
+                    editingStringCursor = 0;
+                    editorLines = null;
+                    editorLineStarts = null;
+                    return true;
+                }
+                // Save
+                int saveX = edX + edW - 10 - btnW;
+                if (cx >= saveX && cx <= saveX + btnW && cy >= btnY && cy <= btnY + btnH) {
+                    commitStringEdit(pm);
+                    return true;
+                }
+                // Click inside text box to position cursor
+                int inputX = edX + 10;
+                int inputY = edY + 25;
+                int inputW = edW - 20;
+                int inputH = edH - 61;
+                if (cx >= inputX && cx <= inputX + inputW && cy >= inputY && cy <= inputY + inputH
+                        && editorLines != null && !editorLines.isEmpty() && editorLineStarts != null) {
+                    int row = Math.max(0, (cy - (inputY + 5)) / 14);
+                    int lineIdx = Math.min(editorLines.size() - 1, editorStartLine + row);
+                    String lineText = editorLines.get(lineIdx);
+                    int lineStart = editorLineStarts.get(lineIdx);
+                    int relX = Math.max(0, cx - (inputX + 7));
+                    int bestIdx = lineText.length();
+                    if (lastEditorGraphics != null) {
+                        int bestDist = Integer.MAX_VALUE;
+                        for (int ci = 0; ci <= lineText.length(); ci++) {
+                            int wAt = lastEditorGraphics.getTextWidth(lineText.substring(0, ci));
+                            int dist = Math.abs(relX - wAt);
+                            if (dist <= bestDist) {
+                                bestDist = dist;
+                                bestIdx = ci;
+                            }
+                        }
+                    }
+                    int valLen = editingStringValue != null ? editingStringValue.length() : 0;
+                    editingStringCursor = Math.min(valLen, lineStart + bestIdx);
+                    return true;
+                }
+                // Click outside overlay commits & closes; inside consumes
+                if (cx < edX || cx > edX + edW || cy < edY || cy > edY + edH) {
+                    commitStringEdit(pm);
+                }
+                return true;
+            }
             if (cy < contentY + headerH || cy > contentY + contentH) {
                 openDropdownKey = null;
                 dropdownScrollOffset = 0;
@@ -1814,10 +2091,24 @@ public class PluginPanelUI {
                             dropdownScrollOffset = Math.min(maxDropScroll, Math.max(0, (curIdx - 2) * DROPDOWN_ROW_H));
                             return true;
                         }
+                    } else {
+                        int boxW = 220;
+                        int boxX = wellInnerX + wellInnerW - boxW;
+                        if (cx >= boxX && cx <= boxX + boxW && cy >= btnY && cy <= btnY + btnH) {
+                            if (!item.getKey().equals(editingStringKey)) {
+                                commitStringEdit(pm);
+                                Object rawVal = pm.getConfigValue(configTarget, item);
+                                editingStringKey = item.getKey();
+                                editingStringValue = rawVal != null ? String.valueOf(rawVal) : "";
+                                editingStringCursor = editingStringValue.length();
+                            }
+                            return true;
+                        }
                     }
                 }
                 rowY += 32;
             }
+            commitStringEdit(pm);
         }
 
         return true; // Consume any other click inside modal

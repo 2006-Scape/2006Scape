@@ -22,6 +22,7 @@ public class PluginManager {
     private final List<ClientPlugin> plugins = new ArrayList<>();
     private final List<ClientScript> scripts = new ArrayList<>();
     private final List<String> lastLoadErrors = new ArrayList<>();
+    private final Set<String> reportedPluginErrors = new HashSet<>();
     private ClientScript activeScript = null;
     private final int[] lastSkillXp = new int[25];
     private int lastPlayerAnim = Integer.MIN_VALUE;
@@ -90,8 +91,6 @@ public class PluginManager {
     // =========================================================================
 
     private void registerBuiltIns() {
-        registerPlugin(new MenuEntrySwapperPlugin());
-        registerPlugin(new GroundItemsOverlayPlugin());
         registerPlugin(new Hd317Plugin());
     }
 
@@ -137,27 +136,45 @@ public class PluginManager {
             plugins.add(plugin);
         }
 
-        // Load saved enabled state or default
+        applyConfigToPlugin(plugin, true);
+    }
+
+    private void applyConfigToPlugin(ClientPlugin plugin, boolean startIfEnabled) {
         String key = "plugin." + plugin.getName().replace(' ', '_') + ".enabled";
+        boolean wasEnabled = plugin.isEnabled();
         boolean enabled = Boolean.parseBoolean(configProps.getProperty(key, String.valueOf(plugin.isEnabledByDefault())));
         plugin.setEnabled(enabled);
 
-        // Load saved config items
         for (PluginConfigItem item : plugin.getConfigItems()) {
             String propKey = "config." + plugin.getName().replace(' ', '_') + "." + item.getKey();
             if (configProps.containsKey(propKey)) {
-                String valStr = configProps.getProperty(propKey);
-                applyConfigValue(plugin, item, valStr);
+                applyConfigValue(plugin, item, configProps.getProperty(propKey));
             }
         }
 
-        if (enabled) {
+        if (enabled && (!wasEnabled || startIfEnabled)) {
             try {
                 plugin.onStart(context);
             } catch (Throwable t) {
                 System.err.println("Error starting plugin " + plugin.getName() + ": " + t.getMessage());
             }
+        } else if (!enabled && wasEnabled) {
+            try {
+                plugin.onStop();
+            } catch (Throwable ignored) {}
         }
+    }
+
+    public synchronized void reloadStorage() {
+        configProps.clear();
+        loadConfig();
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (!(p instanceof ScriptInterpreter.InterpretedPlugin)) {
+                applyConfigToPlugin(p, false);
+            }
+        }
+        reloadExternal();
     }
 
     public synchronized void registerScript(ClientScript script) {
@@ -222,6 +239,7 @@ public class PluginManager {
     }
 
     public synchronized void reloadExternal() {
+        reportedPluginErrors.clear();
         // Stop active external scripts/plugins first
         if (activeScript != null) {
             stopScript(activeScript);
@@ -353,6 +371,8 @@ public class PluginManager {
             parseConfigLines(webCfg);
             return;
         }
+        // Seed web localStorage config on first boot so the Storage editor sees plugin_config.ini
+        saveConfig();
         if (!configFile.exists()) return;
         try (FileInputStream fis = new FileInputStream(configFile);
              java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(fis, java.nio.charset.StandardCharsets.UTF_8))) {
@@ -596,7 +616,7 @@ public class PluginManager {
                 try {
                     p.onGameTick();
                 } catch (Throwable t) {
-                    System.err.println("Plugin " + p.getName() + " tick error: " + t.getMessage());
+                    reportPluginError(p, "onGameTick", t);
                 }
             }
         }
@@ -621,7 +641,7 @@ public class PluginManager {
                 try {
                     p.onPreMenuRender(entries);
                 } catch (Throwable t) {
-                    System.err.println("Plugin " + p.getName() + " menu error: " + t.getMessage());
+                    reportPluginError(p, "onPreMenuRender", t);
                 }
             }
         }
@@ -748,7 +768,7 @@ public class PluginManager {
                 try {
                     p.onRenderOverlay(graphics);
                 } catch (Throwable t) {
-                    System.err.println("Plugin " + p.getName() + " overlay error: " + t.getMessage());
+                    reportPluginError(p, "onRenderOverlay", t);
                 }
             }
         }
@@ -759,6 +779,15 @@ public class PluginManager {
             } catch (Throwable t) {
                 System.err.println("Script " + activeScript.getName() + " overlay error: " + t.getMessage());
             }
+        }
+    }
+
+    private void reportPluginError(ClientPlugin p, String phase, Throwable t) {
+        String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+        System.err.println("Plugin " + p.getName() + " " + phase + " error: " + msg);
+        String key = p.getName() + ":" + phase;
+        if (reportedPluginErrors.add(key) && context != null && context.isLoggedIn()) {
+            context.sendClientMessage("@red@[Plugin Error] " + p.getName() + " (" + phase + "): " + msg);
         }
     }
 

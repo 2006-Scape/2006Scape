@@ -12,6 +12,31 @@ import java.util.*;
  */
 public class ScriptInterpreter {
 
+    private static final Map<Class<?>, Map<String, List<Method>>> METHOD_CACHE = new HashMap<>();
+
+    private static List<Method> getCachedMethods(Class<?> clazz, String methodName) {
+        Map<String, List<Method>> byName = METHOD_CACHE.get(clazz);
+        if (byName == null) {
+            byName = new HashMap<>();
+            try {
+                for (Method m : clazz.getMethods()) {
+                    String key = m.getName().toLowerCase(Locale.ROOT);
+                    List<Method> bucket = byName.get(key);
+                    if (bucket == null) {
+                        bucket = new ArrayList<>(2);
+                        byName.put(key, bucket);
+                    }
+                    bucket.add(m);
+                }
+            } catch (Throwable ignored) {
+                // TeaVM may strip metadata for unscriptable classes; fast-paths handle common APIs.
+            }
+            METHOD_CACHE.put(clazz, byName);
+        }
+        List<Method> result = byName.get(methodName.toLowerCase(Locale.ROOT));
+        return result != null ? result : Collections.<Method>emptyList();
+    }
+
     public static class ScriptMetadata {
         public String name = "Unnamed Script";
         public String author = "Anonymous";
@@ -19,6 +44,7 @@ public class ScriptInterpreter {
         public String version = "1.0.0";
         public String minApiVersion = "1.0.0";
         public String type = "script"; // "plugin" or "script"
+        public boolean defaultEnabled = false;
         public List<String> commands = new ArrayList<>();
         public List<PluginConfigItem> configItems = new ArrayList<>();
     }
@@ -42,6 +68,8 @@ public class ScriptInterpreter {
                     meta.version = comment.substring(8).trim();
                 } else if (comment.startsWith("@minApi")) {
                     meta.minApiVersion = comment.substring(7).trim();
+                } else if (comment.startsWith("@defaultEnabled")) {
+                    meta.defaultEnabled = Boolean.parseBoolean(comment.substring(15).trim());
                 } else if (comment.startsWith("@command")) {
                     String rawCmds = comment.substring(8).trim();
                     for (String c : rawCmds.split(",")) {
@@ -117,10 +145,12 @@ public class ScriptInterpreter {
      * Runtime execution environment holding functions, global variables, and evaluator.
      */
     private static String lastEvalExpr = "";
+    private static String lastPhase = "";
 
     public static class Environment {
         private final Map<String, Object> globals = new HashMap<>();
         private final Map<String, FunctionDef> functions = new HashMap<>();
+        private final Set<String> reportedErrors = new HashSet<>();
 
         public Environment() {
         }
@@ -146,17 +176,30 @@ public class ScriptInterpreter {
             if (fn == null) return null;
             return fn.execute(this, args);
         }
+
+        void reportRuntimeError(String fnName, Throwable t) {
+            if (!reportedErrors.add(fnName)) return;
+            String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+            msg = msg.replace("(JavaScript) TypeError: Cannot read properties of ", "NPE ");
+            StackTraceElement[] st = t.getStackTrace();
+            String loc = (st != null && st.length > 0) ? " @" + st[0].getMethodName() + ":" + st[0].getLineNumber() : "";
+            PluginManager pm = PluginManager.get();
+            if (pm != null && pm.getContext() != null && pm.getContext().isLoggedIn()) {
+                String exprHint = (lastEvalExpr != null && !lastEvalExpr.isEmpty()) ? " [" + lastEvalExpr + "|" + lastPhase + "]" : "";
+                pm.getContext().sendClientMessage("@red@[Script Error] " + fnName + exprHint + loc + ": " + msg);
+            }
+        }
     }
 
     public static class FunctionDef {
         final String name;
         final List<String> params;
-        final String body;
+        final List<Stmt> stmts;
 
         FunctionDef(String name, List<String> params, String body) {
             this.name = name;
             this.params = params;
-            this.body = body;
+            this.stmts = parseBlock(body);
         }
 
         public Object execute(Environment parentEnv, Object[] argValues) {
@@ -165,12 +208,13 @@ public class ScriptInterpreter {
                 scope.setLocal(params.get(i), argValues[i]);
             }
             try {
-                return executeBlock(body, scope, parentEnv);
+                return executeStmts(stmts, scope, parentEnv);
             } catch (ReturnSignal r) {
                 return r.value;
             } catch (Throwable t) {
                 System.err.println("Script runtime error in function " + name + " [expr=" + lastEvalExpr + "]: " + t.getMessage());
                 t.printStackTrace();
+                parentEnv.reportRuntimeError(name, t);
                 return null;
             }
         }
@@ -221,6 +265,10 @@ public class ScriptInterpreter {
         }
     }
 
+    private static class BreakSignal extends RuntimeException {}
+
+    private static class ContinueSignal extends RuntimeException {}
+
     /**
      * Parses source code into functions and initial statements, returning an Environment.
      */
@@ -234,6 +282,7 @@ public class ScriptInterpreter {
         env.setVariable("NpcID", NpcID.class);
         env.setVariable("ObjectID", ObjectID.class);
         env.setVariable("PluginContext", PluginContext.class);
+        env.setVariable("MenuEntry", MenuEntry.class);
         String cleaned = cleanComments(source);
         Scope globalScope = new Scope(env.globals, true);
 
@@ -342,118 +391,396 @@ public class ScriptInterpreter {
         return sb.toString();
     }
 
-    private static Object executeBlock(String block, Scope scope, Environment env) {
-        int pos = 0;
-        int len = block.length();
-
-        while (pos < len) {
-            // Skip whitespace
-            while (pos < len && Character.isWhitespace(block.charAt(pos))) pos++;
-            if (pos >= len) break;
-
-            // Check control statements
-            if (block.startsWith("if", pos) && !Character.isJavaIdentifierPart(block.charAt(pos + 2))) {
-                pos = executeIfStatement(block, pos, scope, env);
-                continue;
-            }
-
-            if (block.startsWith("while", pos) && (pos + 5 == len || !Character.isJavaIdentifierPart(block.charAt(pos + 5)))) {
-                int openParen = block.indexOf('(', pos);
-                int closeParen = findMatchingParen(block, openParen);
-                String condStr = block.substring(openParen + 1, closeParen);
-                int openBrace = block.indexOf('{', closeParen);
-                int closeBrace = findMatchingBrace(block, openBrace);
-                String loopBlock = block.substring(openBrace + 1, closeBrace);
-                int guard = 0;
-                while (guard++ < 1000 && isTruthy(evalExpression(condStr, scope, env))) {
-                    executeBlock(loopBlock, scope, env);
-                }
-                pos = closeBrace + 1;
-                continue;
-            }
-
-            if (block.startsWith("return", pos) && (pos + 6 == len || !Character.isJavaIdentifierPart(block.charAt(pos + 6)))) {
-                int semi = block.indexOf(';', pos);
-                String retExpr = semi != -1 ? block.substring(pos + 6, semi).trim() : block.substring(pos + 6).trim();
-                Object val = retExpr.isEmpty() ? null : evalExpression(retExpr, scope, env);
-                throw new ReturnSignal(val);
-            }
-
-            // Normal statement ending with semicolon
-            int semi = block.indexOf(';', pos);
-            if (semi == -1) {
-                semi = len;
-            }
-            String stmt = block.substring(pos, semi).trim();
-            executeStatement(stmt, scope, env);
-            pos = semi + 1;
-        }
-
-        return null;
+    private interface Stmt {
+        void execute(Scope scope, Environment env);
     }
 
-    private static int executeIfStatement(String block, int pos, Scope scope, Environment env) {
+    private static boolean isKeywordAt(String s, int pos, String kw) {
+        int len = s.length();
+        int kwLen = kw.length();
+        return pos + kwLen <= len && s.startsWith(kw, pos)
+                && (pos + kwLen == len || !Character.isJavaIdentifierPart(s.charAt(pos + kwLen)));
+    }
+
+    private static List<Stmt> parseBlock(String block) {
+        List<Stmt> list = new ArrayList<>();
+        int pos = 0;
+        int len = block.length();
+        int[] nextPos = new int[1];
+
+        while (pos < len) {
+            while (pos < len && Character.isWhitespace(block.charAt(pos))) pos++;
+            if (pos >= len) break;
+            Stmt s = parseOneStatement(block, pos, nextPos);
+            if (s != null) {
+                list.add(s);
+            }
+            pos = nextPos[0];
+        }
+        return list;
+    }
+
+    private static List<Stmt> parseBodyOrSingleStatement(String block, int pos, int[] outNextPos) {
+        int len = block.length();
+        while (pos < len && Character.isWhitespace(block.charAt(pos))) pos++;
+        if (pos < len && block.charAt(pos) == '{') {
+            int closeBrace = findMatchingBrace(block, pos);
+            outNextPos[0] = closeBrace + 1;
+            return parseBlock(block.substring(pos + 1, closeBrace));
+        }
+        Stmt single = parseOneStatement(block, pos, outNextPos);
+        return single != null ? Collections.singletonList(single) : Collections.emptyList();
+    }
+
+    private static Stmt parseOneStatement(String block, int pos, int[] outNextPos) {
+        int len = block.length();
+
+        if (isKeywordAt(block, pos, "if")) {
+            return parseIfStatement(block, pos, outNextPos);
+        }
+
+        if (isKeywordAt(block, pos, "while")) {
+            int openParen = block.indexOf('(', pos);
+            int closeParen = findMatchingParen(block, openParen);
+            String condStr = block.substring(openParen + 1, closeParen);
+            List<Stmt> loopStmts = parseBodyOrSingleStatement(block, closeParen + 1, outNextPos);
+            return (scope, env) -> {
+                int guard = 0;
+                try {
+                    while (guard++ < 1000 && isTruthy(evalExpression(condStr, scope, env))) {
+                        try {
+                            executeStmts(loopStmts, scope, env);
+                        } catch (ContinueSignal ignored) {}
+                    }
+                } catch (BreakSignal ignored) {}
+            };
+        }
+
+        if (isKeywordAt(block, pos, "for")) {
+            return parseForStatement(block, pos, outNextPos);
+        }
+
+        if (isKeywordAt(block, pos, "switch")) {
+            return parseSwitchStatement(block, pos, outNextPos);
+        }
+
+        if (isKeywordAt(block, pos, "return")) {
+            int semi = block.indexOf(';', pos);
+            String retExpr = semi != -1 ? block.substring(pos + 6, semi).trim() : block.substring(pos + 6).trim();
+            outNextPos[0] = semi != -1 ? semi + 1 : len;
+            return (scope, env) -> {
+                Object val = retExpr.isEmpty() ? null : evalExpression(retExpr, scope, env);
+                throw new ReturnSignal(val);
+            };
+        }
+
+        if (isKeywordAt(block, pos, "break")) {
+            int semi = block.indexOf(';', pos);
+            outNextPos[0] = semi != -1 ? semi + 1 : len;
+            return (scope, env) -> { throw new BreakSignal(); };
+        }
+
+        if (isKeywordAt(block, pos, "continue")) {
+            int semi = block.indexOf(';', pos);
+            outNextPos[0] = semi != -1 ? semi + 1 : len;
+            return (scope, env) -> { throw new ContinueSignal(); };
+        }
+
+        int semi = block.indexOf(';', pos);
+        if (semi == -1) {
+            semi = len;
+        }
+        String stmt = block.substring(pos, semi).trim();
+        outNextPos[0] = semi + 1;
+        return stmt.isEmpty() ? null : parseSimpleStatement(stmt);
+    }
+
+    private static Stmt parseForStatement(String block, int pos, int[] outNextPos) {
+        int openParen = block.indexOf('(', pos);
+        int closeParen = findMatchingParen(block, openParen);
+        String header = block.substring(openParen + 1, closeParen).trim();
+        List<Stmt> bodyStmts = parseBodyOrSingleStatement(block, closeParen + 1, outNextPos);
+
+        int colonIdx = findTopLevelOp(header, ":");
+        int semiIdx = findTopLevelOp(header, ";");
+        if (colonIdx != -1 && semiIdx == -1) {
+            String left = header.substring(0, colonIdx).trim();
+            String[] parts = left.split("\\s+");
+            String varName = parts.length > 1 ? parts[parts.length - 1] : left;
+            String iterableExpr = header.substring(colonIdx + 1).trim();
+            return (scope, env) -> {
+                Object iterObj = evalExpression(iterableExpr, scope, env);
+                if (iterObj instanceof Iterable<?>) {
+                    try {
+                        int guard = 0;
+                        for (Object item : (Iterable<?>) iterObj) {
+                            if (guard++ >= 1000) break;
+                            scope.set(varName, item);
+                            try {
+                                executeStmts(bodyStmts, scope, env);
+                            } catch (ContinueSignal ignored) {}
+                        }
+                    } catch (BreakSignal ignored) {}
+                } else if (iterObj != null && iterObj.getClass().isArray()) {
+                    try {
+                        int lenArr = Math.min(1000, java.lang.reflect.Array.getLength(iterObj));
+                        for (int idx = 0; idx < lenArr; idx++) {
+                            scope.set(varName, java.lang.reflect.Array.get(iterObj, idx));
+                            try {
+                                executeStmts(bodyStmts, scope, env);
+                            } catch (ContinueSignal ignored) {}
+                        }
+                    } catch (BreakSignal ignored) {}
+                }
+            };
+        }
+
+        String initStr = "";
+        String condStr = "";
+        String updateStr = "";
+        if (semiIdx != -1) {
+            initStr = header.substring(0, semiIdx).trim();
+            String rest = header.substring(semiIdx + 1);
+            int semi2 = findTopLevelOp(rest, ";");
+            if (semi2 != -1) {
+                condStr = rest.substring(0, semi2).trim();
+                updateStr = rest.substring(semi2 + 1).trim();
+            } else {
+                condStr = rest.trim();
+            }
+        }
+        final Stmt initStmt = initStr.isEmpty() ? null : parseSimpleStatement(initStr);
+        final String finalCond = condStr;
+        final Stmt updateStmt = updateStr.isEmpty() ? null : parseSimpleStatement(updateStr);
+
+        return (scope, env) -> {
+            if (initStmt != null) {
+                initStmt.execute(scope, env);
+            }
+            int guard = 0;
+            try {
+                while (guard++ < 1000 && (finalCond.isEmpty() || isTruthy(evalExpression(finalCond, scope, env)))) {
+                    try {
+                        executeStmts(bodyStmts, scope, env);
+                    } catch (ContinueSignal ignored) {}
+                    if (updateStmt != null) {
+                        updateStmt.execute(scope, env);
+                    }
+                }
+            } catch (BreakSignal ignored) {}
+        };
+    }
+
+    private static Stmt parseSwitchStatement(String block, int pos, int[] outNextPos) {
+        int openParen = block.indexOf('(', pos);
+        int closeParen = findMatchingParen(block, openParen);
+        String switchExpr = block.substring(openParen + 1, closeParen).trim();
+        int openBrace = block.indexOf('{', closeParen);
+        int closeBrace = findMatchingBrace(block, openBrace);
+        outNextPos[0] = closeBrace + 1;
+
+        String body = block.substring(openBrace + 1, closeBrace);
+        List<String> caseExprs = new ArrayList<>();
+        List<List<Stmt>> caseBodies = new ArrayList<>();
+        int[] defaultIdx = new int[]{-1};
+
+        int p = 0;
+        int bLen = body.length();
+        int currentStart = -1;
+        String currentLabel = null;
+        boolean currentIsDefault = false;
+
+        int depthParen = 0;
+        int depthBrace = 0;
+        boolean inStr = false;
+        while (p < bLen) {
+            char c = body.charAt(p);
+            if (c == '"' && (p == 0 || body.charAt(p - 1) != '\\')) {
+                inStr = !inStr;
+                p++;
+                continue;
+            }
+            if (!inStr) {
+                if (c == '(') { depthParen++; p++; continue; }
+                if (c == ')') { depthParen--; p++; continue; }
+                if (c == '{') { depthBrace++; p++; continue; }
+                if (c == '}') { depthBrace--; p++; continue; }
+                if (depthParen == 0 && depthBrace == 0) {
+                    boolean isCase = isKeywordAt(body, p, "case");
+                    boolean isDef = !isCase && isKeywordAt(body, p, "default");
+                    if (isCase || isDef) {
+                        int colon = body.indexOf(':', p);
+                        if (colon != -1) {
+                            if (currentStart != -1) {
+                                int idx = caseBodies.size();
+                                caseExprs.add(currentLabel);
+                                caseBodies.add(parseBlock(body.substring(currentStart, p)));
+                                if (currentIsDefault) defaultIdx[0] = idx;
+                            }
+                            currentIsDefault = isDef;
+                            currentLabel = isCase ? body.substring(p + 4, colon).trim() : null;
+                            currentStart = colon + 1;
+                            p = colon + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+            p++;
+        }
+        if (currentStart != -1) {
+            int idx = caseBodies.size();
+            caseExprs.add(currentLabel);
+            caseBodies.add(parseBlock(body.substring(currentStart)));
+            if (currentIsDefault) defaultIdx[0] = idx;
+        }
+
+        final int defIndex = defaultIdx[0];
+        return (scope, env) -> {
+            Object val = evalExpression(switchExpr, scope, env);
+            int matchIdx = -1;
+            for (int i = 0; i < caseExprs.size(); i++) {
+                String lbl = caseExprs.get(i);
+                if (lbl != null && safeEquals(val, evalExpression(lbl, scope, env))) {
+                    matchIdx = i;
+                    break;
+                }
+            }
+            if (matchIdx == -1) matchIdx = defIndex;
+            if (matchIdx != -1) {
+                try {
+                    for (int i = matchIdx; i < caseBodies.size(); i++) {
+                        executeStmts(caseBodies.get(i), scope, env);
+                    }
+                } catch (BreakSignal ignored) {}
+            }
+        };
+    }
+
+    private static Stmt parseIfStatement(String block, int pos, int[] outNextPos) {
         int len = block.length();
         int openParen = block.indexOf('(', pos);
         int closeParen = findMatchingParen(block, openParen);
         String condStr = block.substring(openParen + 1, closeParen);
-        boolean cond = isTruthy(evalExpression(condStr, scope, env));
 
-        int openBrace = block.indexOf('{', closeParen);
-        int closeBrace = findMatchingBrace(block, openBrace);
-        String thenBlock = block.substring(openBrace + 1, closeBrace);
+        int[] bodyNext = new int[1];
+        List<Stmt> thenStmts = parseBodyOrSingleStatement(block, closeParen + 1, bodyNext);
 
-        if (cond) {
-            executeBlock(thenBlock, scope, env);
-            return skipElseChain(block, closeBrace + 1);
-        }
-
-        int nextPos = closeBrace + 1;
+        int nextPos = bodyNext[0];
         while (nextPos < len && Character.isWhitespace(block.charAt(nextPos))) nextPos++;
 
-        if (nextPos + 4 <= len && block.startsWith("else", nextPos)
-                && (nextPos + 4 == len || !Character.isJavaIdentifierPart(block.charAt(nextPos + 4)))) {
+        List<Stmt> elseStmts = null;
+        if (isKeywordAt(block, nextPos, "else")) {
             int afterElse = nextPos + 4;
-            while (afterElse < len && Character.isWhitespace(block.charAt(afterElse))) afterElse++;
-            if (afterElse + 2 <= len && block.startsWith("if", afterElse)
-                    && (afterElse + 2 == len || !Character.isJavaIdentifierPart(block.charAt(afterElse + 2)))) {
-                return executeIfStatement(block, afterElse, scope, env);
-            }
-            int elseBrace = block.indexOf('{', afterElse);
-            int elseClose = findMatchingBrace(block, elseBrace);
-            String elseBlock = block.substring(elseBrace + 1, elseClose);
-            executeBlock(elseBlock, scope, env);
-            return elseClose + 1;
+            int[] elseNext = new int[1];
+            elseStmts = parseBodyOrSingleStatement(block, afterElse, elseNext);
+            nextPos = elseNext[0];
         }
 
-        return nextPos;
+        outNextPos[0] = nextPos;
+        final List<Stmt> finalElse = elseStmts;
+        return (scope, env) -> {
+            if (isTruthy(evalExpression(condStr, scope, env))) {
+                executeStmts(thenStmts, scope, env);
+            } else if (finalElse != null) {
+                executeStmts(finalElse, scope, env);
+            }
+        };
     }
 
-    private static int skipElseChain(String block, int pos) {
-        int len = block.length();
-        while (pos < len) {
-            int nextPos = pos;
-            while (nextPos < len && Character.isWhitespace(block.charAt(nextPos))) nextPos++;
-            if (nextPos + 4 <= len && block.startsWith("else", nextPos)
-                    && (nextPos + 4 == len || !Character.isJavaIdentifierPart(block.charAt(nextPos + 4)))) {
-                int afterElse = nextPos + 4;
-                while (afterElse < len && Character.isWhitespace(block.charAt(afterElse))) afterElse++;
-                if (afterElse + 2 <= len && block.startsWith("if", afterElse)
-                        && (afterElse + 2 == len || !Character.isJavaIdentifierPart(block.charAt(afterElse + 2)))) {
-                    int openParen = block.indexOf('(', afterElse);
-                    int closeParen = findMatchingParen(block, openParen);
-                    int openBrace = block.indexOf('{', closeParen);
-                    int closeBrace = findMatchingBrace(block, openBrace);
-                    pos = closeBrace + 1;
-                    continue;
-                }
-                int elseBrace = block.indexOf('{', afterElse);
-                int elseClose = findMatchingBrace(block, elseBrace);
-                return elseClose + 1;
+    private static Stmt parseSimpleStatement(String stmt) {
+        int compIdx = -1;
+        char compOp = 0;
+        String[] compOps = {"+=", "-=", "*=", "/=", "%="};
+        for (int k = 0; k < compOps.length; k++) {
+            int idx = findTopLevelOp(stmt, compOps[k]);
+            if (idx != -1 && (compIdx == -1 || idx < compIdx)) {
+                compIdx = idx;
+                compOp = compOps[k].charAt(0);
             }
-            return pos;
         }
-        return pos;
+        if (compIdx != -1) {
+            final char op = compOp;
+            String varName = stmt.substring(0, compIdx).trim();
+            String right = stmt.substring(compIdx + 2).trim();
+            return (scope, env) -> {
+                Object cur = scope.get(varName);
+                Object rhs = evalExpression(right, scope, env);
+                if (op == '+' && (cur instanceof String || rhs instanceof String)) {
+                    scope.set(varName, safeToString(cur) + safeToString(rhs));
+                } else if (isIntegral(cur) && isIntegral(rhs)) {
+                    long a = ((Number) cur).longValue();
+                    long b = ((Number) rhs).longValue();
+                    long res;
+                    if (op == '+') res = a + b;
+                    else if (op == '-') res = a - b;
+                    else if (op == '*') res = a * b;
+                    else if (op == '/') res = b != 0 ? a / b : 0;
+                    else res = b != 0 ? a % b : 0;
+                    scope.set(varName, toIntegralResult(cur, rhs, res));
+                } else {
+                    double a = toDouble(cur);
+                    double b = toDouble(rhs);
+                    double res;
+                    if (op == '+') res = a + b;
+                    else if (op == '-') res = a - b;
+                    else if (op == '*') res = a * b;
+                    else if (op == '/') res = b != 0 ? a / b : 0;
+                    else res = b != 0 ? a % b : 0;
+                    scope.set(varName, res);
+                }
+            };
+        }
+
+        int eqIndex = findTopLevelOp(stmt, "=");
+        if (eqIndex != -1
+                && (eqIndex + 1 >= stmt.length() || stmt.charAt(eqIndex + 1) != '=')
+                && (eqIndex == 0 || (stmt.charAt(eqIndex - 1) != '!' && stmt.charAt(eqIndex - 1) != '<' && stmt.charAt(eqIndex - 1) != '>'))) {
+            String left = stmt.substring(0, eqIndex).trim();
+            String right = stmt.substring(eqIndex + 1).trim();
+            if (left.endsWith("]")) {
+                int openBracket = findMatchingOpenBracket(left);
+                if (openBracket > 0) {
+                    String targetExpr = left.substring(0, openBracket).trim();
+                    String idxExpr = left.substring(openBracket + 1, left.length() - 1).trim();
+                    return (scope, env) -> {
+                        Object target = evalExpression(targetExpr, scope, env);
+                        Object idx = evalExpression(idxExpr, scope, env);
+                        Object val = evalExpression(right, scope, env);
+                        setIndexValue(target, idx, val);
+                    };
+                }
+            }
+            String[] parts = left.split("\\s+");
+            String varName = parts.length > 1 ? parts[parts.length - 1] : left;
+            return (scope, env) -> {
+                Object val = evalExpression(right, scope, env);
+                scope.set(varName, val);
+            };
+        }
+
+        if (stmt.endsWith("++") || stmt.endsWith("--")) {
+            boolean isInc = stmt.endsWith("++");
+            String varName = stmt.substring(0, stmt.length() - 2).trim();
+            return (scope, env) -> {
+                Object cur = scope.get(varName);
+                int num = (cur instanceof Number) ? ((Number) cur).intValue() : 0;
+                scope.set(varName, isInc ? num + 1 : num - 1);
+            };
+        }
+
+        return (scope, env) -> evalExpression(stmt, scope, env);
+    }
+
+    private static Object executeStmts(List<Stmt> stmts, Scope scope, Environment env) {
+        for (int i = 0; i < stmts.size(); i++) {
+            stmts.get(i).execute(scope, env);
+        }
+        return null;
+    }
+
+    private static Object executeBlock(String block, Scope scope, Environment env) {
+        return executeStmts(parseBlock(block), scope, env);
     }
 
     private static int findMatchingParen(String s, int openIndex) {
@@ -469,68 +796,11 @@ public class ScriptInterpreter {
         return -1;
     }
 
-    private static void executeStatement(String stmt, Scope scope, Environment env) {
-        if (stmt == null || stmt.isEmpty()) return;
-
-        // Compound assignment: += or -=
-        int plusEq = stmt.indexOf("+=");
-        int minusEq = stmt.indexOf("-=");
-        if (plusEq != -1 || minusEq != -1) {
-            boolean isAdd = plusEq != -1 && (minusEq == -1 || plusEq < minusEq);
-            int opIdx = isAdd ? plusEq : minusEq;
-            String varName = stmt.substring(0, opIdx).trim();
-            String right = stmt.substring(opIdx + 2).trim();
-            Object cur = scope.get(varName);
-            Object rhs = evalExpression(right, scope, env);
-            if (isAdd && (cur instanceof String || rhs instanceof String)) {
-                scope.set(varName, safeToString(cur) + safeToString(rhs));
-            } else if (isIntegral(cur) && isIntegral(rhs)) {
-                long res = isAdd ? (((Number) cur).longValue() + ((Number) rhs).longValue())
-                        : (((Number) cur).longValue() - ((Number) rhs).longValue());
-                scope.set(varName, toIntegralResult(cur, rhs, res));
-            } else {
-                double a = toDouble(cur);
-                double b = toDouble(rhs);
-                scope.set(varName, isAdd ? (a + b) : (a - b));
-            }
-            return;
-        }
-
-        // Check for variable declaration: var x = ..., int x = ..., String s = ...
-        int eqIndex = stmt.indexOf('=');
-        if (eqIndex != -1 && !stmt.startsWith("==") && (eqIndex == 0 || stmt.charAt(eqIndex - 1) != '!' && stmt.charAt(eqIndex - 1) != '<' && stmt.charAt(eqIndex - 1) != '>')) {
-            String left = stmt.substring(0, eqIndex).trim();
-            String right = stmt.substring(eqIndex + 1).trim();
-
-            String varName = left;
-            String[] parts = left.split("\\s+");
-            if (parts.length > 1) {
-                varName = parts[parts.length - 1];
-            }
-
-            Object val = evalExpression(right, scope, env);
-            scope.set(varName, val);
-            return;
-        }
-
-        // Increment / decrement: i++ or i--
-        if (stmt.endsWith("++") || stmt.endsWith("--")) {
-            boolean isInc = stmt.endsWith("++");
-            String varName = stmt.substring(0, stmt.length() - 2).trim();
-            Object cur = scope.get(varName);
-            int num = (cur instanceof Number) ? ((Number) cur).intValue() : 0;
-            scope.set(varName, isInc ? num + 1 : num - 1);
-            return;
-        }
-
-        // Expression statement (e.g. method call)
-        evalExpression(stmt, scope, env);
-    }
-
     public static Object evalExpression(String expr, Scope scope, Environment env) {
         if (expr == null) return null;
         expr = expr.trim();
         lastEvalExpr = expr;
+        lastPhase = "eval";
         if (expr.isEmpty()) return null;
 
         // Parentheses
@@ -538,6 +808,18 @@ public class ScriptInterpreter {
             int closeParen = findMatchingParen(expr, 0);
             if (closeParen == expr.length() - 1) {
                 return evalExpression(expr.substring(1, expr.length() - 1), scope, env);
+            }
+        }
+
+        // Ternary conditional: cond ? a : b
+        int qIdx = findTopLevelOp(expr, "?");
+        if (qIdx != -1) {
+            int colonIdx = findMatchingTernaryColon(expr, qIdx);
+            if (colonIdx != -1) {
+                boolean cond = isTruthy(evalExpression(expr.substring(0, qIdx), scope, env));
+                return cond
+                        ? evalExpression(expr.substring(qIdx + 1, colonIdx), scope, env)
+                        : evalExpression(expr.substring(colonIdx + 1), scope, env);
             }
         }
 
@@ -636,6 +918,17 @@ public class ScriptInterpreter {
             double b = toDouble(evalExpression(expr.substring(divIdx + 1), scope, env));
             return b != 0 ? a / b : 0;
         }
+        int modIdx = findTopLevelOp(expr, "%");
+        if (modIdx != -1) {
+            Object a = evalExpression(expr.substring(0, modIdx), scope, env);
+            Object b = evalExpression(expr.substring(modIdx + 1), scope, env);
+            if (isIntegral(a) && isIntegral(b)) {
+                long lb = ((Number) b).longValue();
+                return lb != 0 ? toIntegralResult(a, b, ((Number) a).longValue() % lb) : 0;
+            }
+            double db = toDouble(b);
+            return db != 0 ? toDouble(a) % db : 0;
+        }
 
         // Unary NOT: !
         if (expr.startsWith("!")) {
@@ -658,6 +951,9 @@ public class ScriptInterpreter {
         if (expr.matches("^0[xX][0-9a-fA-F]+$")) {
             return (int) Long.parseLong(expr.substring(2), 16);
         }
+        if (expr.matches("^-?\\d+[lL]$")) {
+            return Long.parseLong(expr.substring(0, expr.length() - 1));
+        }
         if (expr.matches("^-?\\d+$")) {
             try {
                 return Integer.parseInt(expr);
@@ -667,6 +963,42 @@ public class ScriptInterpreter {
         }
         if (expr.matches("^-?\\d*\\.\\d+$")) {
             return Double.parseDouble(expr);
+        }
+
+        // List literals: [a, b, c]
+        if (expr.startsWith("[") && expr.endsWith("]")) {
+            int closeBracket = findMatchingCloseBracket(expr, 0);
+            if (closeBracket == expr.length() - 1) {
+                String inner = expr.substring(1, expr.length() - 1).trim();
+                return new ArrayList<>(parseArguments(inner, scope, env));
+            }
+        }
+
+        // Constructor invocation: new ClassName(args)
+        if (expr.startsWith("new ") && expr.endsWith(")")) {
+            int openParen = findMethodOpenParen(expr);
+            if (openParen > 4) {
+                String className = expr.substring(4, openParen).trim();
+                int genericIdx = className.indexOf('<');
+                if (genericIdx != -1) {
+                    className = className.substring(0, genericIdx).trim();
+                }
+                String argsStr = expr.substring(openParen + 1, expr.length() - 1).trim();
+                List<Object> argsList = parseArguments(argsStr, scope, env);
+                return constructObject(className, argsList, env);
+            }
+        }
+
+        // Index access: target[idx]
+        if (expr.endsWith("]")) {
+            int openBracket = findMatchingOpenBracket(expr);
+            if (openBracket > 0) {
+                String targetExpr = expr.substring(0, openBracket).trim();
+                String idxExpr = expr.substring(openBracket + 1, expr.length() - 1).trim();
+                Object target = evalExpression(targetExpr, scope, env);
+                Object idx = evalExpression(idxExpr, scope, env);
+                return getIndexValue(target, idx);
+            }
         }
 
         // Method invocation or member access: obj.method(args) or func(args)
@@ -710,6 +1042,7 @@ public class ScriptInterpreter {
     private static int findTopLevelOp(String s, String op) {
         int depthParen = 0;
         int depthBrace = 0;
+        int depthBracket = 0;
         boolean inStr = false;
         int len = s.length();
         int opLen = op.length();
@@ -723,7 +1056,9 @@ public class ScriptInterpreter {
                 else if (c == ')') depthParen--;
                 else if (c == '{') depthBrace++;
                 else if (c == '}') depthBrace--;
-                else if (depthParen == 0 && depthBrace == 0) {
+                else if (c == '[') depthBracket++;
+                else if (c == ']') depthBracket--;
+                else if (depthParen == 0 && depthBrace == 0 && depthBracket == 0) {
                     if (s.startsWith(op, i)) {
                         return i;
                     }
@@ -733,18 +1068,185 @@ public class ScriptInterpreter {
         return -1;
     }
 
+    private static int findMatchingTernaryColon(String s, int qIdx) {
+        int depthParen = 0;
+        int depthBrace = 0;
+        int depthBracket = 0;
+        int ternaryDepth = 1;
+        boolean inStr = false;
+        for (int i = qIdx + 1; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '"' && (i == 0 || s.charAt(i - 1) != '\\')) {
+                inStr = !inStr;
+            } else if (!inStr) {
+                if (c == '(') depthParen++;
+                else if (c == ')') depthParen--;
+                else if (c == '{') depthBrace++;
+                else if (c == '}') depthBrace--;
+                else if (c == '[') depthBracket++;
+                else if (c == ']') depthBracket--;
+                else if (depthParen == 0 && depthBrace == 0 && depthBracket == 0) {
+                    if (c == '?') ternaryDepth++;
+                    else if (c == ':') {
+                        ternaryDepth--;
+                        if (ternaryDepth == 0) return i;
+                    }
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static int findMatchingCloseBracket(String s, int openIndex) {
+        int depth = 1;
+        boolean inStr = false;
+        for (int i = openIndex + 1; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '"' && (i == 0 || s.charAt(i - 1) != '\\')) {
+                inStr = !inStr;
+            } else if (!inStr) {
+                if (c == '[') depth++;
+                else if (c == ']') {
+                    depth--;
+                    if (depth == 0) return i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static int findMatchingOpenBracket(String s) {
+        int depth = 0;
+        boolean inStr = false;
+        for (int i = s.length() - 1; i >= 0; i--) {
+            char c = s.charAt(i);
+            if (c == '"' && (i == 0 || s.charAt(i - 1) != '\\')) {
+                inStr = !inStr;
+            } else if (!inStr) {
+                if (c == ']') depth++;
+                else if (c == '[') {
+                    depth--;
+                    if (depth == 0) return i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static Object getIndexValue(Object target, Object idx) {
+        lastPhase = "getIdx";
+        if (target == null || idx == null) return null;
+        if (target instanceof List<?>) {
+            return ((List<?>) target).get(((Number) idx).intValue());
+        }
+        if (target instanceof Map<?, ?>) {
+            return ((Map<?, ?>) target).get(idx);
+        }
+        if (target instanceof String) {
+            return String.valueOf(((String) target).charAt(((Number) idx).intValue()));
+        }
+        if (target.getClass().isArray()) {
+            return java.lang.reflect.Array.get(target, ((Number) idx).intValue());
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void setIndexValue(Object target, Object idx, Object val) {
+        lastPhase = "setIdx:" + idx;
+        if (target == null || idx == null) return;
+        if (target instanceof List<?>) {
+            ((List<Object>) target).set(((Number) idx).intValue(), val);
+        } else if (target instanceof Map<?, ?>) {
+            ((Map<Object, Object>) target).put(idx, val);
+        } else if (target.getClass().isArray()) {
+            java.lang.reflect.Array.set(target, ((Number) idx).intValue(), convertArg(val, target.getClass().getComponentType()));
+        }
+    }
+
+    private static Object constructObject(String className, List<Object> args, Environment env) {
+        if ("ArrayList".equals(className) || "java.util.ArrayList".equals(className) || "List".equals(className)) {
+            if (args.size() == 1 && args.get(0) instanceof Collection<?>) {
+                return new ArrayList<>((Collection<?>) args.get(0));
+            }
+            if (args.size() == 1 && args.get(0) instanceof Number) {
+                return new ArrayList<>(((Number) args.get(0)).intValue());
+            }
+            return new ArrayList<>();
+        }
+        if ("HashMap".equals(className) || "java.util.HashMap".equals(className) || "Map".equals(className)) {
+            if (args.size() == 1 && args.get(0) instanceof Map<?, ?>) {
+                return new HashMap<>((Map<?, ?>) args.get(0));
+            }
+            return new HashMap<>();
+        }
+        if ("LinkedHashMap".equals(className) || "java.util.LinkedHashMap".equals(className)) {
+            if (args.size() == 1 && args.get(0) instanceof Map<?, ?>) {
+                return new LinkedHashMap<>((Map<?, ?>) args.get(0));
+            }
+            return new LinkedHashMap<>();
+        }
+        if ("HashSet".equals(className) || "java.util.HashSet".equals(className) || "Set".equals(className)) {
+            if (args.size() == 1 && args.get(0) instanceof Collection<?>) {
+                return new HashSet<>((Collection<?>) args.get(0));
+            }
+            return new HashSet<>();
+        }
+        if ("StringBuilder".equals(className) || "java.lang.StringBuilder".equals(className)) {
+            if (args.size() == 1 && args.get(0) != null) {
+                return new StringBuilder(safeToString(args.get(0)));
+            }
+            return new StringBuilder();
+        }
+        if (("WorldArea".equals(className) || "PluginContext.WorldArea".equals(className)) && args.size() == 4) {
+            return new PluginContext.WorldArea(
+                    (int) toDouble(args.get(0)),
+                    (int) toDouble(args.get(1)),
+                    (int) toDouble(args.get(2)),
+                    (int) toDouble(args.get(3)));
+        }
+        if ("MenuEntry".equals(className) && args.size() == 5) {
+            return new MenuEntry(
+                    safeToString(args.get(0)),
+                    (int) toDouble(args.get(1)),
+                    (int) toDouble(args.get(2)),
+                    (int) toDouble(args.get(3)),
+                    (int) toDouble(args.get(4)));
+        }
+        try {
+            Object var = env != null ? env.getVariable(className) : null;
+            Class<?> clazz = (var instanceof Class<?>) ? (Class<?>) var : Class.forName(className);
+            for (java.lang.reflect.Constructor<?> ctor : clazz.getConstructors()) {
+                Class<?>[] pTypes = ctor.getParameterTypes();
+                if (pTypes.length == args.size()) {
+                    Object[] converted = new Object[args.size()];
+                    for (int i = 0; i < args.size(); i++) {
+                        converted[i] = convertArg(args.get(i), pTypes[i]);
+                    }
+                    return ctor.newInstance(converted);
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
     private static boolean isOperator(char c) {
-        return c == '+' || c == '-' || c == '*' || c == '/' || c == '=' || c == '<' || c == '>' || c == '!' || c == '&' || c == '|';
+        return c == '+' || c == '-' || c == '*' || c == '/' || c == '%' || c == '=' || c == '<' || c == '>' || c == '!' || c == '&' || c == '|';
     }
 
     private static int findMethodOpenParen(String s) {
         int depth = 0;
+        boolean inStr = false;
         for (int i = s.length() - 1; i >= 0; i--) {
             char c = s.charAt(i);
-            if (c == ')') depth++;
-            else if (c == '(') {
-                depth--;
-                if (depth == 0) return i;
+            if (c == '"' && (i == 0 || s.charAt(i - 1) != '\\')) {
+                inStr = !inStr;
+            } else if (!inStr) {
+                if (c == ')') depth++;
+                else if (c == '(') {
+                    depth--;
+                    if (depth == 0) return i;
+                }
             }
         }
         return -1;
@@ -755,6 +1257,7 @@ public class ScriptInterpreter {
         List<Object> list = new ArrayList<>();
         int depthParen = 0;
         int depthBrace = 0;
+        int depthBracket = 0;
         boolean inStr = false;
         int start = 0;
         int len = argsStr.length();
@@ -768,7 +1271,9 @@ public class ScriptInterpreter {
                 else if (c == ')') depthParen--;
                 else if (c == '{') depthBrace++;
                 else if (c == '}') depthBrace--;
-                else if (c == ',' && depthParen == 0 && depthBrace == 0) {
+                else if (c == '[') depthBracket++;
+                else if (c == ']') depthBracket--;
+                else if (c == ',' && depthParen == 0 && depthBrace == 0 && depthBracket == 0) {
                     list.add(evalExpression(argsStr.substring(start, i), scope, env));
                     start = i + 1;
                 }
@@ -781,6 +1286,7 @@ public class ScriptInterpreter {
     }
 
     private static Object invokeMethod(Object target, String methodName, List<Object> args) {
+        lastPhase = "invoke:" + methodName;
         if (target == null) return null;
         if (target == Math.class) {
             if ("max".equalsIgnoreCase(methodName) && args.size() == 2) {
@@ -836,6 +1342,11 @@ public class ScriptInterpreter {
             }
             if ("nanoTime".equalsIgnoreCase(methodName) && args.isEmpty()) {
                 return System.nanoTime();
+            }
+        }
+        if (target == MenuEntry.class) {
+            if ("stripColorTags".equals(methodName) && args.size() == 1) {
+                return MenuEntry.stripColorTags(args.get(0) != null ? safeToString(args.get(0)) : null);
             }
         }
         if (target instanceof String) {
@@ -908,16 +1419,115 @@ public class ScriptInterpreter {
             Boolean b = (Boolean) target;
             if ("booleanValue".equals(methodName) && args.isEmpty()) return b.booleanValue();
             if ("toString".equals(methodName) && args.isEmpty()) return b.toString();
+        } else if (target instanceof StringBuilder) {
+            StringBuilder sb = (StringBuilder) target;
+            if ("append".equals(methodName) && args.size() == 1) {
+                return sb.append(safeToString(args.get(0)));
+            }
+            if ("toString".equals(methodName) && args.isEmpty()) return sb.toString();
+            if ("length".equals(methodName) && args.isEmpty()) return sb.length();
+            if ("setLength".equals(methodName) && args.size() == 1) {
+                sb.setLength((int) toDouble(args.get(0)));
+                return null;
+            }
+        } else if (target instanceof PluginContext.GroundItemWrapper) {
+            if ("getDistance".equals(methodName) && args.isEmpty()) {
+                return ((PluginContext.GroundItemWrapper) target).getDistance();
+            }
+        } else if (target instanceof PluginContext) {
+            PluginContext pc = (PluginContext) target;
+            if ("isLoggedIn".equals(methodName) && args.isEmpty()) return pc.isLoggedIn();
+            if ("getGroundItems".equals(methodName)) {
+                if (args.isEmpty()) return pc.getGroundItems();
+                if (args.size() == 1) return pc.getGroundItems((int) toDouble(args.get(0)));
+            }
+            if ("getGroundItemsSignature".equals(methodName) && args.size() == 1) {
+                return pc.getGroundItemsSignature((int) toDouble(args.get(0)));
+            }
+            if ("createList".equals(methodName) && args.isEmpty()) return pc.createList();
+            if ("createMap".equals(methodName) && args.isEmpty()) return pc.createMap();
+            if ("sendClientMessage".equals(methodName) && args.size() == 1) {
+                pc.sendClientMessage(safeToString(args.get(0)));
+                return null;
+            }
+            if ("getPlayerX".equals(methodName) && args.isEmpty()) return pc.getPlayerX();
+            if ("getPlayerY".equals(methodName) && args.isEmpty()) return pc.getPlayerY();
+            if ("getPlayerAnim".equals(methodName) && args.isEmpty()) return pc.getPlayerAnim();
+            if ("isBankOpen".equals(methodName) && args.isEmpty()) return pc.isBankOpen();
+            if ("getInventoryCount".equals(methodName) && args.isEmpty()) return pc.getInventoryCount();
+            if ("walkTo".equals(methodName) && args.size() == 2) {
+                pc.walkTo((int) toDouble(args.get(0)), (int) toDouble(args.get(1)));
+                return null;
+            }
+        } else if (target instanceof MenuEntry) {
+            MenuEntry me = (MenuEntry) target;
+            if ("matches".equals(methodName) && args.size() == 2) {
+                return me.matches(safeToString(args.get(0)), safeToString(args.get(1)));
+            }
+            if ("getAction".equals(methodName) && args.isEmpty()) return me.getAction();
+            if ("getTarget".equals(methodName) && args.isEmpty()) return me.getTarget();
+            if ("getRawText".equals(methodName) && args.isEmpty()) return me.getRawText();
+            if ("setRawText".equals(methodName) && args.size() == 1) {
+                me.setRawText(safeToString(args.get(0)));
+                return null;
+            }
+        } else if (target instanceof PluginGraphics) {
+            PluginGraphics pg = (PluginGraphics) target;
+            if ("drawTileLabelBatches".equals(methodName) && args.size() == 3 && args.get(0) instanceof List<?>) {
+                pg.drawTileLabelBatches((List<?>) args.get(0), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)));
+                return null;
+            }
+            if ("fillRect".equals(methodName) && args.size() == 6) {
+                pg.fillRect((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)),
+                        (int) toDouble(args.get(3)), (int) toDouble(args.get(4)), (int) toDouble(args.get(5)));
+                return null;
+            }
+            if ("drawRect".equals(methodName) && args.size() == 5) {
+                pg.drawRect((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)),
+                        (int) toDouble(args.get(3)), (int) toDouble(args.get(4)));
+                return null;
+            }
+            if ("drawCenteredString".equals(methodName)) {
+                if (args.size() == 4) {
+                    pg.drawCenteredString(safeToString(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)));
+                    return null;
+                }
+                if (args.size() == 5) {
+                    pg.drawCenteredString(safeToString(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), (int) toDouble(args.get(4)));
+                    return null;
+                }
+            }
+            if ("drawString".equals(methodName) && args.size() == 5) {
+                pg.drawString(safeToString(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), isTruthy(args.get(4)));
+                return null;
+            }
+            if ("drawStringBold".equals(methodName) && args.size() == 5) {
+                pg.drawStringBold(safeToString(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), isTruthy(args.get(4)));
+                return null;
+            }
+            if ("getTextWidth".equals(methodName) && args.size() == 1) return pg.getTextWidth(safeToString(args.get(0)));
+            if ("getTextWidthBold".equals(methodName) && args.size() == 1) return pg.getTextWidthBold(safeToString(args.get(0)));
+            if ("worldToScreenList".equals(methodName) && args.size() == 3) {
+                return pg.worldToScreenList((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)));
+            }
+            if ("drawLootbeam".equals(methodName) && args.size() == 3) {
+                pg.drawLootbeam((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)));
+                return null;
+            }
+            if ("getViewportWidth".equals(methodName) && args.isEmpty()) return pg.getViewportWidth();
+            if ("getViewportHeight".equals(methodName) && args.isEmpty()) return pg.getViewportHeight();
         }
         boolean isStaticClass = target instanceof Class<?>;
         Class<?> clazz = isStaticClass ? (Class<?>) target : target.getClass();
         Object invokeTarget = isStaticClass ? null : target;
 
+        List<Method> candidates = getCachedMethods(clazz, methodName);
         Throwable lastErr = null;
         // 1. Exact fixed-arity match
-        for (Method m : clazz.getMethods()) {
+        for (int c = 0; c < candidates.size(); c++) {
+            Method m = candidates.get(c);
             if (isStaticClass && !Modifier.isStatic(m.getModifiers())) continue;
-            if (!m.isVarArgs() && m.getName().equalsIgnoreCase(methodName) && m.getParameterTypes().length == args.size()) {
+            if (!m.isVarArgs() && m.getParameterTypes().length == args.size()) {
                 try {
                     Class<?>[] pTypes = m.getParameterTypes();
                     Object[] convertedArgs = new Object[args.size()];
@@ -934,9 +1544,10 @@ public class ScriptInterpreter {
         }
 
         // 2. Varargs match (e.g., depositAllExcept("Coins", "Bread"), named("Cow", "Calf"))
-        for (Method m : clazz.getMethods()) {
+        for (int c = 0; c < candidates.size(); c++) {
+            Method m = candidates.get(c);
             if (isStaticClass && !Modifier.isStatic(m.getModifiers())) continue;
-            if (m.isVarArgs() && m.getName().equalsIgnoreCase(methodName)) {
+            if (m.isVarArgs()) {
                 Class<?>[] pTypes = m.getParameterTypes();
                 int fixedCount = pTypes.length - 1;
                 if (args.size() < fixedCount) continue;
@@ -1018,6 +1629,7 @@ public class ScriptInterpreter {
     }
 
     private static Object getProperty(Object target, String propertyName) {
+        lastPhase = "prop:" + propertyName;
         if (target == null) return null;
         boolean isStaticClass = target instanceof Class<?>;
         Class<?> clazz = isStaticClass ? (Class<?>) target : target.getClass();
@@ -1136,6 +1748,11 @@ public class ScriptInterpreter {
         }
 
         @Override
+        public boolean isEnabledByDefault() {
+            return metadata.defaultEnabled;
+        }
+
+        @Override
         public List<PluginConfigItem> getConfigItems() {
             return metadata.configItems;
         }
@@ -1240,6 +1857,16 @@ public class ScriptInterpreter {
             if (env.hasFunction("onRenderOverlay")) {
                 env.invoke("onRenderOverlay", ctx, g);
             }
+        }
+
+        @Override
+        public boolean onCommand(String command, String[] args) {
+            if (env.hasFunction("onCommand")) {
+                String joined = (args != null && args.length > 0) ? String.join(" ", args) : "";
+                Object res = env.invoke("onCommand", command, joined);
+                return Boolean.TRUE.equals(res);
+            }
+            return false;
         }
     }
 

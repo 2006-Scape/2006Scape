@@ -18,6 +18,8 @@ public class PluginRepoClient {
             PLUGIN_REPO_RAW_BASE + PLUGIN_REPO_BRANCH + "/index.json";
     private static final String REPO_INFO_REFS_URL =
             PLUGIN_REPO_URL + ".git/info/refs?service=git-upload-pack";
+    private static final String REPO_COMMIT_API_URL =
+            "https://api.github.com/repos/" + PLUGIN_REPO_SLUG + "/commits/" + PLUGIN_REPO_BRANCH;
     private static volatile String resolvedMainSha = null;
 
     public enum InstallStatus {
@@ -300,6 +302,23 @@ public class PluginRepoClient {
                 String candidate = body.substring(idx - 40, idx);
                 if (candidate.matches("[0-9a-fA-F]{40}")) {
                     resolvedMainSha = candidate;
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        // Browser fallback: GitHub REST API commits endpoint supports CORS without preflight
+        try {
+            String json = httpGetRaw(REPO_COMMIT_API_URL + "?t=" + System.currentTimeMillis());
+            int shaKey = json.indexOf("\"sha\"");
+            if (shaKey != -1) {
+                int q1 = json.indexOf('"', shaKey + 5);
+                int q2 = q1 != -1 ? json.indexOf('"', q1 + 1) : -1;
+                if (q1 != -1 && q2 - q1 - 1 == 40) {
+                    String candidate = json.substring(q1 + 1, q2);
+                    if (candidate.matches("[0-9a-fA-F]{40}")) {
+                        resolvedMainSha = candidate;
+                    }
                 }
             }
         } catch (Throwable ignored) {

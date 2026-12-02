@@ -600,7 +600,7 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 		if (j > 0 && j < 128) {
 			keyArray[j] = 1;
 		}
-		if (j > 4) {
+		if (j > 4 || ((j == 1 || j == 2) && PluginPanelUI.isSearchFocused())) {
 			charQueue[writeIndex] = j;
 			writeIndex = writeIndex + 1 & 0x7f;
 		}

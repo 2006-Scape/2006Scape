@@ -105,4 +105,82 @@ public class ScriptInterpreterTest {
         assertTrue(map.containsKey("cow"));
         assertEquals("hide", env.invoke("mapLookup", map, "cow"));
     }
+
+    @Test
+    public void evaluatesTernaryModuloConstructorsAndIndexing() {
+        String src =
+            "int runCalc(int x) {\n" +
+            "    int val = x > 5 ? x * 2 : x + 10;\n" +
+            "    val *= 2;\n" +
+            "    val /= 4;\n" +
+            "    val %= 7;\n" +
+            "    return val;\n" +
+            "}\n" +
+            "String testContainersAndIndexing() {\n" +
+            "    List items = [10, 20, 30];\n" +
+            "    items[1] = 25;\n" +
+            "    Map m = new HashMap();\n" +
+            "    m[\"key\"] = \"hello\";\n" +
+            "    StringBuilder sb = new StringBuilder();\n" +
+            "    sb.append(m[\"key\"]).append(\" (\").append(items[1]).append(\")-\").append(17 % 5);\n" +
+            "    return sb.toString();\n" +
+            "}\n";
+
+        ScriptInterpreter.Environment env = ScriptInterpreter.compile(src);
+        // x = 6 -> 12 * 2 = 24 / 4 = 6 % 7 = 6
+        assertEquals(6, ((Number) env.invoke("runCalc", 6)).intValue());
+        // x = 3 -> 13 * 2 = 26 / 4 = 6 % 7 = 6
+        assertEquals(6, ((Number) env.invoke("runCalc", 3)).intValue());
+        assertEquals("hello (25)-2", env.invoke("testContainersAndIndexing"));
+    }
+
+    @Test
+    public void evaluatesForLoopsBreakContinueBracelessAndSwitch() {
+        String src =
+            "int sumForAndBreakContinue() {\n" +
+            "    int sum = 0;\n" +
+            "    for (int i = 0; i < 10; i++) {\n" +
+            "        if (i % 2 == 0) continue;\n" +
+            "        if (i > 7) break;\n" +
+            "        sum += i;\n" +
+            "    }\n" +
+            "    return sum;\n" +
+            "}\n" +
+            "int sumForEach(List items) {\n" +
+            "    int total = 0;\n" +
+            "    for (Object item : items) total += item;\n" +
+            "    return total;\n" +
+            "}\n" +
+            "String testSwitchAndBracelessIf(int v) {\n" +
+            "    if (v < 0) return \"neg\";\n" +
+            "    String res = \"\";\n" +
+            "    switch (v) {\n" +
+            "        case 1:\n" +
+            "        case 2:\n" +
+            "            res = \"low\";\n" +
+            "            break;\n" +
+            "        case 3:\n" +
+            "            res = \"three\";\n" +
+            "            break;\n" +
+            "        default:\n" +
+            "            res = \"other\";\n" +
+            "    }\n" +
+            "    return res;\n" +
+            "}\n" +
+            "String testMenuEntryFastPath() {\n" +
+            "    MenuEntry me = new MenuEntry(\"Take @lre@Coins\", 234, 995, 10, 10);\n" +
+            "    return me.matches(\"Take\", \"Coins\") ? MenuEntry.stripColorTags(me.getTarget()) : \"no\";\n" +
+            "}\n";
+
+        ScriptInterpreter.Environment env = ScriptInterpreter.compile(src);
+        // 1 + 3 + 5 + 7 = 16
+        assertEquals(16, ((Number) env.invoke("sumForAndBreakContinue")).intValue());
+        assertEquals(60, ((Number) env.invoke("sumForEach", java.util.Arrays.asList(10, 20, 30))).intValue());
+        assertEquals("neg", env.invoke("testSwitchAndBracelessIf", -1));
+        assertEquals("low", env.invoke("testSwitchAndBracelessIf", 1));
+        assertEquals("low", env.invoke("testSwitchAndBracelessIf", 2));
+        assertEquals("three", env.invoke("testSwitchAndBracelessIf", 3));
+        assertEquals("other", env.invoke("testSwitchAndBracelessIf", 99));
+        assertEquals("Coins", env.invoke("testMenuEntryFastPath"));
+    }
 }
