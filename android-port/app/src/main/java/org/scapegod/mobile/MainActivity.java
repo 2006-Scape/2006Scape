@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
  int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(x!=renderedX||y!=renderedY||p!=renderedPlane)return;
  int dx,dy;
  if(overhead){if(sx<104||sx>=444||sy<18||sy>=358)return;int n=radius*2+1;dx=(int)((sx-104)*n/340f)-radius;dy=radius-(int)((sy-18)*n/340f);}
- else {if(sx<14||sx>=533||sy<55||sy>=345)return;float px=(sx-14)*520f/519f,py=(sy-14)*350f/350f;float scale=280f/(Math.min(radius,18)+1);float a=(px-260)/(scale*.65f),b=(175-py)/(scale*.32f);int u=Math.round((a+b)/2),v=Math.round((b-a)/2);dx=TerrainPreview.rotX(u,v,rotation);dy=TerrainPreview.rotY(u,v,rotation);}
+ else {if(sx<14||sx>=533||sy<55||sy>=345)return;float px=(sx-14)*520f/519f,py=(sy-14)*350f/350f;float scale=280f/(Math.min(radius,18)+1);float b=(175-py)/Math.max(1f,scale*(.32f-(175-py)/850f)),a=(px-260)*(1+b*scale/850f)/(scale*.65f);int u=Math.round((a+b)/2),v=Math.round((b-a)/2);dx=TerrainPreview.rotX(u,v,rotation);dy=TerrainPreview.rotY(u,v,rotation);}
  if(dx==0&&dy==0)return;movementNotice="Ready";destination=new int[]{x+dx,y+dy,p};lastStep=0;previousStepX=-1;previousStepY=-1;stepRetries=0;advanceWalk();
  }
  private void immersive(){getWindow().getDecorView().setSystemUiVisibility(5894);}
