@@ -119,6 +119,7 @@ public class MainActivity extends Activity {
  }
  private int hudTab=0;
  private void render(){
+ view.setFullscreenWorld(checking&&status.startsWith("WORLD:"));
  Bitmap b=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(3);
  if(checking&&status.startsWith("WORLD:")){
  c.drawColor(0xff242019);p.setColor(0xff40392c);c.drawRect(12,12,535,365,p);c.drawRect(545,12,753,365,p);c.drawRect(12,375,753,430,p); if(assets!=null&&assets.chat!=null)c.drawBitmap(assets.chat,null,new RectF(12,375,753,430),p);
