@@ -1,0 +1,299 @@
+package org.scapegod.mobile;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+
+import java.util.ArrayDeque;
+import java.util.Iterator;
+
+final class MobileHud {
+    static final int MENU_WIDTH = 210;
+    static final int MENU_HEADER = 28;
+    static final int MENU_ROW = 29;
+    private final Typeface heading = Typeface.create(Typeface.SERIF, Typeface.BOLD);
+    interface Items {
+        String name(int id);
+        Bitmap icon(int id);
+    }
+
+    private static final int GOLD = 0xffd4a863;
+    private static final int TEXT = 0xfff5e5c7;
+    private static final int MUTED = 0xffbaa98c;
+    private static final int BRONZE = 0xff81643f;
+    private static final int DARK = 0xff1d1a16;
+    private static final String[] TITLES = {"Minimap", "Skills", "Inventory", "Equipment"};
+    private static final String[] TABS = {"Map", "Skills", "Pack", "Gear"};
+    private static final String[] SKILLS = {"Attack", "Defence", "Strength", "Hitpoints", "Ranged",
+            "Prayer", "Magic", "Cooking", "Woodcutting", "Fletching", "Fishing", "Firemaking",
+            "Crafting", "Smithing", "Mining", "Herblore", "Agility", "Thieving", "Slayer",
+            "Farming", "Runecraft"};
+
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final RectF rect = new RectF();
+    private final Path path = new Path();
+    private final Items items;
+
+    MobileHud(Items items) {
+        this.items = items;
+    }
+
+    void draw(Canvas canvas, HudLayout.Tab tab, String status, TitleAssets assets, Bitmap minimap,
+              boolean overhead, String movement, String instruction, String sceneError,
+              ArrayDeque<String> messages, String[] dialogue) {
+        panel(canvas, 547, 5, 214, 292, 12, 0xff3a3024, DARK, BRONZE);
+        text(canvas, TITLES[tab.ordinal()], 654, 29, 19, TEXT, Paint.Align.CENTER, true);
+        switch (tab) {
+            case MAP:
+                map(canvas, minimap, overhead, field(status, "HP "), movement);
+                break;
+            case SKILLS:
+                skills(canvas, field(status, "Levels ").split(","), assets);
+                break;
+            case INVENTORY:
+                inventory(canvas, field(status, "Inventory ").split(","));
+                break;
+            case EQUIPMENT:
+                equipment(canvas, field(status, "Equipment ").split(","));
+                break;
+        }
+        for (int i = 0; i < TABS.length; i++) {
+            HudLayout.Box box = HudLayout.tab(i);
+            boolean active = i == tab.ordinal();
+            panel(canvas, box.x, box.y, box.width, box.height, 8,
+                    active ? 0xff765336 : 0xff403429, active ? 0xff46301e : DARK,
+                    active ? GOLD : BRONZE);
+            if (assets != null && assets.tabs[i] != null) {
+                sprite(canvas, assets.tabs[i], box.x + box.width / 2f, box.y + 17, 23, 22);
+            } else {
+                text(canvas, TABS[i].substring(0, 1), box.x + box.width / 2f, box.y + 23,
+                        18, GOLD, Paint.Align.CENTER, true);
+            }
+            text(canvas, TABS[i], box.x + box.width / 2f, box.y + 42, 12,
+                    active ? TEXT : MUTED, Paint.Align.CENTER, false);
+        }
+        chat(canvas, messages, instruction, sceneError, dialogue);
+    }
+
+    private void map(Canvas canvas, Bitmap minimap, boolean overhead, String hp, String movement) {
+        HudLayout.Box box = HudLayout.MAP;
+        float cx = box.x + box.width / 2f;
+        float cy = box.y + box.height / 2f;
+        paint.setColor(0xff161411);
+        canvas.drawCircle(cx, cy, 81, paint);
+        paint.setColor(BRONZE);
+        canvas.drawCircle(cx, cy, 79, paint);
+        paint.setColor(0xff252d21);
+        canvas.drawCircle(cx, cy, 74, paint);
+        if (minimap != null) {
+            path.rewind();
+            path.addCircle(cx, cy, 74, Path.Direction.CW);
+            canvas.save();
+            canvas.clipPath(path);
+            rect.set(cx - 74, cy - 74, cx + 74, cy + 74);
+            paint.setFilterBitmap(false);
+            canvas.drawBitmap(minimap, null, rect, paint);
+            paint.setFilterBitmap(true);
+            canvas.restore();
+        }
+        paint.setColor(GOLD);
+        canvas.drawCircle(cx, cy, 4, paint);
+        text(canvas, "N", cx, box.y + 19, 13, TEXT, Paint.Align.CENTER, true);
+        text(canvas, hp.isEmpty() || hp.equals("0") ? "HP —" : "HP " + hp,
+                558, 221, 13, TEXT, Paint.Align.LEFT, true);
+        text(canvas, overhead ? "Tap map to return to 3D" : "Tap map to expand",
+                654, 242, 12, MUTED, Paint.Align.CENTER, false);
+
+        HudLayout.Box rotate = HudLayout.ROTATE;
+        panel(canvas, rotate.x, rotate.y, rotate.width, rotate.height, 7, 0xff44392b, DARK, BRONZE);
+        text(canvas, "↻  Rotate camera", 654, 269, 14, TEXT, Paint.Align.CENTER, true);
+        text(canvas, movement, 654, 285, 10, MUTED, Paint.Align.CENTER, false);
+    }
+
+    private void skills(Canvas canvas, String[] levels, TitleAssets assets) {
+        for (int i = 0; i < SKILLS.length; i++) {
+            HudLayout.Box box = HudLayout.skill(i);
+            well(canvas, box);
+            if (assets != null) sprite(canvas, assets.skills[i], box.x + 12, box.y + 17, 18, 20);
+            int start = box.x + (assets == null || assets.skills[i] == null ? 5 : 23);
+            fitted(canvas, SKILLS[i], start, box.y + 12, box.x + box.width - start - 3, 9, MUTED);
+            String level = i < levels.length ? levels[i] : "";
+            text(canvas, level.isEmpty() || level.equals("0") ? "—" : level,
+                    start, box.y + 28, 15, GOLD, Paint.Align.LEFT, true);
+        }
+    }
+
+    private void inventory(Canvas canvas, String[] slots) {
+        for (int i = 0; i < 28; i++) {
+            HudLayout.Box box = HudLayout.inventory(i);
+            well(canvas, box);
+            drawItem(canvas, box, slot(slots, i), null);
+        }
+    }
+
+    private void equipment(Canvas canvas, String[] slots) {
+        for (int i = 0; i < HudLayout.GEAR_IDS.length; i++) {
+            HudLayout.Box box = HudLayout.gear(i);
+            well(canvas, box);
+            drawItem(canvas, box, slot(slots, HudLayout.GEAR_IDS[i]), HudLayout.GEAR_NAMES[i]);
+        }
+    }
+
+    private void drawItem(Canvas canvas, HudLayout.Box box, Item item, String category) {
+        float cx = box.x + box.width / 2f;
+        if (category != null) {
+            text(canvas, category, cx, box.y + box.height - 7, 10, MUTED, Paint.Align.CENTER, false);
+        }
+        if (item == null) {
+            if (category != null) {
+                paint.setColor(0xff66523a);
+                float cy = box.y + 20;
+                path.rewind();
+                path.moveTo(cx, cy - 5);
+                path.lineTo(cx + 5, cy);
+                path.lineTo(cx, cy + 5);
+                path.lineTo(cx - 5, cy);
+                path.close();
+                canvas.drawPath(path, paint);
+            }
+            return;
+        }
+        float cy = box.y + (category == null ? 16 : 19);
+        Bitmap icon = items.icon(item.id);
+        if (icon != null) {
+            sprite(canvas, icon, cx, cy, 30, 30);
+        } else {
+            fitted(canvas, items.name(item.id), box.x + 3, cy + 3, box.width - 6, 10, TEXT);
+        }
+        if (item.quantity > 1) {
+            fitted(canvas, Integer.toString(item.quantity), box.x + 3, box.y + box.height - 4,
+                    box.width - 6, 10, GOLD);
+        }
+    }
+
+    private void chat(Canvas canvas, ArrayDeque<String> messages, String instruction, String sceneError, String[] dialogue) {
+        HudLayout.Box box = HudLayout.CHAT;
+        panel(canvas, box.x, box.y, box.width, box.height, 10, 0xff382d23, 0xff221d18, BRONZE);
+        text(canvas, dialogue.length > 0 ? "Dialogue" : "Game chat", box.x + 14, box.y + 25, 17, GOLD, Paint.Align.LEFT, true);
+        text(canvas, dialogue.length > 0 ? "Open ›" : "History ›", box.x + box.width - 13, box.y + 25,
+                13, TEXT, Paint.Align.RIGHT, false);
+        paint.setColor(0xff57432e);
+        canvas.drawLine(box.x + 12, box.y + 33, box.x + box.width - 12, box.y + 33, paint);
+        Iterator<String> newest = messages.descendingIterator();
+        if (dialogue.length > 0) {
+            for (int i = 0; i < Math.min(2, dialogue.length); i++) {
+                fitted(canvas, dialogue[i], box.x + 14, box.y + 54 + i * 20, box.width - 28, 14, TEXT);
+            }
+        } else if (!sceneError.isEmpty()) {
+            fitted(canvas, sceneError, box.x + 14, box.y + 54, box.width - 28, 13, GOLD);
+        } else if (newest.hasNext()) {
+            String latest = newest.next();
+            if (newest.hasNext()) {
+                fitted(canvas, newest.next(), box.x + 14, box.y + 54, box.width - 28, 13, MUTED);
+            }
+            fitted(canvas, latest, box.x + 14, box.y + 74, box.width - 28, 14, TEXT);
+        } else {
+            text(canvas, "No messages yet", box.x + 14, box.y + 62, 14, MUTED, Paint.Align.LEFT, false);
+        }
+        if (!instruction.isEmpty()) {
+            fitted(canvas, instruction, box.x + 14, box.y + 101, box.width - 28, 13, GOLD);
+        }
+
+        HudLayout.Box logout = HudLayout.LOGOUT;
+        panel(canvas, logout.x, logout.y, logout.width, logout.height, 8,
+                0xff4e3428, 0xff2f241c, BRONZE);
+        text(canvas, "Disconnect", logout.x + logout.width / 2f,
+                logout.y + 28, 14, TEXT, Paint.Align.CENTER, true);
+    }
+
+    void drawMenu(Canvas canvas, int x, int y, String title, String[] labels) {
+        panel(canvas, x, y, MENU_WIDTH, MENU_HEADER + labels.length * MENU_ROW,
+                8, 0xff4b3827, DARK, GOLD);
+        fitted(canvas, title, x + 10, y + 19, MENU_WIDTH - 20, 14, GOLD);
+        for (int i = 0; i < labels.length; i++) {
+            int top = y + MENU_HEADER + i * MENU_ROW;
+            paint.setColor(0xff655138);
+            canvas.drawLine(x + 8, top, x + MENU_WIDTH - 8, top, paint);
+            fitted(canvas, labels[i], x + 10, top + 20, MENU_WIDTH - 20, 14, TEXT);
+        }
+    }
+
+    static String field(String status, String prefix) {
+        if (status.startsWith("WORLD:")) status = status.substring(6);
+        for (String field : status.split(" \\| ")) {
+            if (field.startsWith(prefix)) return field.substring(prefix.length());
+        }
+        return "";
+    }
+
+    static Item slot(String[] slots, int index) {
+        if (index < 0 || index >= slots.length) return null;
+        String value = slots[index];
+        int colon = value.indexOf(':');
+        if (colon < 1) return null;
+        try {
+            int id = Integer.parseInt(value.substring(0, colon));
+            int quantity = Integer.parseInt(value.substring(colon + 1));
+            return id >= 0 && quantity > 0 ? new Item(id, quantity) : null;
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
+    }
+
+    static final class Item {
+        final int id, quantity;
+        Item(int id, int quantity) {
+            this.id = id;
+            this.quantity = quantity;
+        }
+    }
+
+    private void well(Canvas canvas, HudLayout.Box box) {
+        panel(canvas, box.x, box.y, box.width, box.height, 5, 0xff201b16, 0xff392f24, 0xff665139);
+    }
+
+    private void panel(Canvas canvas, float x, float y, float w, float h, float radius,
+                       int top, int bottom, int border) {
+        rect.set(x, y, x + w, y + h);
+        paint.setColor(border);
+        canvas.drawRoundRect(rect, radius, radius, paint);
+        rect.inset(1.5f, 1.5f);
+        paint.setShader(new LinearGradient(0, y, 0, y + h, top, bottom, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(rect, radius - 1, radius - 1, paint);
+        paint.setShader(null);
+    }
+
+    private void sprite(Canvas canvas, Bitmap bitmap, float x, float y, float w, float h) {
+        if (bitmap == null) return;
+        float scale = Math.min(w / bitmap.getWidth(), h / bitmap.getHeight());
+        float halfW = bitmap.getWidth() * scale / 2;
+        float halfH = bitmap.getHeight() * scale / 2;
+        rect.set(x - halfW, y - halfH, x + halfW, y + halfH);
+        canvas.drawBitmap(bitmap, null, rect, paint);
+    }
+
+    private void fitted(Canvas canvas, String value, float x, float y, float width, float size, int color) {
+        paint.setTypeface(Typeface.DEFAULT);
+        paint.setTextSize(size);
+        int count = paint.breakText(value, true, width, null);
+        if (count < value.length()) {
+            count = paint.breakText(value, true, width - paint.measureText("…"), null);
+            value = value.substring(0, count) + "…";
+        }
+        text(canvas, value, x, y, size, color, Paint.Align.LEFT, false);
+    }
+
+    private void text(Canvas canvas, String value, float x, float y, float size, int color,
+                      Paint.Align align, boolean strong) {
+        paint.setColor(color);
+        paint.setTypeface(strong ? heading : Typeface.DEFAULT);
+        paint.setTextSize(size);
+        paint.setTextAlign(align);
+        canvas.drawText(value, x, y, paint);
+    }
+}
