@@ -23,19 +23,19 @@ public class MainActivity extends Activity {
  EditText pass=field(form,"Password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD,"");
  EditText host=field(form,"Server hostname or IP",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,getPreferences(0).getString("host",""));
  EditText port=field(form,"Server port",InputType.TYPE_CLASS_NUMBER,getPreferences(0).getString("port","43594"));
- TextView note=new TextView(this);note.setText(fresh?"Account creation is not connected yet. You can test the server connection.":"Authentication is not connected yet. This checks TCP reachability only; credentials are not sent.");form.addView(note);
+ TextView note=new TextView(this);note.setText(fresh?"Account creation is not connected yet. You can test the server connection.":"Authentication is not connected yet. This checks the game handshake only; credentials are not sent.");form.addView(note);
  ScrollView scroll=new ScrollView(this);scroll.addView(form);
- AlertDialog dialog=new AlertDialog.Builder(this).setTitle(fresh?"New User":"Existing User").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Test connection",null).create();
+ AlertDialog dialog=new AlertDialog.Builder(this).setTitle(fresh?"New User":"Existing User").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Test game handshake",null).create();
  dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn->{
  String h=host.getText().toString().trim();int n;
  try{n=Integer.parseInt(port.getText().toString());if(n<1||n>65535)throw new NumberFormatException();}catch(NumberFormatException ex){port.setError("Enter port 1-65535");return;}
  if(h.isEmpty()||h.contains("/")||h.contains(" ")){host.setError("Enter a hostname or IP");return;}
  getPreferences(0).edit().putString("host",h).putString("port",Integer.toString(n)).apply();
- pass.setText("");dialog.dismiss();checkServer(h,n);
+ pass.setText("");dialog.dismiss();checkServer(h,n,user.getText().toString());
  }));dialog.show();
  }
- private void checkServer(String host,int port){checking=true;status="Checking server connection...";render();
- new Thread(()->{String message;try(Socket socket=new Socket()){socket.connect(new InetSocketAddress(host,port),5000);message="TCP reachable - authentication not implemented";}catch(Exception e){message="Connection failed - check server address and port";}final String result=message;runOnUiThread(()->{checking=false;status=result;render();});}).start();}
+ private void checkServer(String host,int port,String username){checking=true;status="Checking server connection...";render();
+ new Thread(()->{String message;try{message=LoginHandshake.probe(host,port,username);}catch(Exception e){message="Connection failed - check server address and port";}final String result=message;runOnUiThread(()->{checking=false;status=result;render();});}).start();}
  private void render(){
  Bitmap b=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(3);
  if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
