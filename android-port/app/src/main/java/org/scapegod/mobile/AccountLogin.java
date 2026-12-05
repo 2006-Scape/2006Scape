@@ -6,17 +6,19 @@ import java.util.concurrent.*;
 import okhttp3.*;
 import okio.ByteString;
 final class AccountLogin {
- static String test(String host,String username,String password) throws Exception {
+ interface Observer { void update(String status); }
+ static void session(String host,String username,String password,Observer observer,java.util.concurrent.atomic.AtomicBoolean stop) throws Exception {
  long name=0;for(char c:username.toLowerCase(java.util.Locale.ROOT).toCharArray()){name*=37;if(c>='a'&&c<='z')name+=c-'a'+1;else if(c>='0'&&c<='9')name+=c-'0'+27;}while(name!=0&&name%37==0)name/=37;
  final int hash=(int)(name>>16&31);
  OkHttpClient client=new OkHttpClient.Builder().connectTimeout(30,TimeUnit.SECONDS).build();
  CompletableFuture<String> result=new CompletableFuture<>();
+ java.util.concurrent.atomic.AtomicBoolean accepted=new java.util.concurrent.atomic.AtomicBoolean();
  WebSocket ws=client.newWebSocket(new Request.Builder().url("wss://"+host+"/").build(),new WebSocketListener(){
- ByteArrayOutputStream buffer=new ByteArrayOutputStream();boolean sent;
+ ByteArrayOutputStream buffer=new ByteArrayOutputStream();boolean sent,loggedIn; int opcode=-1,length=-3,count=0; long total=0;
  ISAACRandomGen outgoing,incoming;
  @Override public void onOpen(WebSocket w,Response response){w.send(ByteString.of((byte)14,(byte)hash));}
  @Override public void onMessage(WebSocket w,ByteString data){try{
- if(result.isDone())return;byte[] chunk=data.toByteArray();if(buffer.size()+chunk.length>65536)throw new IOException("Response too large");buffer.write(chunk);byte[] a=buffer.toByteArray();
+ if(stop.get())return;byte[] chunk=data.toByteArray();if(buffer.size()+chunk.length>65536)throw new IOException("Response too large");buffer.write(chunk);byte[] a=buffer.toByteArray();
  if(!sent){if(a.length<9)return;if(a[8]!=0){result.complete("Handshake rejected: "+(a[8]&255));return;}if(a.length<17)return;
  long seed=new DataInputStream(new ByteArrayInputStream(a,9,8)).readLong();SecureRandom random=new SecureRandom();int[] keys={random.nextInt(99999999),random.nextInt(99999999),(int)(seed>>>32),(int)seed};
  ByteArrayOutputStream raw=new ByteArrayOutputStream();DataOutputStream secure=new DataOutputStream(raw);secure.writeByte(10);for(int k:keys)secure.writeInt(k);secure.writeInt(314268572);secure.writeBytes(username);secure.writeByte(10);secure.writeBytes(password);secure.writeByte(10);
@@ -24,12 +26,14 @@ final class AccountLogin {
  ByteArrayOutputStream packet=new ByteArrayOutputStream();DataOutputStream out=new DataOutputStream(packet);out.writeByte(16);out.writeByte(41+encrypted.length);out.writeByte(255);out.writeShort(1);out.writeByte(0);for(int i=0;i<9;i++)out.writeInt(0);out.writeByte(encrypted.length);out.write(encrypted);
  outgoing=new ISAACRandomGen(keys.clone());for(int i=0;i<4;i++)keys[i]+=50;incoming=new ISAACRandomGen(keys);
  buffer.reset();sent=true;if(!w.send(ByteString.of(packet.toByteArray())))throw new IOException("Login send failed");return;}
- if(a.length==0)return;int code=a[0]&255;if(code==2&&a.length<3)return;
- switch(code){case 2:result.complete("Account login accepted - test session closed");break;case 3:result.complete("Invalid username or password");break;case 4:result.complete("Account disabled or invalid credentials");break;case 5:result.complete("Account already logged in");break;case 7:result.complete("World full");break;default:result.complete("Login response: "+code);}
- }catch(Exception e){result.completeExceptionally(e);}}
- @Override public void onFailure(WebSocket w,Throwable e,Response response){result.completeExceptionally(e);}
- @Override public void onClosed(WebSocket w,int code,String reason){result.completeExceptionally(new IOException("Server closed connection"));}
+ if(!loggedIn){if(a.length==0)return;int code=a[0]&255;if(code==2&&a.length<3)return;
+ switch(code){case 2:loggedIn=true;accepted.set(true);result.complete("Connected");observer.update("Authenticated - receiving game packets");break;case 3:result.complete("Invalid username or password");break;case 4:result.complete("Account disabled or invalid credentials");break;case 5:result.complete("Account already logged in");break;case 7:result.complete("World full");break;default:result.complete("Login response: "+code);}
+ if(!loggedIn)return;a=java.util.Arrays.copyOfRange(a,3,a.length);}
+ int pos=0;while(pos<a.length){if(opcode<0){opcode=(a[pos++] - incoming.getNextKey())&255;if(opcode>=SizeConstants.packetSizes.length)throw new IOException("Unknown opcode "+opcode);length=SizeConstants.packetSizes[opcode];}if(length==-1){if(pos>=a.length)break;length=a[pos++]&255;}else if(length==-2){if(a.length-pos<2)break;length=((a[pos++]&255)<<8)|(a[pos++]&255);}if(a.length-pos<length)break;pos+=length;total+=length;count++;observer.update("Connected | packets: "+count+" | payload bytes: "+total+" | last opcode: "+opcode);opcode=-1;length=-3;}buffer.reset();buffer.write(a,pos,a.length-pos);
+ }catch(Exception e){result.completeExceptionally(e);observer.update("Packet error: "+e.getMessage());stop.set(true);}}
+ @Override public void onFailure(WebSocket w,Throwable e,Response response){result.completeExceptionally(e);if(accepted.get())observer.update("Connection lost");stop.set(true);}
+ @Override public void onClosed(WebSocket w,int code,String reason){result.completeExceptionally(new IOException("Server closed connection"));if(accepted.get())observer.update("Server closed session");stop.set(true);}
  });
- try{return result.get(90,TimeUnit.SECONDS);}finally{ws.cancel();client.dispatcher().executorService().shutdown();client.connectionPool().evictAll();}
+ try{String response=result.get(90,TimeUnit.SECONDS);if(!accepted.get()){observer.update(response);return;}while(!stop.get())Thread.sleep(250);}finally{ws.cancel();client.dispatcher().executorService().shutdown();client.connectionPool().evictAll();}
  }
 }
