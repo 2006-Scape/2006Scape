@@ -1,4 +1,4 @@
-name: Scapegod Android APK
+name: Scapegod Android Port Test
 on:
   workflow_dispatch:
 jobs:
@@ -6,26 +6,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: false
-      - name: Check Android source availability
-        run: |
-          if ! git submodule update --init --recursive 2006Scape-Android; then
-            echo '::error::Android source is unavailable. Recover the authorized upstream source before building an APK.'
-            exit 1
-          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
-      - name: Build Android debug APK
-        working-directory: 2006Scape-Android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p android-port assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: Scapegod-Android-debug
-          path: 2006Scape-Android/app/build/outputs/apk/debug/*.apk
+          name: Scapegod-Port-Test
+          path: android-port/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
