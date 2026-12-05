@@ -17,6 +17,7 @@ import com.rs2.GameEngine;
 import com.rs2.game.players.Client;
 import com.rs2.game.players.PlayerHandler;
 import com.rs2.game.players.PlayerSave;
+import com.rs2.game.players.PasswordStorage;
 import com.rs2.net.RS2ProtocolDecoder;
 import com.rs2.util.HostBlacklist;
 
@@ -26,6 +27,7 @@ import com.rs2.util.HostBlacklist;
  *
  */
 public final class LoginSession extends Session {
+	private static final LoginAttempts LOGIN_ATTEMPTS = new LoginAttempts();
 
 	public LoginSession(Channel channel) {
 		super(channel);
@@ -50,11 +52,12 @@ public final class LoginSession extends Session {
 		
 		String username = credentials.getUsername().trim();
 		String password = credentials.getPassword().trim();
-		username = username.toLowerCase();
+		username = username.toLowerCase(java.util.Locale.ROOT);
 		//	pass = pass.toLowerCase();
 
-		String hostName = ((InetSocketAddress) channel.remoteAddress())
-				.getAddress().getHostName();
+		java.net.InetAddress peer = ((InetSocketAddress) channel.remoteAddress()).getAddress();
+		String hostName = peer.getHostName();
+		String loginKey = peer.getHostAddress() + "/" + username;
 
 //		if (uid != 314268572) {
 //			channel.close();
@@ -75,7 +78,7 @@ public final class LoginSession extends Session {
 			returnCode = 8;
 		}
 		
-        if (password.length() == 0) {
+        if (password.isEmpty() || password.length() > 128) {
             returnCode = 4;
         }
 		GameSession session = new GameSession(channel, null, reconnecting);
@@ -86,9 +89,8 @@ public final class LoginSession extends Session {
 		cl.playerPass = password;
 		cl.outStream.packetEncryption = randomPair.getEncodingRandom();
 		cl.saveCharacter = false;
-		char first = username.charAt(0);
-		cl.properName = Character.toUpperCase(first)
-				+ username.substring(1, username.length());		
+		cl.properName = username.isEmpty() ? username : Character.toUpperCase(username.charAt(0))
+				+ username.substring(1);
 		if (Connection.isNamedBanned(cl.playerName)) {
 			returnCode = 4;
 		}
@@ -105,10 +107,16 @@ public final class LoginSession extends Session {
 			returnCode = 14;
 		}
 		
+		if (returnCode == 2 && !LOGIN_ATTEMPTS.allow(loginKey, System.nanoTime())) {
+			returnCode = 16;
+		}
 		if (returnCode == 2) {
 			int load = PlayerSave.loadGame(cl, cl.playerName, cl.playerPass);
-			if (load == 0)
+			if (load == 0) {
 				cl.addStarter = true;
+				cl.playerPass = PasswordStorage.hash(password);
+			}
+			if (load != 3) LOGIN_ATTEMPTS.clear(loginKey);
 			if (load == 3) {
 				returnCode = 3;
 				cl.saveFile = false;
@@ -120,7 +128,7 @@ public final class LoginSession extends Session {
 					}
 				}
 				if (!GameEngine.playerHandler.newPlayerClient(cl)) {
-					returnCode = 7;
+					returnCode = PlayerHandler.isPlayerOn(username) ? 5 : 7;
 					cl.saveFile = false;
 				} else {
 					cl.saveFile = true;

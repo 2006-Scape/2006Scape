@@ -6,8 +6,9 @@ import java.util.*;
 import java.util.zip.GZIPInputStream;
 final class CacheMap {
  final File dir; final Map<Integer,Integer> index=new HashMap<>(); final Map<Integer,int[][][]> regions=new HashMap<>(); final int[] colors;
- CacheMap(Context c)throws IOException{
- dir=new File(c.getFilesDir(),"cache");
+ CacheMap(Context c)throws IOException{this(new File(c.getFilesDir(),"cache"));}
+ CacheMap(File directory)throws IOException{
+ dir=directory;
  try(RandomAccessFile dat=open("dat");RandomAccessFile idx=open("idx0")){
  Decompressor d=new Decompressor(dat,idx,1);
  byte[] map=new StreamLoader(d.decompress(5)).getDataForName("map_index");
@@ -17,6 +18,14 @@ final class CacheMap {
  colors=new int[f.readUnsignedShort()+1];
  for(int i=1;i<colors.length;i++){colors[i]=0xff555555;for(;;){int op=f.readUnsignedByte();if(op==0)break;if(op==1)colors[i]=0xff000000|f.readUnsignedByte()<<16|f.readUnsignedByte()<<8|f.readUnsignedByte();else if(op==2)f.readUnsignedByte();else if(op==6){while(f.readUnsignedByte()!=10){}}else if(op==7){f.readUnsignedByte();f.readUnsignedByte();f.readUnsignedByte();}else if(op!=3&&op!=5)throw new IOException("Unknown floor opcode "+op);}}
  }}
+ java.util.List<WorldAtlas.Destination> destinations(){return WorldAtlas.destinations(index.keySet());}
+ Bitmap preview(WorldAtlas.Destination destination,int plane)throws IOException{
+ int[][][] tiles=region(destination.x>>6,destination.y>>6);
+ if(tiles==null)throw new IOException("Terrain missing from the cache");
+ int[] pixels=new int[64*64];
+ for(int y=0;y<64;y++)for(int x=0;x<64;x++)pixels[y*64+x]=tiles[plane][x][63-y];
+ return Bitmap.createBitmap(pixels,64,64,Bitmap.Config.ARGB_8888);
+ }
  RandomAccessFile open(String ext)throws IOException{return new RandomAccessFile(new File(dir,"main_file_cache."+ext),"r");}
  int[][][] region(int rx,int ry)throws IOException{
  int key=(rx<<8)|ry;if(regions.containsKey(key))return regions.get(key);

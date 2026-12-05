@@ -13,7 +13,7 @@ final class ServerUi {
     static final int TRADE = 3323, TRADE_CONFIRM = 3443, EQUIPMENT_STATS = 15106;
     static final int BANK_ITEMS = 5382, BANK_PACK = 5064, SHOP_ITEMS = 3900, SHOP_PACK = 3823;
     static final int TRADE_PACK = 3322, TRADE_OFFER = 3415, TRADE_OTHER = 3416, DEPOSIT_PACK = 7423;
-    static final int SMITHING=994;
+    static final int SMITHING=994, TREASURE_REWARD=6960, TREASURE_ITEMS=6963;
     static final int INVENTORY = 3214, EQUIPMENT = 1688;
     static final int[] PIN_LABELS = {14883,14884,14885,14886,14887,14888,14889,14890,14891,14892};
 
@@ -27,6 +27,7 @@ final class ServerUi {
         final Map<Integer,Integer> portraits, offsets, sidebars;
         final Map<Integer,String> playerOptions;
         final int walkable;
+        private final int[] experience;
         final Map<Long,Integer> friends;
         final Set<Long> ignored;
         final int flashTab, flashRevision, weight, amountRevision, xpRevision, skill, xpDrop, levelUp, music;
@@ -36,6 +37,8 @@ final class ServerUi {
             offsets=Collections.unmodifiableMap(new LinkedHashMap<>(owner.offsets));
             playerOptions=Collections.unmodifiableMap(new LinkedHashMap<>(owner.playerOptions));
             walkable=owner.walkable;
+            experience=owner.xp.clone();
+            for(int i=0;i<experience.length;i++)if(!owner.knownSkills.contains(i))experience[i]=-1;
             portraits=Collections.unmodifiableMap(new LinkedHashMap<>(owner.portraits));
             friends=Collections.unmodifiableMap(new LinkedHashMap<>(owner.friends));
             ignored=Collections.unmodifiableSet(new LinkedHashSet<>(owner.ignored));
@@ -43,6 +46,7 @@ final class ServerUi {
             weight=owner.weight;amountRevision=owner.amountRevision;xpRevision=owner.xpRevision;
             skill=owner.skill;xpDrop=owner.xpDrop;levelUp=owner.levelUp;music=owner.music;
         }
+        int experience(int skill){return skill>=0&&skill<experience.length?experience[skill]:-1;}
         Stack[] items(int widget){
             Stack[] items=containers.get(widget);
             return items==null?new Stack[0]:items;
@@ -200,24 +204,29 @@ final class ServerUi {
         if(smithingColumn(widget))return true;
         switch(widget){
             case INVENTORY:case EQUIPMENT:case BANK_ITEMS:case BANK_PACK:
-            case SHOP_ITEMS:case SHOP_PACK:case TRADE_PACK:case TRADE_OFFER:case TRADE_OTHER:case DEPOSIT_PACK:
+            case TREASURE_ITEMS:case SHOP_ITEMS:case SHOP_PACK:case TRADE_PACK:case TRADE_OFFER:case TRADE_OTHER:case DEPOSIT_PACK:
                 return true;
             default:return false;
         }
     }
 
-    static int level(int experience){
+    private static final int[] LEVEL_XP=new int[100];
+    static {
         int points=0;
         for(int i=1;i<99;i++){
             points+=(int)(i+300*Math.pow(2,i/7.0));
-            if(experience<points/4)return i;
+            LEVEL_XP[i+1]=points/4;
         }
+    }
+    static int level(int experience){
+        for(int level=2;level<=99;level++)if(experience<LEVEL_XP[level])return level-1;
         return 99;
     }
+    static int levelXp(int level){return LEVEL_XP[Math.max(1,Math.min(99,level))];}
 
     static boolean panel(int id) {
         return id==BANK||id==SHOP||id==TRADE||id==TRADE_CONFIRM||id==PIN||id==PIN_SETTINGS
-                ||id==4465||id==EQUIPMENT_STATS||id==1908||id==12140||id==SMITHING;
+                ||id==4465||id==EQUIPMENT_STATS||id==1908||id==12140||id==SMITHING||id==TREASURE_REWARD;
     }
 
     static boolean available(int panel,int widget){

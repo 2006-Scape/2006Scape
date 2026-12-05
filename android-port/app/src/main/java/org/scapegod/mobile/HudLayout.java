@@ -53,6 +53,11 @@ final class HudLayout {
         return null;
     }
 
+    static int skillAt(int x,int y){
+        for(int i=0;i<21;i++)if(skill(i).contains(x,y))return i;
+        return -1;
+    }
+
     static int itemAt(Tab tab, int x, int y) {
         if (tab == Tab.INVENTORY) {
             for (int i = 0; i < 28; i++) {

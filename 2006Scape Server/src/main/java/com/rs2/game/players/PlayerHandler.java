@@ -28,10 +28,13 @@ public class PlayerHandler {
 		}
 	}
 
-	public boolean newPlayerClient(Client client1) {
+	public synchronized boolean newPlayerClient(Client client1) {
+		if (isPlayerOn(client1.playerName)) {
+			return false;
+		}
 		int slot = -1;
 		for (int i = 1; i < Constants.MAX_PLAYERS; i++) {
-			if (players[i] == null || players[i].disconnected) {
+			if (players[i] == null) {
 				slot = i;
 				break;
 			}
@@ -99,12 +102,9 @@ public class PlayerHandler {
 	}
 
 	public static boolean isPlayerOn(String playerName) {
-		// synchronized (PlayerHandler.players) {
-		for (int i = 0; i < PlayerHandler.players.length; i++) {
-			if (playersCurrentlyOn[i] != null) {
-				if (playersCurrentlyOn[i].equalsIgnoreCase(playerName)) {
-					return true;
-				}
+		for (Player player : players) {
+			if (player != null && playerName.equalsIgnoreCase(player.playerName)) {
+				return true;
 			}
 		}
 		return false;
@@ -280,6 +280,8 @@ public class PlayerHandler {
 		}
 	}
 
+	private static final int MAX_TRACKED_ENTITIES = 255;
+
 	public void updateNPC(Player plr, Stream str) {
 		// synchronized(plr) {
 		updateBlock.currentOffset = 0;
@@ -292,7 +294,8 @@ public class PlayerHandler {
 		int size = plr.npcListSize;
 		plr.npcListSize = 0;
 		for (int i = 0; i < size; i++) {
-			if (plr.rebuildNPCList == false && !plr.npcList[i].teleported && plr.withinDistance(plr.npcList[i])) {
+			if (!plr.rebuildNPCList && NpcHandler.npcs[plr.npcList[i].npcId] == plr.npcList[i]
+					&& !plr.npcList[i].teleported && plr.withinDistance(plr.npcList[i])) {
 				plr.npcList[i].updateNPCMovement(str);
 				plr.npcList[i].appendNPCUpdateBlock(updateBlock);
 				plr.npcList[plr.npcListSize++] = plr.npcList[i];
@@ -305,15 +308,12 @@ public class PlayerHandler {
 				}
 			}
 		}
-		for (Npc i : NpcHandler.npcs) {
-			if (i != null) {
-				int id = i.npcId;
-				if (plr.rebuildNPCList == false
-						&& (plr.npcInListBitmap[id >> 3] & 1 << (id & 7)) != 0) {
-				} else if (plr.withinDistance(i) == false) {
-				} else {
-					plr.addNewNPC(i, str, updateBlock);
-				}
+		for (Npc npc : NpcHandler.npcs) {
+			if (plr.npcListSize >= MAX_TRACKED_ENTITIES) break;
+			if (npc == null || npc.npcType < 0 || npc.npcType >= 4096 || !plr.withinDistance(npc)) continue;
+			int id = npc.npcId;
+			if ((plr.npcInListBitmap[id >> 3] & 1 << (id & 7)) == 0) {
+				plr.addNewNPC(npc, str, updateBlock);
 			}
 		}
 
@@ -350,13 +350,11 @@ public class PlayerHandler {
 			outStr.writeBits(8, plr.playerListSize);
 		}
 		int size = plr.playerListSize;
-		if (size > 255) {
-			size = 255;
-		}
 		plr.playerListSize = 0;
 		for (int i = 0; i < size; i++) {
 			if (!plr.didTeleport && !plr.playerList[i].didTeleport
-					&& plr.withinDistance(plr.playerList[i])) {
+					&& players[plr.playerList[i].playerId] == plr.playerList[i]
+					&& plr.playerList[i].isActive && plr.withinDistance(plr.playerList[i])) {
 				plr.playerList[i].updatePlayerMovement(outStr);
 				plr.playerList[i].appendPlayerUpdateBlock(updateBlock);
 				plr.playerList[plr.playerListSize++] = plr.playerList[i];
@@ -370,7 +368,7 @@ public class PlayerHandler {
 				}
 			}
 		}
-		for (int i = 0; i < PlayerHandler.players.length; i++) {
+		for (int i = 0; i < PlayerHandler.players.length && plr.playerListSize < MAX_TRACKED_ENTITIES; i++) {
 			if (players[i] == null || !players[i].isActive || players[i] == plr) {
 				continue;
 			}

@@ -28,16 +28,17 @@ public class ClickItem implements PacketType {
 
 	@Override
 	public void processPacket(Player player, Packet packet) {
-		player.endCurrentTask();
 		packet.readSignedWordBigEndianA();
 		int itemSlot = packet.readUnsignedWordA();
 		int itemId = packet.readUnsignedWordBigEndian();
-		if (itemId != player.playerItems[itemSlot] - 1) {
+		if (itemSlot < 0 || itemSlot >= player.playerItems.length || itemId < 0
+				|| itemId != player.playerItems[itemSlot] - 1) {
 			return;
 		}
 		if(!player.getItemAssistant().playerHasItem(itemId, 1)) {
 			return;
 		}
+		player.endCurrentTask();
 		player.post(new ItemFirstClickEvent(itemId));
 		GodBooks.sendPreachOptions(player, itemId);
 		if (itemId == 6) {
@@ -142,25 +143,12 @@ public class ClickItem implements PacketType {
 			break;
 			
 		case 2677:
-			if (Constants.CLUES_ENABLED) {
-				player.getItemAssistant().deleteItem(itemId, 1);
-				TreasureTrails.addClueReward(player, 0);
-			}
-			break;
-
 		case 2678:
-			if (Constants.CLUES_ENABLED) {
-				player.getItemAssistant().deleteItem(itemId, 1);
-				TreasureTrails.addClueReward(player, 1);
-			}
-			break;
-
 		case 2679:
 			if (Constants.CLUES_ENABLED) {
-				player.getItemAssistant().deleteItem(itemId, 1);
-				TreasureTrails.addClueReward(player, 2);
+				TreasureTrails.read(player, itemId - TreasureTrails.FIRST_SCROLL);
 			}
-			break;
+			return;
 
 		case 299:
 			new Flowers(player);
@@ -299,7 +287,7 @@ public class ClickItem implements PacketType {
 			return;
 		}
 		if (itemId == 952) {
-			player.getBarrows().spadeDigging();
+			if (!TreasureTrails.dig(player)) player.getBarrows().spadeDigging();
 			return;
 		}
 	}

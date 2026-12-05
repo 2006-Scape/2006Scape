@@ -348,7 +348,7 @@ public class MainActivity extends Activity {
      String energy=actor==null||actor.world==null?"—":actor.world.labels.getOrDefault(149,"—");
      int weight=actor==null||actor.widgets==null?0:actor.widgets.weight;
      String run=(setting(173)==1?"Turn run off":"Turn run on")+" · "+energy+" · "+weight+" kg";
-     String[] choices={"Settings",run,"Friends","Ignore list","Music","Emotes","Equipment bonuses"};
+     String[] choices={"Settings",run,"Friends","Ignore list","Music","Emotes","Equipment bonuses","World atlas"};
      new AlertDialog.Builder(this).setTitle("Game controls").setItems(choices,(window,index)->{
          switch(index){
              case 0:ackTab(11);showSettings();break;
@@ -358,8 +358,75 @@ public class MainActivity extends Activity {
              case 4:ackTab(13);showMusic();break;
              case 5:ackTab(12);showEmotes();break;
              case 6:equipmentBonuses();break;
+             case 7:openAtlas();break;
          }
      }).show();
+ }
+
+ private void openAtlas(){
+     rendering.execute(()->{
+         try{
+             if(terrain==null)terrain=new CacheMap(this);
+             java.util.List<WorldAtlas.Destination> destinations=terrain.destinations();
+             runOnUiThread(()->{if(!isDestroyed())showAtlas(destinations);});
+         }catch(java.io.IOException error){
+             runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"World map unavailable",Toast.LENGTH_SHORT).show();});
+         }
+     });
+ }
+
+ private void showAtlas(java.util.List<WorldAtlas.Destination> destinations){
+     LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
+     EditText search=new EditText(this);search.setHint("Town, dungeon or region");search.setSingleLine();
+     content.addView(search);
+     ListView list=new ListView(this);
+     content.addView(list,new LinearLayout.LayoutParams(-1,0,1f));
+     ArrayAdapter<WorldAtlas.Destination> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new java.util.ArrayList<>(destinations));
+     list.setAdapter(adapter);
+     AlertDialog atlas=new AlertDialog.Builder(this).setTitle("World atlas").setView(content)
+         .setNegativeButton("Close",null).create();
+     search.addTextChangedListener(new android.text.TextWatcher(){
+         public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+         public void onTextChanged(CharSequence value,int start,int before,int count){adapter.getFilter().filter(value);}
+         public void afterTextChanged(android.text.Editable value){}
+     });
+     list.setOnItemClickListener((parent,row,position,id)->showRegion(adapter.getItem(position)));
+     atlas.show();
+     int height=(int)(getResources().getDisplayMetrics().heightPixels*.62f);
+     content.getLayoutParams().height=height;
+     content.requestLayout();
+ }
+
+ private void showRegion(WorldAtlas.Destination destination){
+     if(destination==null)return;
+     rendering.execute(()->{
+         try{
+             Bitmap preview=terrain.preview(destination,destination.plane);
+             runOnUiThread(()->{
+                 if(isDestroyed())return;
+                 ImageView image=new ImageView(this);
+                 image.setImageBitmap(preview);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                 image.setAdjustViewBounds(true);
+                 image.setMaxHeight((int)(getResources().getDisplayMetrics().heightPixels*.62f));
+                 new AlertDialog.Builder(this).setTitle(destination.toString()).setView(image)
+                     .setNegativeButton("Close",null).show();
+             });
+         }catch(java.io.IOException error){
+             runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"No terrain file for this region",Toast.LENGTH_SHORT).show();});
+         }
+     });
+ }
+
+ private void showSkill(int skill){
+     int experience=actor==null||actor.widgets==null?-1:actor.widgets.experience(skill);
+     if(experience<0)return;
+     int level=ServerUi.level(experience);
+     int current=actor.skills.length>skill?actor.skills[skill]:level;
+     String values="Level "+level+(current==level?"":" (current "+current+")")
+         +"\n"+java.text.NumberFormat.getIntegerInstance().format(experience)+" XP";
+     if(level<99)values+="\n"+java.text.NumberFormat.getIntegerInstance().format(ServerUi.levelXp(level+1)-experience)+" XP to level "+(level+1);
+     new AlertDialog.Builder(this).setTitle(MobileHud.skillName(skill)).setMessage(values)
+         .setPositiveButton("Close",null).show();
  }
 
  private void equipmentBonuses(){
@@ -543,6 +610,8 @@ public class MainActivity extends Activity {
              rotateCamera(1);
          } else if(button==1 && HudLayout.MORE.contains(x,y)){
              more();
+         } else if(button==1 && hudTab==HudLayout.Tab.SKILLS && HudLayout.skillAt(x,y)>=0){
+             showSkill(HudLayout.skillAt(x,y));
          } else if(button==1 && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
                  && !worldBlocked()){
              String[] options=hudOptions();
