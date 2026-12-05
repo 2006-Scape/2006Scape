@@ -34,7 +34,16 @@ public class MainActivity extends Activity {
  ScrollView scroll=new ScrollView(this);scroll.addView(form);
  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Character creation").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Confirm",(d,w)->{int[] values=new int[13];values[0]=gender.getSelectedItemPosition();for(int i=0;i<12;i++)values[i+1]=Integer.parseInt(choices[i].getSelectedItem().toString());action.set(values);}).create();dialog.setOnDismissListener(d->appearanceOpen=false);dialog.show();
  }
- private void walkTap(int sx,int sy){if(!overhead||mapLoading||map==null||sx<104||sx>=444||sy<18||sy>=358)return;java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));int n=radius*2+1,dx=(int)((sx-104)*n/340f)-radius,dy=radius-(int)((sy-18)*n/340f);if(dx==0&&dy==0)return;walk.set(new int[]{x+Integer.signum(dx),y+Integer.signum(dy),p});}
+ private int renderedX=-1,renderedY=-1,renderedPlane=-1,renderedRadius,renderedRotation; private boolean renderedTop;
+ private void walkTap(int sx,int sy){
+ if(mapLoading||map==null||renderedTop!=overhead||renderedRotation!=rotation||renderedRadius!=radius)return;
+ java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;
+ int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(x!=renderedX||y!=renderedY||p!=renderedPlane)return;
+ int dx,dy;
+ if(overhead){if(sx<104||sx>=444||sy<18||sy>=358)return;int n=radius*2+1;dx=(int)((sx-104)*n/340f)-radius;dy=radius-(int)((sy-18)*n/340f);}
+ else {if(sx<14||sx>=533||sy<55||sy>=345)return;float px=(sx-14)*520f/519f,py=(sy-14)*350f/350f;float scale=220f/(Math.min(radius,10)+1);float a=(px-260)/(scale*.65f),b=(175-py)/(scale*.32f);int u=Math.round((a+b)/2),v=Math.round((b-a)/2);dx=TerrainPreview.rotX(u,v,rotation);dy=TerrainPreview.rotY(u,v,rotation);}
+ if(dx==0&&dy==0)return;walk.set(new int[]{x+Integer.signum(dx),y+Integer.signum(dy),p});
+ }
  public void onCreate(Bundle b){super.onCreate(b);view=new GameSurface(this);setContentView(view);
  view.setInput(new GameSurface.Input(){public void pointer(int a,int x,int y,int button){if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI 15244")&&y<430){action.set(new int[]{15108});return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI 3559")&&y<430){appearanceDialog();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI -1")&&dialogueOpen()&&y<430){tutorialDialog();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&x>=545&&y>=270&&y<365){if(y<315)rotation=(rotation+1)&3;else overhead=!overhead;refreshMap();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&y>=430){if(stop!=null)stop.set(true);return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")){walkTap(x,y);return;}if(a==MotionEvent.ACTION_UP&&button==1&&assets!=null&&y>=275&&y<=345){if(x>=215&&x<382)showLogin(true);else if(x>=382&&x<=550)showLogin(false);}}public void zoom(float f){if(checking&&status.startsWith("WORLD:")){radius=Math.max(8,Math.min(32,Math.round(radius/f)));refreshMap();}}});
  render();
@@ -47,9 +56,9 @@ public class MainActivity extends Activity {
  EditText pass=field(form,"Password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD,"");
  EditText host=field(form,"Server hostname or IP",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,getPreferences(0).getString("host","scapegod-server.onrender.com"));
  EditText port=field(form,"Server port (443 = secure WebSocket)",InputType.TYPE_CLASS_NUMBER,getPreferences(0).getString("port","443"));
- TextView note=new TextView(this);note.setText("Use a disposable test account and a unique password. Live session diagnostics; no game world yet.");form.addView(note);
+ TextView note=new TextView(this);note.setText("Use a disposable test account and a unique password. Live world preview; movement and rendering are experimental.");form.addView(note);
  ScrollView scroll=new ScrollView(this);scroll.addView(form);
- AlertDialog dialog=new AlertDialog.Builder(this).setTitle(fresh?"New User":"Existing User").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Connect to world (diagnostics)",null).create();
+ AlertDialog dialog=new AlertDialog.Builder(this).setTitle(fresh?"New User":"Existing User").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Connect to world",null).create();
  dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn->{
  String h=host.getText().toString().trim();int n;
  try{n=Integer.parseInt(port.getText().toString());if(n<1||n>65535)throw new NumberFormatException();}catch(NumberFormatException ex){port.setError("Enter port 1-65535");return;}
@@ -69,7 +78,7 @@ public class MainActivity extends Activity {
  int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),plane=Integer.parseInt(m.group(3)),r=radius,rot=rotation; final boolean top=overhead;
  String key=x+","+y+","+plane+","+r+","+rot+","+top;if(key.equals(mapKey))return;mapKey=key;mapLoading=true;
  new Thread(()->{Bitmap next=null;String msg;try{if(terrain==null)terrain=new TerrainPreview(this);next=top?terrain.map(x,y,plane,r):terrain.scene(x,y,plane,r,rot);msg=top?"Original cache terrain":"Elevated terrain mesh - preview";}catch(Exception e){msg="Terrain error: "+e.getClass().getSimpleName()+" "+e.getMessage();}final Bitmap result=next;final String info=msg;
- runOnUiThread(()->{mapLoading=false;if(map!=null)map.recycle();map=result;mapStatus=info;if(!isFinishing()){render();refreshMap();}});}).start();
+ runOnUiThread(()->{mapLoading=false;if(map!=null)map.recycle();map=result;renderedX=x;renderedY=y;renderedPlane=plane;renderedRadius=r;renderedRotation=rot;renderedTop=top;mapStatus=info;if(!isFinishing()){render();refreshMap();}});}).start();
  }
  private void render(){
  Bitmap b=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(3);
@@ -77,7 +86,7 @@ public class MainActivity extends Activity {
  c.drawColor(0xff242019);p.setColor(0xff40392c);c.drawRect(12,12,535,365,p);c.drawRect(545,12,753,365,p);c.drawRect(12,375,753,430,p);
  if(map!=null){p.setFilterBitmap(false);c.drawBitmap(map,null,overhead?new RectF(104,18,444,358):new RectF(14,14,533,364),p);if(overhead){p.setColor(Color.YELLOW);c.drawCircle(274,188,4,p);}}p.setColor(0xffe8cf91);p.setTextSize(17);c.drawText("Scapegod",20,40,p);
  p.setTextSize(17);int line=105;for(String part:status.substring(6).split(" \\| ")){c.drawText(part,552,line,p);line+=27;}
- p.setTextSize(15);c.drawText(mapStatus,20,397,p);c.drawText("Server session active",558,45,p);c.drawText("Terrain preview",558,75,p);p.setColor(0xff65543a);c.drawRect(552,270,745,310,p);c.drawRect(552,320,745,360,p);p.setColor(0xffe8cf91);c.drawText("Rotate camera",563,295,p);c.drawText("Toggle map / 3D",563,345,p);c.drawText(status.endsWith("UI 15244")?"Tap Click Here to Play":status.endsWith("UI 3559")?"Tap world to customize your character":dialogueOpen()?"Tap world to open tutorial dialogue":overhead?"Tap map to request one walking step":"Toggle map to test walking; pinch to zoom",20,420,p);
+ p.setTextSize(15);c.drawText(mapStatus,20,397,p);c.drawText("Server session active",558,45,p);c.drawText("Terrain preview",558,75,p);p.setColor(0xff65543a);c.drawRect(552,270,745,310,p);c.drawRect(552,320,745,360,p);p.setColor(0xffe8cf91);c.drawText("Rotate camera",563,295,p);c.drawText("Toggle map / 3D",563,345,p);c.drawText(status.endsWith("UI 15244")?"Tap Click Here to Play":status.endsWith("UI 3559")?"Tap world to customize your character":dialogueOpen()?"Tap world to open tutorial dialogue":overhead?"Tap map to request one walking step":"Tap terrain to step; pinch to zoom",20,420,p);
  if(status.endsWith("UI 15244")){p.setColor(0xff30291d);c.drawRect(100,100,445,285,p);p.setColor(0xffe8cf91);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(22);c.drawText("Welcome to Scapegod",272,145,p);p.setColor(0xff65543a);c.drawRect(135,185,410,250,p);p.setColor(0xffffdf80);c.drawText("Click Here to Play",272,225,p);p.setTextAlign(Paint.Align.LEFT);}
  }else if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
  c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.save();c.translate(765,0);c.scale(-1,1);c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.restore();
