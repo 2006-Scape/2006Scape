@@ -19,6 +19,11 @@ import com.rs2.net.packets.PacketType;
  **/
 public class Walking implements PacketType {
 
+	private void diagnose(Player player, String reason) {
+        System.out.println("[Scapegod walk] " + reason + " at " + player.getX() + "," + player.getY() + " tutorial=" + player.tutorialProgress + " canWalk=" + player.canWalkTutorial);
+        player.getPacketSender().sendMessage("Walking blocked: " + reason + " (tutorial " + player.tutorialProgress + ")");
+    }
+
 	@Override
 	public void processPacket(Player player, Packet packet) {
 		player.getDueling().checkDuelWalk();
@@ -30,9 +35,11 @@ public class Walking implements PacketType {
 			player.getItemAssistant().removeItem(ItemConstants.WEAPON);
 		}
 		if (player.canChangeAppearance) { //|| c.performingAction) {
+			diagnose(player, "appearance customization required");
 			return;
 		}
 		if (player.getCannon().settingUp) {
+			diagnose(player, "cannon setup");
 			return;
 		}
 		if (player.isTeleporting) {
@@ -48,15 +55,18 @@ public class Walking implements PacketType {
 			Smelting.resetSmelting(player);
 		}
 		if (player.playerStun) {
+			diagnose(player, "stunned");
 			return;
 		}
 		if (player.stopPlayer) {
+			diagnose(player, "movement locked");
 			return;
 		}
 		if (player.isFiremaking) {
 			player.isFiremaking = false;
 		}
 		if (player.stopPlayerPacket) {
+			diagnose(player, "packet movement locked");
 			return;
 		}
 		if (player.inTrade) {
@@ -82,12 +92,14 @@ public class Walking implements PacketType {
 			player.isBanking = false;
 		}
 		if (player.canWalkTutorial == false && player.tutorialProgress < 36) {
+			diagnose(player, "tutorial movement locked");
 			return;
 		}
 		if (player.followPlayerId > 0 || player.followNpcId > 0) {
 			player.getPlayerAssistant().resetFollow();
 		}
 		if (player.getPlayerAction().checkWalking() == false) {
+			diagnose(player, "active action prevents walking");
 			return;
 		}
 		if (packet.getOpcode() == 248 || packet.getOpcode() == 164) {
@@ -211,10 +223,12 @@ public class Walking implements PacketType {
 
 		if (!player.clickToTele) {
 			if (player.distanceToPoint(realX, realY) > 30) {
-				return;
+				diagnose(player, "destination too far");
+			return;
 			}
 		}
 
+		System.out.println("[Scapegod walk] queued destination " + realX + "," + realY + " from " + player.getX() + "," + player.getY());
 		player.setNewWalkCmdIsRunning(packet.readSignedByteC() == 1 && player.playerEnergy > 0);
 		for (int i1 = 0; i1 < player.newWalkCmdSteps; i1++) {
 			if (player.clickToTele)
