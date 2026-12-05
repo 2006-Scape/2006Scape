@@ -7,7 +7,7 @@ import okhttp3.*;
 import okio.ByteString;
 final class AccountLogin {
  interface Observer { void update(String status); }
- static void session(String host,String username,String password,Observer observer,java.util.concurrent.atomic.AtomicBoolean stop) throws Exception {
+ static void session(String host,String username,String password,Observer observer,java.util.concurrent.atomic.AtomicBoolean stop, java.util.concurrent.atomic.AtomicReference<int[]> walk) throws Exception {
  long name=0;for(char c:username.toLowerCase(java.util.Locale.ROOT).toCharArray()){name*=37;if(c>='a'&&c<='z')name+=c-'a'+1;else if(c>='0'&&c<='9')name+=c-'0'+27;}while(name!=0&&name%37==0)name/=37;
  final int hash=(int)(name>>16&31);
  OkHttpClient client=new OkHttpClient.Builder().connectTimeout(30,TimeUnit.SECONDS).build();
@@ -30,6 +30,7 @@ final class AccountLogin {
  switch(code){case 2:loggedIn=true;accepted.set(true);result.complete("Connected");observer.update("Authenticated - receiving game packets");break;case 3:result.complete("Invalid username or password");break;case 4:result.complete("Account disabled or invalid credentials");break;case 5:result.complete("Account already logged in");break;case 7:result.complete("World full");break;default:result.complete("Login response: "+code);}
  if(!loggedIn)return;a=java.util.Arrays.copyOfRange(a,3,a.length);}
  int pos=0;while(pos<a.length){if(opcode<0){opcode=(a[pos++] - incoming.getNextKey())&255;if(opcode>=SizeConstants.packetSizes.length)throw new IOException("Unknown opcode "+opcode);length=SizeConstants.packetSizes[opcode];}if(length==-1){if(pos>=a.length)break;length=a[pos++]&255;}else if(length==-2){if(a.length-pos<2)break;length=((a[pos++]&255)<<8)|(a[pos++]&255);}if(a.length-pos<length)break;world.packet(opcode,java.util.Arrays.copyOfRange(a,pos,pos+length));pos+=length;total+=length;count++;if(count<10||opcode==73||opcode==81||opcode==134||count%20==0)observer.update("WORLD:"+world.summary()+" | Packets "+count);opcode=-1;length=-3;}buffer.reset();buffer.write(a,pos,a.length-pos);
+ int[] target=walk.getAndSet(null);if(loggedIn&&target!=null&&world.x>=0&&world.baseX>=0&&world.plane==target[2]){int tx=target[0],ty=target[1];int dx=tx-(world.baseX+world.x),dy=ty-(world.baseY+world.y);if(Math.max(Math.abs(dx),Math.abs(dy))==1){byte[] move={(byte)(164+outgoing.getNextKey()),5,(byte)(tx+128),(byte)(tx>>8),(byte)ty,(byte)(ty>>8),0};if(!w.send(ByteString.of(move)))throw new IOException("Walk send failed");}}
  }catch(Exception e){result.completeExceptionally(e);observer.update("Packet error: "+e.getMessage());stop.set(true);}}
  @Override public void onFailure(WebSocket w,Throwable e,Response response){result.completeExceptionally(e);if(accepted.get())observer.update("Connection lost");stop.set(true);}
  @Override public void onClosed(WebSocket w,int code,String reason){result.completeExceptionally(new IOException("Server closed connection"));if(accepted.get())observer.update("Server closed session");stop.set(true);}
