@@ -27,8 +27,8 @@ public class MainActivity extends Activity {
  private Bitmap itemIcon(int id){if(itemIcons.containsKey(id))return itemIcons.get(id);int model=itemInfo(id).model;if(model<0||!pendingIcons.add(id))return null;rendering.execute(()->{Bitmap icon=null;try{if(terrain==null)terrain=new CacheMap(this);if(icons==null)icons=new ItemIcons(terrain);icon=icons.itemIcon(model);}catch(Exception ignored){}final Bitmap result=icon;runOnUiThread(()->{pendingIcons.remove(id);itemIcons.put(id,result);if(!isDestroyed())render();});});return null;}
  private int[] wearableModels(){java.util.ArrayList<Integer> out=new java.util.ArrayList<>();for(String part:status.split(" \\| "))if(part.startsWith("Equipment ")){String[] slots=part.substring(10).split(",");for(String slot:slots){String[] v=slot.split(":");try{if(v.length==2&&Integer.parseInt(v[0])>=0&&Integer.parseInt(v[1])>0)for(int m:itemInfo(Integer.parseInt(v[0])).wearable[0])if(m>=0&&m!=65535)out.add(m);}catch(NumberFormatException ignored){}}}int[] result=new int[out.size()];for(int i=0;i<result.length;i++)result[i]=out.get(i);return result;}
  private String[] menuLabels;private int[] menuOps;private int menuX,menuY,menuSlot,menuId;private boolean menuGear;private String menuTitle;
- private void drawItemMenu(Canvas c,Paint p){if(menuLabels==null)return;int h=24+menuLabels.length*23;c.save();c.clipRect(menuX,menuY,menuX+210,menuY+h);p.setTextAlign(Paint.Align.LEFT);p.setColor(0xff514333);c.drawRect(menuX,menuY,menuX+210,menuY+h,p);p.setColor(0xff17130f);c.drawRect(menuX+2,menuY+2,menuX+208,menuY+23,p);p.setTextSize(13);p.setColor(0xffffd56b);c.drawText(menuTitle,menuX+7,menuY+17,p);for(int i=0;i<menuLabels.length;i++){p.setColor(0xffffffff);c.drawText(menuLabels[i],menuX+7,menuY+40+i*23,p);}c.restore();}
- private void chooseItemMenu(int x,int y){int row=(y-menuY-24)/23;String[] labels=menuLabels;menuLabels=null;if(x>=menuX&&x<menuX+210&&y>=menuY+24&&row>=0&&row<labels.length){int op=menuOps[row];if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
+
+ private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;menuLabels=null;if(x>=menuX&&x<menuX+MobileHud.MENU_WIDTH&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){int op=menuOps[row];if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
  private WorldState.Actor actor;
  private int[][] appearanceGear(PlayerAppearance appearance){
  if(appearance==null)return new int[0][];
@@ -122,9 +122,100 @@ public class MainActivity extends Activity {
  private void immersive(){getWindow().getDecorView().setSystemUiVisibility(5894);}
  @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
  public void onCreate(Bundle b){super.onCreate(b);immersive();view=new GameSurface(this);setContentView(view);
- view.setInput(new GameSurface.Input(){public void pointer(int a,int x,int y,int button){if(a==MotionEvent.ACTION_UP&&menuLabels!=null){chooseItemMenu(x,y);return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI 15244")&&y<430){action.set(new int[]{15108});return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI 3559")&&y<430){appearanceDialog();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI -1")&&dialogueOpen()&&y<430){tutorialDialog();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&hudTab==0&&x>=545&&y>=12&&y<135){overhead=!overhead;refreshMap();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&y>=375&&y<430){showChat();return;}if(a==MotionEvent.ACTION_UP&&checking&&status.startsWith("WORLD:")&&hudTab>=2&&x>=548&&y>=70&&y<249){itemMenu(x,y);return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&x>=545&&y>=250&&y<270){hudTab=Math.min(3,(x-545)/52);render();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&x>=545&&y>=270&&y<365){if(y<315)rotation=(rotation+1)&3;else overhead=!overhead;refreshMap();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&y>=430){destination=null;if(stop!=null)stop.set(true);return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")){walkTap(x,y);return;}if(a==MotionEvent.ACTION_UP&&button==1&&assets!=null&&y>=275&&y<=345){if(x>=215&&x<382)showLogin(true);else if(x>=382&&x<=550)showLogin(false);}}public void viewportChanged(){mapKey="";refreshMap();}public void rotate(int direction){if(checking&&status.startsWith("WORLD:")&&!overhead&&menuLabels==null){rotation=(rotation+direction)&3;refreshMap();}}public void zoom(float f){if(checking&&status.startsWith("WORLD:")){radius=Math.max(8,Math.min(32,Math.round(radius/f)));refreshMap();}}});
+ view.setInput(new GameSurface.Input() {
+     @Override public void pointer(int action, int x, int y, int button) {
+         if (action == MotionEvent.ACTION_UP) handleTap(x, y, button);
+     }
+
+     @Override public void viewportChanged() {
+         mapKey = "";
+         refreshMap();
+     }
+
+     @Override public void rotate(int direction) {
+         if (inWorld() && !overhead && menuLabels == null) rotateCamera(direction);
+     }
+
+     @Override public void zoom(float factor) {
+         if (inWorld()) {
+             radius = Math.max(8, Math.min(32, Math.round(radius / factor)));
+             refreshMap();
+         }
+     }
+ });
+
  render();
  new Thread(()->{try{CacheProbe.inspect(this);try{loadItems();}catch(Exception ignored){}TitleAssets a=TitleAssets.load(this);runOnUiThread(()->{assets=a;status="Choose New User or Existing User";render();});}catch(Exception e){runOnUiThread(()->{status="Asset error: "+e.toString();render();});}}).start();}
+ private boolean inWorld() {
+     return checking && status.startsWith("WORLD:");
+ }
+
+ private void rotateCamera(int direction) {
+     rotation = (rotation + direction) & 3;
+     refreshMap();
+ }
+
+ private void handleTap(int x, int y, int button) {
+     if (menuLabels != null) {
+         chooseItemMenu(x, y);
+         return;
+     }
+     if (!inWorld()) {
+         if (button != 1) return;
+         if (checking && y >= 420) {
+             disconnect();
+         } else if (!checking && assets != null && y >= 275 && y <= 345) {
+             if (x >= 215 && x < 382) showLogin(true);
+             else if (x >= 382 && x <= 550) showLogin(false);
+         }
+         return;
+     }
+
+     if (button == 1 && HudLayout.LOGOUT.contains(x, y)) {
+         disconnect();
+         return;
+     }
+     if (button == 1 && HudLayout.CHAT.contains(x, y)) {
+         if (dialogueOpen() && interfaceId() == -1) tutorialDialog();
+         else showChat();
+         return;
+     }
+     if (x >= HudLayout.SIDEBAR_X) {
+         HudLayout.Tab selected = HudLayout.tabAt(x, y);
+         if (button == 1 && selected != null) {
+             hudTab = selected;
+             render();
+         } else if (button == 1 && hudTab == HudLayout.Tab.MAP && HudLayout.MAP.contains(x, y)) {
+             overhead = !overhead;
+             render();
+             refreshMap();
+         } else if (button == 1 && hudTab == HudLayout.Tab.MAP && HudLayout.ROTATE.contains(x, y)) {
+             rotateCamera(1);
+         } else {
+             int slot = HudLayout.itemAt(hudTab, x, y);
+             if (slot >= 0 && interfaceId() == -1 && !dialogueOpen()) {
+                 itemMenu(slot, y, hudTab == HudLayout.Tab.EQUIPMENT);
+             }
+         }
+         return;
+     }
+     if (button != 1 || y >= GameSurface.WORLD_HEIGHT) return;
+     if (interfaceId() == 15244) {
+         action.set(new int[]{15108});
+     } else if (interfaceId() == 3559) {
+         appearanceDialog();
+     } else if (interfaceId() == -1 && dialogueOpen()) {
+         tutorialDialog();
+     } else {
+         walkTap(x, y);
+     }
+ }
+
+ private void disconnect() {
+     destination = null;
+     if (stop != null) stop.set(true);
+ }
+
  private EditText field(LinearLayout form,String hint,int type,String value){EditText e=new EditText(this);e.setHint(hint);e.setInputType(type);e.setSingleLine(true);e.setText(value);form.addView(e);return e;}
  private void showLogin(boolean fresh){
  if(checking)return;
@@ -200,22 +291,22 @@ public class MainActivity extends Activity {
  });
  }
 
- private int hudTab=0;
+ private HudLayout.Tab hudTab = HudLayout.Tab.MAP;
+ private final MobileHud mobileHud = new MobileHud(new MobileHud.Items() {
+     @Override public String name(int id) { return itemInfo(id).name; }
+     @Override public Bitmap icon(int id) { return itemIcon(id); }
+ });
+
  private void render(){
- boolean world=checking&&status.startsWith("WORLD:");
+ boolean world=inWorld();
  Canvas c=new Canvas(hud);c.drawColor(world?Color.TRANSPARENT:Color.BLACK,PorterDuff.Mode.SRC);Paint p=new Paint(3);
- if(checking&&status.startsWith("WORLD:")){
- p.setColor(0xff40392c);c.drawRect(545,12,753,365,p);c.drawRect(12,375,753,430,p);
- if(assets!=null&&assets.chat!=null)c.drawBitmap(assets.chat,null,new RectF(12,375,753,430),p);
- p.setTextSize(15);c.save();c.clipRect(548,12,750,265);
- p.setColor(0xffe8cf91);c.drawText(hudTab==0?"Minimap":hudTab==1?"Skills":hudTab==2?"Inventory":"Equipment",558,30,p);if(minimap!=null){c.drawBitmap(minimap,null,new RectF(600,38,698,136),p);if(assets!=null&&assets.minimap!=null)c.drawBitmap(assets.minimap,null,new RectF(592,32,706,142),p);p.setColor(Color.YELLOW);c.drawCircle(649,87,3,p);p.setColor(0xffe8cf91);}
- String[] parts=status.substring(6).split(" \\| ");int line=157;
- for(String part:parts){if(part.startsWith("Player ")||part.startsWith("HP ")||part.startsWith("Plane ")){c.drawText(part,558,line,p);line+=18;}}
- p.setColor(0xff65543a);c.drawRect(558,210,740,222,p);p.setColor(0xffb84a36);int hp=0;for(String part:parts)if(part.startsWith("HP "))try{hp=Integer.parseInt(part.substring(3));}catch(NumberFormatException ignored){}c.drawRect(558,210,558+182*Math.min(10,Math.max(0,hp))/10f,222,p);
- p.setColor(0xffe8cf91);p.setTextSize(13);c.drawText(destination==null?movementNotice:"Walking to destination",558,245,p);p.setTextSize(15);
- c.restore();p.setTextSize(11);String[] tabs={"Map","Skills","Items","Gear"};for(int i=0;i<4;i++){p.setColor(i==hudTab?0xff8b7146:0xff514332);c.drawRect(545+i*52,250,596+i*52,269,p);p.setColor(0xffe8cf91);if(assets!=null&&assets.tabs[i]!=null)c.drawBitmap(assets.tabs[i],null,new RectF(547+i*52,251,565+i*52,268),p);p.setTextSize(10);c.drawText(tabs[i],566+i*52,263,p);}if(hudTab!=0){p.setColor(0xff40392c);c.drawRect(548,32,750,249,p);if(assets!=null&&assets.inventory!=null)c.drawBitmap(assets.inventory,null,new RectF(548,32,750,249),p);p.setColor(0xffe8cf91);p.setTextSize(13);if(hudTab==1){String[] names={"Attack","Defence","Strength","Hitpoints","Ranged","Prayer","Magic","Cooking","Woodcutting","Fletching","Fishing","Firemaking","Crafting","Smithing","Mining","Herblore","Agility","Thieving","Slayer","Farming","Runecraft"};String[] lv=new String[0];for(String part:parts)if(part.startsWith("Levels "))lv=part.substring(7).split(",");for(int i=0;i<names.length;i++){int col=i%3,row=i/3;int xx=550+col*66,yy=35+row*30;p.setColor(0xff65543a);c.drawRect(xx,yy,xx+64,yy+28,p);p.setColor(0xffe8cf91);p.setTextSize(9);if(assets!=null&&assets.skills[i]!=null)c.drawBitmap(assets.skills[i],null,new RectF(xx+2,yy+3,xx+22,yy+25),p);p.setTextSize(Math.min(9f,9f*39f/Math.max(39f,p.measureText(names[i]))));c.save();c.clipRect(xx+23,yy,xx+63,yy+13);c.drawText(names[i],xx+23,yy+10,p);c.restore();p.setTextSize(14);c.drawText(i<lv.length?lv[i]:"-",xx+30,yy+24,p);}}else{String prefix=hudTab==2?"Inventory ":"Equipment ";String data="pending";for(String part:parts)if(part.startsWith(prefix))data=part.substring(prefix.length());c.drawText(hudTab==2?"Inventory":"Equipment",555,49,p);c.drawText(data.equals("pending")?"Waiting for server":"Live server items",555,65,p);String[] slots=data.split(",");int[] gearIds={0,1,2,3,4,5,7,9,10,12,13};int[] gearX={627,578,627,578,627,676,627,578,627,676,676};int[] gearY={72,106,106,140,140,140,174,208,208,208,106};String[] gearNames={"Head","Cape","Neck","Weapon","Body","Shield","Legs","Hands","Feet","Ring","Ammo"};for(int k=0;k<(hudTab==2?28:gearIds.length);k++){int i=hudTab==2?k:gearIds[k];int xx=hudTab==2?555+(i%4)*47:gearX[k],yy=hudTab==2?75+(i/4)*24:gearY[k];p.setColor(0xff65543a);c.drawRect(xx,yy,xx+43,yy+21,p);if(hudTab==3&&(i>=slots.length||slots[i].startsWith("-1:")||!slots[i].contains(":"))){p.setColor(0xffd2bd92);p.setTextSize(9);c.drawText(gearNames[k],xx+3,yy+14,p);}if(i<slots.length&&!slots[i].startsWith("-1:")&&slots[i].contains(":")){String[] v=slots[i].split(":");p.setColor(0xffffdf80);p.setTextSize(10);int itemId=Integer.parseInt(v[0]);String name=itemInfo(itemId).name;Bitmap icon=itemIcon(itemId);if(icon!=null){c.drawBitmap(icon,null,new RectF(xx+10,yy,xx+31,yy+21),p);if(v.length>1&&!v[1].equals("1")){p.setTextSize(9);c.drawText(v[1],xx+1,yy+9,p);}continue;}p.setTextSize(9);c.save();c.clipRect(xx+1,yy,xx+42,yy+12);c.drawText(name,xx+2,yy+10,p);c.restore();if(v.length>1)c.drawText("x"+v[1],xx+2,yy+20,p);}}}}p.setTextSize(15);p.setColor(0xff65543a);c.drawRect(552,270,745,310,p);c.drawRect(552,320,745,360,p);p.setColor(0xffe8cf91);c.drawText("Rotate camera",563,295,p);c.drawText(overhead?"Return to 3D":"Open world map",563,345,p);
- p.setColor(assets!=null&&assets.chat!=null?0xff302519:0xffe8cf91);p.setTextSize(15);c.drawText(status.endsWith("UI 15244")?"Tap Click Here to Play":status.endsWith("UI 3559")?"Tap world to customize your character":dialogueOpen()?"Tap world to open tutorial dialogue":"Tap to walk | Swipe to rotate | Pinch to zoom",20,420,p);
- c.save();c.clipRect(20,375,745,405);String notice=mapStatus;for(int i=0;i+2<parts.length;i++)if(parts[i].startsWith("Chat ")&&!parts[i+2].isEmpty())notice=parts[i+2];c.drawText(notice,20,397,p);c.restore();
+ if(world){
+ String instruction = interfaceId() == 15244 ? "Tap the world to play"
+         : interfaceId() == 3559 ? "Tap the world to customize your character"
+         : dialogueOpen() ? "Tap the chatbox to continue" : "";
+ mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
+         destination == null ? movementNotice : "Walking to destination",
+         instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0]);
  if(status.endsWith("UI 15244")){p.setColor(0xff30291d);c.drawRect(100,100,445,285,p);p.setColor(0xffe8cf91);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(22);c.drawText("Welcome to Scapegod",272,145,p);p.setColor(0xff65543a);c.drawRect(135,185,410,250,p);p.setColor(0xffffdf80);c.drawText("Click Here to Play",272,225,p);p.setTextAlign(Paint.Align.LEFT);}
  }else if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
  c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.save();c.translate(765,0);c.scale(-1,1);c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.restore();
@@ -224,9 +315,50 @@ public class MainActivity extends Activity {
  c.drawBitmap(assets.button,462-assets.button.getWidth()/2f,290,p);
  p.setColor(0xffffd700);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(24);c.drawText("Welcome to Scapegod",382,225,p);p.setTextSize(15);c.drawText("New User",302,315,p);c.drawText("Existing User",462,315,p);
  }
- p.setTextAlign(Paint.Align.CENTER);p.setColor(0xffe8cf91);p.setTextSize(15);c.drawText(status.startsWith("WORLD:")?"Scapegod | Live world":status,382,480,p);if(checking)c.drawText("Tap here to disconnect",382,440,p);
- drawItemMenu(c,p);
+ if(!world){
+ p.setTextAlign(Paint.Align.CENTER);p.setColor(0xffe8cf91);p.setTextSize(15);
+ c.drawText(status,382,480,p);
+ if(checking)c.drawText("Tap here to disconnect",382,440,p);
+ }
+
+ if (world && menuLabels != null) mobileHud.drawMenu(c, menuX, menuY, menuTitle, menuLabels);
  view.submitFrame(hud,world,map,renderedTop);
  }
-private void itemMenu(int x,int y){boolean gear=hudTab==3;int slot=-1;if(!gear){for(int i=0;i<28;i++){int xx=555+(i%4)*47,yy=75+(i/4)*24;if(x>=xx&&x<xx+43&&y>=yy&&y<yy+21)slot=i;}}else{int[] ids={0,1,2,3,4,5,7,9,10,12,13},xs={627,578,627,578,627,676,627,578,627,676,676},ys={72,106,106,140,140,140,174,208,208,208,106};for(int i=0;i<ids.length;i++)if(x>=xs[i]&&x<xs[i]+43&&y>=ys[i]&&y<ys[i]+21)slot=ids[i];}if(slot<0)return;String prefix=gear?"Equipment ":"Inventory ";for(String part:status.split(" \\| ")){if(!part.startsWith(prefix))continue;String[] slots=part.substring(prefix.length()).split(",");if(slot>=slots.length)return;String[] v=slots[slot].split(":");if(v.length!=2)return;try{int id=Integer.parseInt(v[0]);if(id<0||Integer.parseInt(v[1])<=0)return;ItemInfo info=itemInfo(id);java.util.ArrayList<String> labels=new java.util.ArrayList<>();java.util.ArrayList<Integer> ops=new java.util.ArrayList<>();if(gear){labels.add("Remove");ops.add(145);}else{for(int j=0;j<2;j++)if(info.actions[j]!=null){labels.add(info.actions[j]);ops.add(j==0?122:41);}labels.add("Drop");ops.add(87);}labels.add("Examine");ops.add(-1);labels.add("Cancel");ops.add(0);menuLabels=labels.toArray(new String[0]);menuOps=new int[ops.size()];for(int j=0;j<ops.size();j++)menuOps[j]=ops.get(j);menuTitle=info.name;menuSlot=slot;menuId=id;menuGear=gear;menuX=545;menuY=Math.max(12,Math.min(y,365-24-menuLabels.length*23));render();}catch(NumberFormatException ignored){}return;}}
+ private void itemMenu(int slot, int y, boolean gear) {
+     String prefix = gear ? "Equipment " : "Inventory ";
+     MobileHud.Item item = MobileHud.slot(MobileHud.field(status, prefix).split(","), slot);
+     if (item == null) return;
+
+     ItemInfo info = itemInfo(item.id);
+     java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+     java.util.ArrayList<Integer> operations = new java.util.ArrayList<>();
+     if (gear) {
+         labels.add("Remove");
+         operations.add(145);
+     } else {
+         for (int i = 0; i < 2; i++) {
+             if (info.actions[i] != null) {
+                 labels.add(info.actions[i]);
+                 operations.add(i == 0 ? 122 : 41);
+             }
+         }
+         labels.add("Drop");
+         operations.add(87);
+     }
+     labels.add("Examine");
+     operations.add(-1);
+     labels.add("Cancel");
+     operations.add(0);
+
+     menuLabels = labels.toArray(new String[0]);
+     menuOps = new int[operations.size()];
+     for (int i = 0; i < menuOps.length; i++) menuOps[i] = operations.get(i);
+     menuTitle = info.name;
+     menuSlot = slot;
+     menuId = item.id;
+     menuGear = gear;
+     menuX = HudLayout.SIDEBAR_X;
+     menuY = Math.max(12, Math.min(y, 365 - MobileHud.MENU_HEADER - menuLabels.length * MobileHud.MENU_ROW));
+     render();
+ }
 }
