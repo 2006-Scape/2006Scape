@@ -11,8 +11,9 @@ public class MainActivity extends Activity {
  private GameSurface view; private TitleAssets assets;
  private String status="Loading original game cache...";
  private boolean checking;
+ private java.util.concurrent.atomic.AtomicBoolean stop;
  public void onCreate(Bundle b){super.onCreate(b);view=new GameSurface(this);setContentView(view);
- view.setInput(new GameSurface.Input(){public void pointer(int a,int x,int y,int button){if(a==MotionEvent.ACTION_UP&&button==1&&assets!=null&&y>=275&&y<=345){if(x>=215&&x<382)showLogin(true);else if(x>=382&&x<=550)showLogin(false);}}public void zoom(float f){}});
+ view.setInput(new GameSurface.Input(){public void pointer(int a,int x,int y,int button){if(a==MotionEvent.ACTION_UP&&button==1&&checking&&y>=420){if(stop!=null)stop.set(true);return;}if(a==MotionEvent.ACTION_UP&&button==1&&assets!=null&&y>=275&&y<=345){if(x>=215&&x<382)showLogin(true);else if(x>=382&&x<=550)showLogin(false);}}public void zoom(float f){}});
  render();
  new Thread(()->{try{CacheProbe.inspect(this);TitleAssets a=TitleAssets.load(this);runOnUiThread(()->{assets=a;status="Choose New User or Existing User";render();});}catch(Exception e){runOnUiThread(()->{status="Asset error: "+e.toString();render();});}}).start();}
  private EditText field(LinearLayout form,String hint,int type,String value){EditText e=new EditText(this);e.setHint(hint);e.setInputType(type);e.setSingleLine(true);e.setText(value);form.addView(e);return e;}
@@ -23,9 +24,9 @@ public class MainActivity extends Activity {
  EditText pass=field(form,"Password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD,"");
  EditText host=field(form,"Server hostname or IP",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,getPreferences(0).getString("host","scapegod-server.onrender.com"));
  EditText port=field(form,"Server port (443 = secure WebSocket)",InputType.TYPE_CLASS_NUMBER,getPreferences(0).getString("port","443"));
- TextView note=new TextView(this);note.setText("Use a disposable test account and a unique password. Authentication test only; no game world yet.");form.addView(note);
+ TextView note=new TextView(this);note.setText("Use a disposable test account and a unique password. Live session diagnostics; no game world yet.");form.addView(note);
  ScrollView scroll=new ScrollView(this);scroll.addView(form);
- AlertDialog dialog=new AlertDialog.Builder(this).setTitle(fresh?"New User":"Existing User").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Test account login",null).create();
+ AlertDialog dialog=new AlertDialog.Builder(this).setTitle(fresh?"New User":"Existing User").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Connect to world (diagnostics)",null).create();
  dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn->{
  String h=host.getText().toString().trim();int n;
  try{n=Integer.parseInt(port.getText().toString());if(n<1||n>65535)throw new NumberFormatException();}catch(NumberFormatException ex){port.setError("Enter port 1-65535");return;}
@@ -35,7 +36,9 @@ public class MainActivity extends Activity {
  }));dialog.show();
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
- new Thread(()->{String message;try{message=AccountLogin.test(host,username,password);}catch(Exception e){message="Login test failed - check server and retry";}final String result=message;runOnUiThread(()->{checking=false;status=result;render();});}).start();}
+ stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
+ new Thread(()->{try{AccountLogin.session(host,username,password,message->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;render();}}),token);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
+ @Override protected void onDestroy(){if(stop!=null)stop.set(true);super.onDestroy();}
  private void render(){
  Bitmap b=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(3);
  if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
@@ -45,7 +48,7 @@ public class MainActivity extends Activity {
  c.drawBitmap(assets.button,462-assets.button.getWidth()/2f,290,p);
  p.setColor(0xffffd700);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(24);c.drawText("Welcome to Scapegod",382,225,p);p.setTextSize(15);c.drawText("New User",302,315,p);c.drawText("Existing User",462,315,p);
  }
- p.setTextAlign(Paint.Align.CENTER);p.setColor(0xffe8cf91);p.setTextSize(15);c.drawText(status,382,480,p);
+ p.setTextAlign(Paint.Align.CENTER);p.setColor(0xffe8cf91);p.setTextSize(15);c.drawText(status,382,480,p);if(checking)c.drawText("Tap here to disconnect",382,440,p);
  b.getPixels(rgb,0,765,0,0,765,503);view.submitFrame(rgb);b.recycle();
  }
 }
