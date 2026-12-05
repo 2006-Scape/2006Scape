@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
  ScrollView scroll=new ScrollView(this);scroll.addView(form);
  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Character creation").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Confirm",(d,w)->{int[] values=new int[13];values[0]=gender.getSelectedItemPosition();for(int i=0;i<12;i++)values[i+1]=Integer.parseInt(choices[i].getSelectedItem().toString());action.set(values);}).create();dialog.setOnDismissListener(d->appearanceOpen=false);dialog.show();
  }
- private int renderedX=-1,renderedY=-1,renderedPlane=-1,renderedRadius,renderedRotation; private boolean renderedTop;
+ private float facing; private int stride; private int lastPoseX=-1,lastPoseY=-1,lastPosePlane=-1; private int renderedX=-1,renderedY=-1,renderedPlane=-1,renderedRadius,renderedRotation; private boolean renderedTop;
  private void walkTap(int sx,int sy){
  if(interfaceId()!=-1||dialogueOpen())return;
  if(mapLoading||map==null||renderedTop!=overhead||renderedRotation!=rotation||renderedRadius!=radius)return;
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
  }));dialog.show();
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
- cancelWalk("Ready");chatHistory.clear();lastNotice="";mapKey="";walk.set(null);action.set(null);stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
+ cancelWalk("Ready");lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;stride=0;chatHistory.clear();lastNotice="";mapKey="";walk.set(null);action.set(null);stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
  new Thread(()->{try{AccountLogin.session(host,username,password,message->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;captureChat();reconcileMovement();advanceWalk();refreshMap();render();}}),token,walk,action);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
  @Override protected void onDestroy(){if(stop!=null)stop.set(true);super.onDestroy();}
  private void refreshMap(){
@@ -90,8 +90,8 @@ public class MainActivity extends Activity {
  java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);
  if(!m.find())return;
  int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),plane=Integer.parseInt(m.group(3)),r=radius,rot=rotation; final boolean top=overhead;
- String key=x+","+y+","+plane+","+r+","+rot+","+top;if(key.equals(mapKey))return;mapKey=key;mapLoading=true;
- new Thread(()->{Bitmap next=null,mini=null;String msg;try{if(terrain==null)terrain=new TerrainPreview(this);next=top?terrain.map(x,y,plane,r):terrain.scene(x,y,plane,r,rot);mini=terrain.map(x,y,plane,8);msg=top?"Original cache terrain":"Elevated terrain mesh - preview";}catch(Exception e){msg="Terrain error: "+e.getClass().getSimpleName()+" "+e.getMessage();}final Bitmap result=next,small=mini;final String info=msg;
+ if(lastPosePlane==plane&&lastPoseX>=0&&(x!=lastPoseX||y!=lastPoseY)&&Math.abs(x-lastPoseX)<=2&&Math.abs(y-lastPoseY)<=2){facing=(float)Math.atan2(-(x-lastPoseX),y-lastPoseY);stride=stride>0?-12:12;}else if(lastPoseX!=x||lastPoseY!=y||destination==null){stride=0;}lastPoseX=x;lastPoseY=y;lastPosePlane=plane; final float heading=facing; final int pose=stride; String key=x+","+y+","+plane+","+r+","+rot+","+top+","+pose+","+heading;if(key.equals(mapKey))return;mapKey=key;mapLoading=true;
+ new Thread(()->{Bitmap next=null,mini=null;String msg;try{if(terrain==null)terrain=new TerrainPreview(this);next=top?terrain.map(x,y,plane,r):terrain.scene(x,y,plane,r,rot,heading,pose);mini=terrain.map(x,y,plane,8);msg=top?"Original cache terrain":"Elevated terrain mesh - preview";}catch(Exception e){msg="Terrain error: "+e.getClass().getSimpleName()+" "+e.getMessage();}final Bitmap result=next,small=mini;final String info=msg;
  runOnUiThread(()->{mapLoading=false;if(map!=null)map.recycle();map=result;if(minimap!=null)minimap.recycle();minimap=small;renderedX=x;renderedY=y;renderedPlane=plane;renderedRadius=r;renderedRotation=rot;renderedTop=top;mapStatus=info;if(!isFinishing()){render();refreshMap();}});}).start();
  }
  private void render(){
