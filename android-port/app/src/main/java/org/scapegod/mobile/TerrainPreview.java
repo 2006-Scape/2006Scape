@@ -60,7 +60,7 @@ final class TerrainPreview {
  else if(o.type>=9&&o.type<=21){paint.setColor(0xff72604a);c.drawRect(sx-scale*.23f,sy-scale*.8f,sx+scale*.23f,sy,paint);paint.setColor(0xffa49473);c.drawOval(sx-scale*.35f,sy-scale, sx+scale*.35f,sy-scale*.55f,paint);}
  else if(o.type==22){paint.setColor(0xffb8ad80);c.drawCircle(sx,sy,Math.max(1,scale*.12f),paint);}
  }
- WorldMeshes.draw(c,paint,faces);List<WorldMeshes.Face> avatar=new ArrayList<>();boolean player=meshes.appendPlayer(avatar,rotation,scale,facing,stride,gear);WorldMeshes.draw(c,paint,avatar);paint.setColor(0xffffd45a);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.5f);c.drawOval(260-scale*.35f,175-scale*.17f,260+scale*.35f,175+scale*.17f,paint);paint.setStyle(Paint.Style.FILL);if(!player)c.drawCircle(260,175,4,paint);paint.setColor(0xffe8cf91);paint.setTextSize(12);c.drawText("Original meshes: "+rendered+" / "+visible.size()+" | Faces: "+(faces.size()+avatar.size())+" | Player: "+avatar.size(),8,340,paint);
+ List<WorldMeshes.Face> avatar=new ArrayList<>();boolean player=meshes.appendPlayer(avatar,rotation,scale,facing,stride,gear);faces.addAll(avatar);WorldMeshes.draw(c,paint,faces);paint.setColor(0xffffd45a);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.5f);c.drawOval(260-scale*.35f,175-scale*.17f,260+scale*.35f,175+scale*.17f,paint);paint.setStyle(Paint.Style.FILL);if(!player)c.drawCircle(260,175,4,paint);
  }
  Bitmap scene(int x,int y,int p,int radius,int rotation,float facing,int stride,int[] gear)throws IOException{
  int n=Math.min(radius,18),base=height(x,y,p);Bitmap b=Bitmap.createBitmap(520,350,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(0xff303b35);Paint paint=new Paint(1);float scale=280f/(Math.min(radius,18)+1);int loaded=0;
