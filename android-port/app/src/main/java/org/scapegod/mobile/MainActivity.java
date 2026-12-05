@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
  private GameSurface view; private TitleAssets assets;
  private String status="Loading original game cache...";
  private boolean checking;
- private TerrainPreview terrain; private Bitmap map; private String mapKey="",mapStatus="Waiting for position"; private boolean mapLoading; private int radius=10, rotation=0; private boolean overhead=false;
+ private TerrainPreview terrain; private Bitmap map; private String mapKey="",mapStatus="Waiting for position"; private boolean mapLoading; private int radius=14, rotation=0; private boolean overhead=false;
  private java.util.concurrent.atomic.AtomicBoolean stop;
  private java.util.concurrent.atomic.AtomicReference<int[]> walk=new java.util.concurrent.atomic.AtomicReference<>();
  private final java.util.concurrent.atomic.AtomicReference<int[]> action=new java.util.concurrent.atomic.AtomicReference<>();
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
  int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(x!=renderedX||y!=renderedY||p!=renderedPlane)return;
  int dx,dy;
  if(overhead){if(sx<104||sx>=444||sy<18||sy>=358)return;int n=radius*2+1;dx=(int)((sx-104)*n/340f)-radius;dy=radius-(int)((sy-18)*n/340f);}
- else {if(sx<14||sx>=533||sy<55||sy>=345)return;float px=(sx-14)*520f/519f,py=(sy-14)*350f/350f;float scale=220f/(Math.min(radius,10)+1);float a=(px-260)/(scale*.65f),b=(175-py)/(scale*.32f);int u=Math.round((a+b)/2),v=Math.round((b-a)/2);dx=TerrainPreview.rotX(u,v,rotation);dy=TerrainPreview.rotY(u,v,rotation);}
+ else {if(sx<14||sx>=533||sy<55||sy>=345)return;float px=(sx-14)*520f/519f,py=(sy-14)*350f/350f;float scale=280f/(Math.min(radius,18)+1);float a=(px-260)/(scale*.65f),b=(175-py)/(scale*.32f);int u=Math.round((a+b)/2),v=Math.round((b-a)/2);dx=TerrainPreview.rotX(u,v,rotation);dy=TerrainPreview.rotY(u,v,rotation);}
  if(dx==0&&dy==0)return;movementNotice="Ready";destination=new int[]{x+dx,y+dy,p};lastStep=0;previousStepX=-1;previousStepY=-1;stepRetries=0;advanceWalk();
  }
  private void immersive(){getWindow().getDecorView().setSystemUiVisibility(5894);}
@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
  Bitmap b=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(3);
  if(checking&&status.startsWith("WORLD:")){
  c.drawColor(0xff242019);p.setColor(0xff40392c);c.drawRect(12,12,535,365,p);c.drawRect(545,12,753,365,p);c.drawRect(12,375,753,430,p); if(assets!=null&&assets.chat!=null)c.drawBitmap(assets.chat,null,new RectF(12,375,753,430),p);
- if(map!=null){p.setFilterBitmap(false);c.drawBitmap(map,null,overhead?new RectF(104,18,444,358):new RectF(14,14,533,364),p);if(overhead){p.setColor(Color.YELLOW);c.drawCircle(274,188,4,p);}}p.setColor(0xffe8cf91);p.setTextSize(17);c.drawText("Scapegod",20,40,p);
+ if(map!=null){p.setFilterBitmap(true);c.drawBitmap(map,null,overhead?new RectF(104,18,444,358):new RectF(14,14,533,364),p);if(overhead){p.setColor(Color.YELLOW);c.drawCircle(274,188,4,p);}}p.setColor(0xffe8cf91);p.setTextSize(17);c.drawText("Scapegod",20,40,p);
  p.setTextSize(15);c.save();c.clipRect(548,12,750,265);
  p.setColor(0xffe8cf91);c.drawText(hudTab==0?"Minimap":hudTab==1?"Skills":hudTab==2?"Inventory":"Equipment",558,30,p);if(minimap!=null){c.drawBitmap(minimap,null,new RectF(600,38,698,136),p);if(assets!=null&&assets.minimap!=null)c.drawBitmap(assets.minimap,null,new RectF(592,32,706,142),p);p.setColor(Color.YELLOW);c.drawCircle(649,87,3,p);p.setColor(0xffe8cf91);}
  String[] parts=status.substring(6).split(" \\| ");int line=157;
