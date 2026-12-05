@@ -23,19 +23,19 @@ public class MainActivity extends Activity {
  EditText pass=field(form,"Password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD,"");
  EditText host=field(form,"Server hostname or IP",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,getPreferences(0).getString("host","scapegod-server.onrender.com"));
  EditText port=field(form,"Server port (443 = secure WebSocket)",InputType.TYPE_CLASS_NUMBER,getPreferences(0).getString("port","443"));
- TextView note=new TextView(this);note.setText(fresh?"Account creation is not connected yet. You can test the server connection.":"Authentication is not connected yet. This checks the game handshake only; credentials are not sent.");form.addView(note);
+ TextView note=new TextView(this);note.setText("Use a disposable test account and a unique password. Authentication test only; no game world yet.");form.addView(note);
  ScrollView scroll=new ScrollView(this);scroll.addView(form);
- AlertDialog dialog=new AlertDialog.Builder(this).setTitle(fresh?"New User":"Existing User").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Test game handshake",null).create();
+ AlertDialog dialog=new AlertDialog.Builder(this).setTitle(fresh?"New User":"Existing User").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Test account login",null).create();
  dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn->{
  String h=host.getText().toString().trim();int n;
  try{n=Integer.parseInt(port.getText().toString());if(n<1||n>65535)throw new NumberFormatException();}catch(NumberFormatException ex){port.setError("Enter port 1-65535");return;}
  if(h.isEmpty()||h.contains("/")||h.contains(" ")){host.setError("Enter a hostname or IP");return;}
  getPreferences(0).edit().putString("host",h).putString("port",Integer.toString(n)).apply();
- pass.setText("");dialog.dismiss();checkServer(h,n,user.getText().toString());
+ String u=user.getText().toString().trim(),pw=pass.getText().toString();if(!u.matches("[A-Za-z0-9 _]{1,12}")){user.setError("Use 1-12 letters, numbers or spaces");return;}if(!pw.matches("[!-~]{6,20}")){pass.setError("Use 6-20 printable ASCII characters");return;}if(n!=443){port.setError("Account login requires secure port 443");return;}pass.setText("");dialog.dismiss();checkServer(h,n,u,pw);
  }));dialog.show();
  }
- private void checkServer(String host,int port,String username){checking=true;status="Checking server connection (may take 90 seconds)...";render();
- new Thread(()->{String message;try{message=LoginHandshake.probe(host,port,username);}catch(Exception e){message="Connection failed - check server address and port";}final String result=message;runOnUiThread(()->{checking=false;status=result;render();});}).start();}
+ private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
+ new Thread(()->{String message;try{message=AccountLogin.test(host,username,password);}catch(Exception e){message="Login test failed - check server and retry";}final String result=message;runOnUiThread(()->{checking=false;status=result;render();});}).start();}
  private void render(){
  Bitmap b=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(3);
  if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
