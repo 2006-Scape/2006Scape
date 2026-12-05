@@ -3,7 +3,7 @@ import android.content.Context;
 import android.graphics.*;
 import java.io.*;
 final class TitleAssets {
- Bitmap background,box,button;
+ Bitmap background,box,button,inventory,chat,minimap; Bitmap[] tabs=new Bitmap[4];
  static TitleAssets load(Context c) throws IOException {
  File dir=new File(c.getFilesDir(),"cache");
  try(RandomAccessFile dat=new RandomAccessFile(new File(dir,"main_file_cache.dat"),"r");RandomAccessFile idx=new RandomAccessFile(new File(dir,"main_file_cache.idx0"),"r")){
@@ -14,15 +14,20 @@ final class TitleAssets {
  if(jpeg==null)throw new IOException("Missing title.dat");
  a.background=BitmapFactory.decodeByteArray(jpeg,0,jpeg.length);
  if(a.background==null)throw new IOException("Invalid title image");
- a.box=sprite(archive,"titlebox");a.button=sprite(archive,"titlebutton");return a;
+ a.box=sprite(archive,"titlebox");a.button=sprite(archive,"titlebutton");
+ try { StreamLoader media=new StreamLoader(new Decompressor(dat,idx,1).decompress(4)); a.inventory=sprite(media,"invback"); a.chat=sprite(media,"chatback"); a.minimap=sprite(media,"mapback"); int[] ids={0,1,3,4}; for(int k=0;k<4;k++)a.tabs[k]=sprite(media,"sideicons",ids[k]); } catch(Exception ignored){} return a;
  }}
  // Original Background palette and row/column layout.
  static Bitmap sprite(StreamLoader archive,String name) throws IOException {
+ return sprite(archive,name,0);
+ }
+ static Bitmap sprite(StreamLoader archive,String name,int frame) throws IOException {
  byte[] data=archive.getDataForName(name+".dat"),index=archive.getDataForName("index.dat");
  if(data==null||index==null)throw new IOException("Missing "+name);
  ArchiveStream d=new ArchiveStream(data),i=new ArchiveStream(index);i.currentOffset=d.readUnsignedWord();
  int fullW=i.readUnsignedWord(),fullH=i.readUnsignedWord(),n=i.readUnsignedByte();int[] palette=new int[n];
  for(int k=1;k<n;k++)palette[k]=0xff000000|i.read3Bytes();
+ for(int k=0;k<frame;k++){i.readUnsignedByte();i.readUnsignedByte();int sw=i.readUnsignedWord(),sh=i.readUnsignedWord();i.readUnsignedByte();d.currentOffset+=sw*sh;}
  int x=i.readUnsignedByte(),y=i.readUnsignedByte(),w=i.readUnsignedWord(),h=i.readUnsignedWord(),mode=i.readUnsignedByte();
  if(w<=0||h<=0||fullW>2048||fullH>2048||x+w>fullW||y+h>fullH||mode>1)throw new IOException("Invalid sprite "+name);
  int[] pixels=new int[fullW*fullH];
