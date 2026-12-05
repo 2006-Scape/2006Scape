@@ -21,5 +21,21 @@ final class WorldMeshes {
  boolean appendPlayer(List<Face> faces,int rotation,float scale,float facing,int stride){return appendPlayer(faces,rotation,scale,facing,stride,new int[0]);}
  boolean appendPlayer(List<Face> faces,int rotation,float scale,float facing,int stride,int[] gear){int before=faces.size();List<Integer> parts=new ArrayList<>(playerParts);for(int g:gear)if(g>=0&&g!=65535)parts.add(g);for(int id:parts){Mesh m=model(id);if(m==null)continue;float[][] v=new float[m.v.length][3];for(int i=0;i<v.length;i++){int[] a=m.v[i]; double angle=facing; int vx=a[0], vz=a[2]; if(a[1]>-90 && stride!=0) vz+=Math.round(stride*Math.signum(vx)*Math.max(0,90+a[1])/90f); int wx=(int)Math.round(vx*Math.cos(angle)-vz*Math.sin(angle)), wz=(int)Math.round(vx*Math.sin(angle)+vz*Math.cos(angle)); float u=TerrainPreview.rotX(wx,wz,(4-rotation)&3)/128f,z=TerrainPreview.rotY(wx,wz,(4-rotation)&3)/128f,e=-a[1]/128f;v[i]=new float[]{260+(u-z)*scale*.65f,175-(u+z)*scale*.32f-e*scale,u+z-e*.98f};}for(int i=0;i<m.f.length;i++){int[] f=m.f[i];float[] a=v[f[0]],b=v[f[1]],c=v[f[2]];faces.add(new Face(new float[]{a[0],b[0],c[0]},new float[]{a[1],b[1],c[1]},(a[2]+b[2]+c[2])/3,color(m.col[i],light(m.v[f[0]],m.v[f[1]],m.v[f[2]]))));}}return faces.size()>before;}
  Bitmap itemIcon(int id){Mesh m=model(id);if(m==null||m.v.length==0)return null;float[][] v=new float[m.v.length][3];float minX=Float.MAX_VALUE,minY=minX,maxX=-minX,maxY=-minX;for(int i=0;i<v.length;i++){int[] a=m.v[i];float x=(a[0]-a[2])*.707f,y=a[1]*.87f+(a[0]+a[2])*.35f;v[i]=new float[]{x,y,(a[0]+a[2])*.61f-a[1]*.5f};minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}float scale=28f/Math.max(1,Math.max(maxX-minX,maxY-minY));for(float[] a:v){a[0]=16+(a[0]-(minX+maxX)/2)*scale;a[1]=16+(a[1]-(minY+maxY)/2)*scale;}List<Face> faces=new ArrayList<>();for(int i=0;i<m.f.length;i++){int[] f=m.f[i];float[] a=v[f[0]],b=v[f[1]],c=v[f[2]];float l=light(m.v[f[0]],m.v[f[1]],m.v[f[2]]);faces.add(new Face(new float[]{a[0],b[0],c[0]},new float[]{a[1],b[1],c[1]},(a[2]+b[2]+c[2])/3,(m.material[i]&2)!=0?shadeRgb(textureColor(m.col[i]),l):color(m.col[i],l)));}Bitmap out=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888);draw(new Canvas(out),new Paint(Paint.ANTI_ALIAS_FLAG),faces);return out;}
- static void draw(Canvas c,Paint p,List<Face> faces){faces.sort((a,b)->Float.compare(b.depth,a.depth));Path path=new Path();for(Face f:faces){path.reset();path.moveTo(f.x[0],f.y[0]);path.lineTo(f.x[1],f.y[1]);path.lineTo(f.x[2],f.y[2]);path.close();p.setColor(f.color);c.drawPath(path,p);}}
+ // Use the original client scanline rasterizer for projected mesh faces.
+ static synchronized void draw(Canvas c,Paint p,List<Face> faces){
+  int w=c.getWidth(),h=c.getHeight(); if(w<=0||h<=0)return;
+  faces.sort((a,b)->Float.compare(b.depth,a.depth));
+  int[] rgb=new int[w*h]; Arrays.fill(rgb,0x01000000);
+  DrawingArea.initDrawingArea(h,w,rgb); DrawingArea.centerX=w;
+  Texture.method364(); Texture.aBoolean1462=true; Texture.anInt1465=0;
+  for(Face f:faces){
+   int x0=Math.round(f.x[0]),x1=Math.round(f.x[1]),x2=Math.round(f.x[2]);
+   int y0=Math.round(f.y[0]),y1=Math.round(f.y[1]),y2=Math.round(f.y[2]);
+   if(Math.max(x0,Math.max(x1,x2))<0||Math.min(x0,Math.min(x1,x2))>=w||Math.max(y0,Math.max(y1,y2))<0||Math.min(y0,Math.min(y1,y2))>=h)continue;
+   Texture.method376(y0,y1,y2,x0,x1,x2,f.color&0xffffff);
+  }
+  for(int i=0;i<rgb.length;i++)rgb[i]=rgb[i]==0x01000000?0:rgb[i]|0xff000000;
+  Bitmap layer=Bitmap.createBitmap(rgb,w,h,Bitmap.Config.ARGB_8888);
+  c.drawBitmap(layer,0,0,null);
+ }
 }
