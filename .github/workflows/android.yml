@@ -7,7 +7,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
+      - name: Check Android source availability
+        run: |
+          if ! git submodule update --init --recursive 2006Scape-Android; then
+            echo '::error::Android source is unavailable. Recover the authorized upstream source before building an APK.'
+            exit 1
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
