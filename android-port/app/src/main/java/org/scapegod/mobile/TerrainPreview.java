@@ -55,7 +55,7 @@ final class TerrainPreview {
  final int inv=(4-rotation)&3;
  visible.sort((a,b)->Integer.compare(rotX(b.x-x,b.y-y,inv)+rotY(b.x-x,b.y-y,inv),rotX(a.x-x,a.y-y,inv)+rotY(a.x-x,a.y-y,inv)));
  if(meshes==null)meshes=new WorldMeshes(this);List<WorldMeshes.Face> faces=new ArrayList<>();int rendered=0;
- for(Placement o:visible){if(meshes.append(faces,o,x,y,rotation,base,scale)){rendered++;continue;}int u=rotX(o.x-x,o.y-y,inv),v=rotY(o.x-x,o.y-y,inv);float sx=260+(u-v)*scale*.65f,sy=175-(u+v)*scale*.32f-(height(o.x,o.y,p)-base)*scale/128f;
+ for(Placement o:visible){if(meshes.append(faces,o,x,y,rotation,base,scale)){rendered++;continue;}int u=rotX(o.x-x,o.y-y,inv),v=rotY(o.x-x,o.y-y,inv);float[] projected=project(u,v,(height(o.x,o.y,p)-base)/128f,scale);float sx=projected[0],sy=projected[1];
  if(o.type<=3){int dir=(o.rot-rotation)&3;float dx=(dir==0||dir==2?1:-1)*scale*.65f,dy=(dir==0||dir==2?-1:1)*scale*.32f;paint.setColor(0xff91877a);Path wall=new Path();wall.moveTo(sx,sy);wall.lineTo(sx+dx,sy+dy);wall.lineTo(sx+dx,sy+dy-scale*1.4f);wall.lineTo(sx,sy-scale*1.4f);wall.close();c.drawPath(wall,paint);}
  else if(o.type>=9&&o.type<=21){paint.setColor(0xff72604a);c.drawRect(sx-scale*.23f,sy-scale*.8f,sx+scale*.23f,sy,paint);paint.setColor(0xffa49473);c.drawOval(sx-scale*.35f,sy-scale, sx+scale*.35f,sy-scale*.55f,paint);}
  else if(o.type==22){paint.setColor(0xffb8ad80);c.drawCircle(sx,sy,Math.max(1,scale*.12f),paint);}
@@ -64,8 +64,14 @@ final class TerrainPreview {
  }
  Bitmap scene(int x,int y,int p,int radius,int rotation,float facing,int stride,int[] gear)throws IOException{
  int n=Math.min(radius,18),base=height(x,y,p);Bitmap b=Bitmap.createBitmap(520,350,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(0xff303b35);Paint paint=new Paint(1);float scale=280f/(Math.min(radius,18)+1);int loaded=0;
- for(int depth=2*n;depth>=-2*n;depth--)for(int u=-n;u<=n;u++){int v=depth-u;if(v< -n||v>n)continue;int wx=x+rotX(u,v,rotation),wy=y+rotY(u,v,rotation);int[][][] reg=region(wx>>6,wy>>6);if(reg==null)continue;loaded++;int col=reg[p][wx&63][wy&63];Path path=new Path();int[] du={0,1,1,0},dv={0,0,1,1};for(int k=0;k<4;k++){int a=u+du[k],z=v+dv[k];int h=height(x+rotX(a,z,rotation),y+rotY(a,z,rotation),p);float sx=260+(a-z)*scale*.65f,sy=175-(a+z)*scale*.32f-(h-base)*scale/128f;if(k==0)path.moveTo(sx,sy);else path.lineTo(sx,sy);}path.close();int shade=Math.max(65,Math.min(120,105+(height(wx+1,wy,p)-height(wx,wy,p))/4+(height(wx,wy+1,p)-height(wx,wy,p))/8));paint.setColor(Color.rgb(Math.min(255,Color.red(col)*shade/100),Math.min(255,Color.green(col)*shade/100),Math.min(255,Color.blue(col)*shade/100)));c.drawPath(path,paint);}
+ for(int depth=2*n;depth>=-2*n;depth--)for(int u=-n;u<=n;u++){int v=depth-u;if(v< -n||v>n)continue;int wx=x+rotX(u,v,rotation),wy=y+rotY(u,v,rotation);int[][][] reg=region(wx>>6,wy>>6);if(reg==null)continue;loaded++;int col=reg[p][wx&63][wy&63];Path path=new Path();int[] du={0,1,1,0},dv={0,0,1,1};for(int k=0;k<4;k++){int a=u+du[k],z=v+dv[k];int h=height(x+rotX(a,z,rotation),y+rotY(a,z,rotation),p);float[] projected=project(a,z,(h-base)/128f,scale);float sx=projected[0],sy=projected[1];if(k==0)path.moveTo(sx,sy);else path.lineTo(sx,sy);}path.close();int shade=Math.max(65,Math.min(120,105+(height(wx+1,wy,p)-height(wx,wy,p))/4+(height(wx,wy+1,p)-height(wx,wy,p))/8));paint.setColor(Color.rgb(Math.min(255,Color.red(col)*shade/100),Math.min(255,Color.green(col)*shade/100),Math.min(255,Color.blue(col)*shade/100)));c.drawPath(path,paint);}
  if(loaded==0)throw new IOException("No terrain");drawObjects(c,paint,x,y,p,n,rotation,base,scale,facing,stride,gear);return b;
+ }
+ // Perspective projection shared by terrain, objects and avatar.
+ static float[] project(float u,float v,float elevation,float scale){
+  float depth=u+v-elevation*.65f;
+  float factor=1f/Math.max(.35f,1f+depth*scale/850f);
+  return new float[]{260+(u-v)*scale*.65f*factor,175-((u+v)*scale*.32f+elevation*scale)*factor,depth};
  }
  static int rotX(int u,int v,int r){switch(r&3){case 1:return -v;case 2:return -u;case 3:return v;default:return u;}}
  static int rotY(int u,int v,int r){switch(r&3){case 1:return u;case 2:return -v;case 3:return -u;default:return v;}}
