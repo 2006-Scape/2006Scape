@@ -34,9 +34,15 @@ public class Walking implements PacketType {
 			Greegree.resetAnimations(player);
 			player.getItemAssistant().removeItem(ItemConstants.WEAPON);
 		}
-		if (player.canChangeAppearance) { //|| c.performingAction) {
-			diagnose(player, "appearance customization required");
-			return;
+		if (player.canChangeAppearance) {
+			if (player.tutorialProgress < 36) {
+				diagnose(player, "appearance customization required");
+				return;
+			}
+			// Completed tutorial characters must not retain an abandoned appearance lock.
+			player.canChangeAppearance = false;
+			player.getPacketSender().closeAllWindows();
+			player.getPacketSender().sendMessage("Appearance movement lock cleared.");
 		}
 		if (player.getCannon().settingUp) {
 			diagnose(player, "cannon setup");
