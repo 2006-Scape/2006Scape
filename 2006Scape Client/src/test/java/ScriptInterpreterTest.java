@@ -183,4 +183,36 @@ public class ScriptInterpreterTest {
         assertEquals("other", env.invoke("testSwitchAndBracelessIf", 99));
         assertEquals("Coins", env.invoke("testMenuEntryFastPath"));
     }
+
+    @Test
+    public void executesStatusOrbsDrawingInInterpreter() throws Exception {
+        java.io.File file = new java.io.File("../../2006scape-plugins/plugins/StatusOrbs.java");
+        if (!file.exists()) {
+            file = new java.io.File("../2006scape-plugins/plugins/StatusOrbs.java");
+        }
+        assertTrue("StatusOrbs.java should exist", file.exists());
+        String src = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+
+        DrawingArea.initDrawingArea(156, 249, new int[249 * 156]);
+        PluginGraphics g = new PluginGraphics(null);
+        ScriptInterpreter.Environment env = ScriptInterpreter.compile(src);
+        String heartB64 = (String) env.getVariable("ICON_HEART");
+        env.invoke("drawOrb", g, 1, 39, Boolean.TRUE, 99, 99, 0x9b1818, Boolean.FALSE, "test_hp", heartB64);
+
+        boolean foundLiquid = false;
+        boolean foundStoneFrame = false;
+        for (int px : DrawingArea.pixels) {
+            if (px == 0x9b1818) foundLiquid = true;
+            if (px != 0 && px != 0x9b1818 && px != 0x151310) foundStoneFrame = true;
+        }
+        assertTrue("Expected liquid fill color in DrawingArea.pixels", foundLiquid);
+        assertTrue("Expected shaded stone frame pixels in DrawingArea.pixels", foundStoneFrame);
+
+        ScriptInterpreter.ScriptMetadata meta = ScriptInterpreter.parseMetadata(src);
+        ScriptInterpreter.InterpretedPlugin plugin = new ScriptInterpreter.InterpretedPlugin(meta, env);
+        plugin.onConfigChanged("showIcons", Boolean.FALSE);
+        assertEquals(Boolean.FALSE, env.getVariable("showIcons"));
+        plugin.onConfigChanged("showIcons", Boolean.TRUE);
+        assertEquals(Boolean.TRUE, env.getVariable("showIcons"));
+    }
 }

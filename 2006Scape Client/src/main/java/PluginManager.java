@@ -299,6 +299,7 @@ public class PluginManager {
             System.err.println("Error toggling plugin " + plugin.getName() + ": " + t.getMessage());
             t.printStackTrace();
         }
+        Game.minimapBezelDirty = true;
     }
 
     public synchronized void startScript(ClientScript script) {
@@ -428,6 +429,7 @@ public class PluginManager {
         configProps.setProperty(propKey, String.valueOf(value));
         plugin.onConfigChanged(key, value);
         saveConfig();
+        Game.minimapBezelDirty = true;
     }
 
     public synchronized void setScriptConfig(ClientScript script, String key, Object value) {
@@ -780,6 +782,72 @@ public class PluginManager {
                 System.err.println("Script " + activeScript.getName() + " overlay error: " + t.getMessage());
             }
         }
+    }
+
+    public void onRenderMinimap() {
+        if (!context.isLoggedIn()) return;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onRenderMinimap(graphics);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onRenderMinimap", t);
+                }
+            }
+        }
+    }
+
+    public boolean onMinimapClick(int localX, int localY) {
+        if (!context.isLoggedIn()) return false;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    if (p.onMinimapClick(localX, localY)) {
+                        return true;
+                    }
+                } catch (Throwable t) {
+                    reportPluginError(p, "onMinimapClick", t);
+                }
+            }
+        }
+        return false;
+    }
+
+    public void onRenderMinimapBezel() {
+        if (!context.isLoggedIn()) return;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onRenderMinimapBezel(graphics);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onRenderMinimapBezel", t);
+                }
+            }
+        }
+    }
+
+    public boolean onMinimapBezelClick(int bezelX, int bezelY) {
+        if (!context.isLoggedIn()) return false;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    if (p.onMinimapBezelClick(bezelX, bezelY)) {
+                        return true;
+                    }
+                } catch (Throwable t) {
+                    reportPluginError(p, "onMinimapBezelClick", t);
+                }
+            }
+        }
+        return false;
     }
 
     private void reportPluginError(ClientPlugin p, String phase, Throwable t) {

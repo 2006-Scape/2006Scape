@@ -57,6 +57,80 @@ public class PluginGraphics {
         }
     }
 
+    /**
+     * Draws an anchored translucent overlay panel from prebuilt row descriptors in compiled Java,
+     * avoiding per-frame script interpretation overhead.
+     */
+    public void drawOverlayPanel(String position, int maxWidth, String title, java.util.List<?> rows) {
+        if (game == null || rows == null) return;
+        int vw = getViewportWidth();
+        int vh = getViewportHeight();
+        int panelW = Math.max(170, Math.min(maxWidth, vw - 20));
+        int innerW = panelW - 14;
+
+        int contentH = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            Object entry = rows.get(i);
+            int gap = 0;
+            int step = 12;
+            if (entry instanceof java.util.Map<?, ?>) {
+                java.util.Map<?, ?> m = (java.util.Map<?, ?>) entry;
+                Object gObj = m.get("gap");
+                if (gObj instanceof Number) gap = ((Number) gObj).intValue();
+                Object hObj = m.get("height");
+                if (hObj instanceof Number) step = ((Number) hObj).intValue();
+            }
+            contentH += gap + step;
+        }
+        int panelH = 38 + contentH + 8;
+
+        int px = 8;
+        int py = 28;
+        if ("Top Right".equals(position)) {
+            px = Math.max(8, vw - panelW - 8);
+        } else if ("Bottom Left".equals(position)) {
+            py = Math.max(28, vh - panelH - 8);
+        } else if ("Bottom Right".equals(position)) {
+            px = Math.max(8, vw - panelW - 8);
+            py = Math.max(28, vh - panelH - 8);
+        }
+
+        drawPanel(px, py, panelW, panelH, title);
+
+        int y = py + 33;
+        for (int i = 0; i < rows.size(); i++) {
+            Object entry = rows.get(i);
+            if (entry instanceof java.util.Map<?, ?>) {
+                java.util.Map<?, ?> m = (java.util.Map<?, ?>) entry;
+                Object gObj = m.get("gap");
+                if (gObj instanceof Number) y += ((Number) gObj).intValue();
+                String text = m.get("text") != null ? String.valueOf(m.get("text")) : "";
+                int color = (m.get("color") instanceof Number) ? ((Number) m.get("color")).intValue() : 0xFFFFFF;
+                boolean bold = Boolean.TRUE.equals(m.get("bold"));
+                int indent = (m.get("indent") instanceof Number) ? ((Number) m.get("indent")).intValue() : 0;
+                int rightReserve = (m.get("rightReserve") instanceof Number) ? ((Number) m.get("rightReserve")).intValue() : 0;
+                int rowMaxW = innerW - indent - rightReserve;
+                if (!text.isEmpty() && rowMaxW > 0) {
+                    if (bold) {
+                        drawStringBoldTruncated(text, px + 7 + indent, y, rowMaxW, color, true);
+                    } else {
+                        drawStringTruncated(text, px + 7 + indent, y, rowMaxW, color, true);
+                    }
+                }
+                if (m.get("rightText") != null) {
+                    String rText = String.valueOf(m.get("rightText"));
+                    int rCol = (m.get("rightColor") instanceof Number) ? ((Number) m.get("rightColor")).intValue() : 0xFFFFFF;
+                    drawRightString(rText, px + panelW - 7, y, rCol);
+                }
+                Object hObj = m.get("height");
+                y += (hObj instanceof Number) ? ((Number) hObj).intValue() : 12;
+            } else if (entry != null) {
+                drawStringTruncated(String.valueOf(entry), px + 7, y, innerW, 0xFFFFFF, true);
+                y += 12;
+            }
+        }
+    }
+
     public void drawString(String text, int x, int y, int rgb, boolean shadow) {
         if (text == null || text.isEmpty() || game == null) return;
         TextDrawingArea font = game.aTextDrawingArea_1270 != null ? game.aTextDrawingArea_1270 : game.aTextDrawingArea_1271;
@@ -340,5 +414,194 @@ public class PluginGraphics {
         if (label != null && !label.isEmpty()) {
             drawTileOverlay(area.centerX(), area.centerY(), rgb, label);
         }
+    }
+
+    public void drawCenteredStringShadow(String text, int x, int y, int rgb) {
+        if (text == null || text.isEmpty() || game == null) return;
+        TextDrawingArea font = game.aTextDrawingArea_1270 != null ? game.aTextDrawingArea_1270 : game.aTextDrawingArea_1271;
+        if (font != null) {
+            font.textCenterShadow(rgb, x, text, y, true);
+        }
+    }
+
+    public void drawPixel(int x, int y, int rgb) {
+        if (DrawingArea.pixels != null && x >= 0 && y >= 0 && x < DrawingArea.width && y < DrawingArea.height) {
+            DrawingArea.pixels[y * DrawingArea.width + x] = rgb;
+        }
+    }
+
+    public void fillCircle(int cx, int cy, int radius, int rgb) {
+        fillCircleClippedY(cx, cy, radius, cy - radius, rgb);
+    }
+
+    public void fillCircleClippedY(int cx, int cy, int radius, int minY, int rgb) {
+        if (DrawingArea.pixels == null || radius <= 0) return;
+        int rSq = radius * radius;
+        for (int dy = -radius; dy <= radius; dy++) {
+            int py = cy + dy;
+            if (py < minY || py < 0 || py >= DrawingArea.height) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
+                int px = cx + dx;
+                if (px < 0 || px >= DrawingArea.width) continue;
+                if (dx * dx + dy * dy <= rSq) {
+                    DrawingArea.pixels[py * DrawingArea.width + px] = rgb;
+                }
+            }
+        }
+    }
+
+    public void drawCircle(int cx, int cy, int radius, int rgb) {
+        if (DrawingArea.pixels == null || radius <= 0) return;
+        int innerSq = (radius - 1) * (radius - 1);
+        int outerSq = radius * radius;
+        for (int dy = -radius; dy <= radius; dy++) {
+            int py = cy + dy;
+            if (py < 0 || py >= DrawingArea.height) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
+                int px = cx + dx;
+                if (px < 0 || px >= DrawingArea.width) continue;
+                int distSq = dx * dx + dy * dy;
+                if (distSq > innerSq && distSq <= outerSq) {
+                    DrawingArea.pixels[py * DrawingArea.width + px] = rgb;
+                }
+            }
+        }
+    }
+
+    public void drawMonoBitmap(int x, int y, String rowsCsv, int rgb, boolean shadow) {
+        if (DrawingArea.pixels == null || rowsCsv == null || rowsCsv.isEmpty()) return;
+        String[] rows = rowsCsv.split(",");
+        for (int row = 0; row < rows.length; row++) {
+            String bits = rows[row];
+            for (int col = 0; col < bits.length(); col++) {
+                if (bits.charAt(col) == '1') {
+                    if (shadow) {
+                        drawPixel(x + col + 1, y + row + 1, 0x0b0907);
+                    }
+                    drawPixel(x + col, y + row, rgb);
+                }
+            }
+        }
+    }
+
+    private static final class CachedSprite {
+        final int width;
+        final int height;
+        final int[] pixels;
+
+        CachedSprite(int width, int height, int[] pixels) {
+            this.width = width;
+            this.height = height;
+            this.pixels = pixels;
+        }
+    }
+
+    private static final java.util.Map<String, CachedSprite> SPRITE_CACHE = new java.util.HashMap<>();
+
+    /**
+     * Decodes (once, cached by cacheKey) and alpha-blends a palette-RLE Base64 ARGB sprite.
+     */
+    public void drawBase64Sprite(String cacheKey, String base64Data, int x, int y) {
+        if (DrawingArea.pixels == null || cacheKey == null || base64Data == null || base64Data.isEmpty()) return;
+        CachedSprite sprite = SPRITE_CACHE.get(cacheKey);
+        if (sprite == null) {
+            sprite = decodeBase64Sprite(base64Data);
+            if (sprite == null) return;
+            SPRITE_CACHE.put(cacheKey, sprite);
+        }
+        int sw = sprite.width;
+        int sh = sprite.height;
+        int[] src = sprite.pixels;
+        int[] dst = DrawingArea.pixels;
+        int dw = DrawingArea.width;
+        int dh = DrawingArea.height;
+
+        for (int sy = 0; sy < sh; sy++) {
+            int dy = y + sy;
+            if (dy < 0 || dy >= dh) continue;
+            int srcRow = sy * sw;
+            int dstRow = dy * dw;
+            for (int sx = 0; sx < sw; sx++) {
+                int dx = x + sx;
+                if (dx < 0 || dx >= dw) continue;
+                int argb = src[srcRow + sx];
+                int alpha = (argb >>> 24) & 0xff;
+                if (alpha == 0) continue;
+                if (alpha == 255) {
+                    dst[dstRow + dx] = argb & 0xffffff;
+                } else {
+                    int inv = 255 - alpha;
+                    int bg = dst[dstRow + dx];
+                    int r = (((argb >> 16) & 0xff) * alpha + ((bg >> 16) & 0xff) * inv) / 255;
+                    int g = (((argb >> 8) & 0xff) * alpha + ((bg >> 8) & 0xff) * inv) / 255;
+                    int b = ((argb & 0xff) * alpha + (bg & 0xff) * inv) / 255;
+                    dst[dstRow + dx] = (r << 16) | (g << 8) | b;
+                }
+            }
+        }
+    }
+
+    private static CachedSprite decodeBase64Sprite(String b64) {
+        byte[] raw = decodeBase64Bytes(b64);
+        if (raw == null || raw.length < 6) return null;
+        int w = ((raw[0] & 0xff) << 8) | (raw[1] & 0xff);
+        int h = ((raw[2] & 0xff) << 8) | (raw[3] & 0xff);
+        int palLen = ((raw[4] & 0xff) << 8) | (raw[5] & 0xff);
+        int pos = 6;
+        if (w <= 0 || h <= 0 || palLen <= 0 || pos + palLen * 4 > raw.length) return null;
+        int[] palette = new int[palLen];
+        for (int i = 0; i < palLen; i++) {
+            palette[i] = ((raw[pos] & 0xff) << 24)
+                | ((raw[pos + 1] & 0xff) << 16)
+                | ((raw[pos + 2] & 0xff) << 8)
+                | (raw[pos + 3] & 0xff);
+            pos += 4;
+        }
+        int total = w * h;
+        int[] pixels = new int[total];
+        int out = 0;
+        while (pos < raw.length && out < total) {
+            int ctrl = raw[pos++] & 0xff;
+            if ((ctrl & 0x80) != 0) {
+                if (pos >= raw.length) break;
+                int count = (ctrl & 0x7f) + 1;
+                int idx = raw[pos++] & 0xff;
+                int col = (idx < palLen) ? palette[idx] : 0;
+                for (int k = 0; k < count && out < total; k++) {
+                    pixels[out++] = col;
+                }
+            } else {
+                pixels[out++] = (ctrl < palLen) ? palette[ctrl] : 0;
+            }
+        }
+        return new CachedSprite(w, h, pixels);
+    }
+
+    private static byte[] decodeBase64Bytes(String s) {
+        int len = s.length();
+        byte[] out = new byte[(len * 3) / 4];
+        int outIdx = 0;
+        int buf = 0;
+        int bits = 0;
+        for (int i = 0; i < len; i++) {
+            char c = s.charAt(i);
+            int val;
+            if (c >= 'A' && c <= 'Z') val = c - 'A';
+            else if (c >= 'a' && c <= 'z') val = c - 'a' + 26;
+            else if (c >= '0' && c <= '9') val = c - '0' + 52;
+            else if (c == '+') val = 62;
+            else if (c == '/') val = 63;
+            else continue;
+            buf = (buf << 6) | val;
+            bits += 6;
+            if (bits >= 8) {
+                bits -= 8;
+                out[outIdx++] = (byte) ((buf >> bits) & 0xff);
+            }
+        }
+        if (outIdx == out.length) return out;
+        byte[] trimmed = new byte[outIdx];
+        System.arraycopy(out, 0, trimmed, 0, outIdx);
+        return trimmed;
     }
 }

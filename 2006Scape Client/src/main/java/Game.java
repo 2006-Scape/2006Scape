@@ -3568,7 +3568,7 @@ public class Game extends RSApplet {
 			aCRC32_930.reset();
 			aCRC32_930.update(abyte0);
 			int i1 = (int)aCRC32_930.getValue();
-			if(i1 != j)
+			if(j != 0 && i1 != j)
 				abyte0 = null;
 		}
 		if (abyte0 != null) {
@@ -4882,6 +4882,7 @@ public class Game extends RSApplet {
 		aByteArray912 = null;
 		aRSImageProducer_1163 = null;
 		aRSImageProducer_1164 = null;
+		minimapBezelProducer = null;
 		aRSImageProducer_1165 = null;
 		aRSImageProducer_1166 = null;
 		aRSImageProducer_1123 = null;
@@ -5918,6 +5919,7 @@ public class Game extends RSApplet {
 		super.fullGameScreen = null;
 		aRSImageProducer_1166 = null;
 		aRSImageProducer_1164 = null;
+		minimapBezelProducer = null;
 		aRSImageProducer_1163 = null;
 		aRSImageProducer_1165 = null;
 		aRSImageProducer_1123 = null;
@@ -5961,6 +5963,7 @@ public class Game extends RSApplet {
 		aRSImageProducer_1115 = null;
 		aRSImageProducer_1166 = null;
 		aRSImageProducer_1164 = null;
+		minimapBezelProducer = null;
 		aRSImageProducer_1163 = null;
 		aRSImageProducer_1165 = null;
 		aRSImageProducer_1123 = null;
@@ -5989,6 +5992,7 @@ public class Game extends RSApplet {
 		aRSImageProducer_1164 = new RSImageProducer(172, 156, getGameComponent());
 		DrawingArea.setAllPixelsToZero();
 		mapBack.method361(0, 0);
+		minimapBezelProducer = new RSImageProducer(249, 156, getGameComponent());
 		aRSImageProducer_1163 = new RSImageProducer(190, 261, getGameComponent());
 		aRSImageProducer_1165 = new RSImageProducer(ClientSettings.VIEWPORT_WIDTH, ClientSettings.VIEWPORT_HEIGHT, getGameComponent());
 		DrawingArea.setAllPixelsToZero();
@@ -7134,8 +7138,9 @@ public class Game extends RSApplet {
 	{
 	  int j = 5;
 		expectedCRCs[8] = 0;
+		boolean crcsLoaded = false;
 		int k = 0;
-		while(expectedCRCs[8] == 0)
+		while(!crcsLoaded)
 		{
 			String s = "Unknown problem";
 			drawLoadingText(20, "Connecting to web server");
@@ -7158,6 +7163,10 @@ public class Game extends RSApplet {
 					s = "checksum problem";
 					expectedCRCs[8] = 0;
 				}
+				else
+				{
+					crcsLoaded = true;
+				}
 			}
 			catch(EOFException _ex)
 			{
@@ -7169,7 +7178,12 @@ public class Game extends RSApplet {
 				s = "FileServer Connection problem";
 				// Check if we already have cache files, if so then allow the client to load anyway
 				String cacheDir = Signlink.findcachedir();
-				expectedCRCs[8] = new File(cacheDir + "main_file_cache.dat").length() > 0 ? 1 : 0;
+				if (DesktopHooks.hasCachedMainDat(cacheDir)) {
+					expectedCRCs[8] = 0;
+					crcsLoaded = true;
+				} else {
+					expectedCRCs[8] = 0;
+				}
 			}
 			catch(Exception _ex)
 			{
@@ -7178,7 +7192,7 @@ public class Game extends RSApplet {
 				if(!Signlink.reporterror)
 					return;
 			}
-			if(expectedCRCs[8] == 0)
+			if(!crcsLoaded)
 			{
 				k++;
 				for(int l = j; l > 0; l--)
@@ -7656,6 +7670,14 @@ public class Game extends RSApplet {
 			return;
 		}
 		if (super.clickMode3 == 1) {
+			if (PluginManager.get() != null) {
+				if (PluginManager.get().onMinimapBezelClick(super.saveClickX - 516, super.saveClickY - 4)
+						|| PluginManager.get().onMinimapClick(super.saveClickX - 550, super.saveClickY - 4)) {
+					minimapBezelDirty = true;
+					super.clickMode3 = 0;
+					return;
+				}
+			}
 			int i = super.saveClickX - 25 - 550;
 			int j = super.saveClickY - 5 - 4;
 			if (i >= 0 && j >= 0 && i < 146 && j < 151) {
@@ -8314,7 +8336,11 @@ public class Game extends RSApplet {
 		if (loadingStage == 2) {
 			drawMinimap();
 			if (!ClientSettings.isDesktopModern()) {
-				aRSImageProducer_1164.drawGraphics(4, super.graphics, 550);
+				if (minimapBezelProducer != null && !ClientSettings.isModernLayout() && backVmidIP1 != null && backRightIP1 != null) {
+					minimapBezelProducer.drawGraphics(4, super.graphics, 516);
+				} else {
+					aRSImageProducer_1164.drawGraphics(4, super.graphics, 550);
+				}
 			}
 		}
 		if (anInt1054 != -1) {
@@ -10050,6 +10076,25 @@ public class Game extends RSApplet {
 		}
 		// Draw player square on mini map
 		DrawingArea.fillArea(3, 78, 0xffffff, 3, 97);
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onRenderMinimap();
+				if (minimapBezelDirty || (loopCycle % 25) == 0) {
+					minimapBezelDirty = false;
+					int[] writeBuf = modernBezelBuffers[modernBezelWriteIdx];
+					java.util.Arrays.fill(writeBuf, MODERN_BEZEL_SENTINEL);
+					DrawingArea.initDrawingArea(156, 249, writeBuf);
+					PluginManager.get().onRenderMinimapBezel();
+					modernBezelOverlay = writeBuf;
+					DesktopHooks.setModernMinimapOverlay(writeBuf);
+					modernBezelWriteIdx ^= 1;
+				}
+				if (!ClientSettings.isModernLayout() && minimapBezelProducer != null && backVmidIP1 != null && backRightIP1 != null) {
+					composeMinimapBezel();
+					blitBezelOverlay(minimapBezelProducer.anIntArray315, modernBezelOverlay);
+				}
+			} catch (Throwable ignored) {}
+		}
 		if (aRSImageProducer_1165 != null) {
 			aRSImageProducer_1165.initDrawingArea();
 			Texture.lineOffsets = chatBoxAreaOffsets;
@@ -11213,6 +11258,7 @@ public class Game extends RSApplet {
 				return true;
 			}
 			if (pktType == 134) {
+				minimapBezelDirty = true;
 				needDrawTabArea = true;
 				int skillID = inStream.readUnsignedByte();
 				int experience = inStream.method439();
@@ -13005,6 +13051,45 @@ public class Game extends RSApplet {
 	public static final String validUserPassChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!\"\243$%^&*()-_=+[{]};:'@#~,<.>/?\\| ";
 	public RSImageProducer aRSImageProducer_1163;
 	public RSImageProducer aRSImageProducer_1164;
+	public RSImageProducer minimapBezelProducer;
+	public static final int MODERN_BEZEL_SENTINEL = 0x010203;
+	private static final int[][] modernBezelBuffers = new int[2][249 * 156];
+	private static int modernBezelWriteIdx = 0;
+	public static volatile int[] modernBezelOverlay = modernBezelBuffers[1];
+	public static volatile boolean minimapBezelDirty = true;
+
+	private static void blitBezelOverlay(int[] dst, int[] ov) {
+		if (dst == null || ov == null) return;
+		int len = Math.min(dst.length, ov.length);
+		for (int i = 0; i < len; i++) {
+			int p = ov[i];
+			if (p != MODERN_BEZEL_SENTINEL && p != 0) {
+				dst[i] = p;
+			}
+		}
+	}
+
+	public static boolean isMinimapBezelOverlayPixel(int bx, int by) {
+		if (bx < 0 || bx >= 249 || by < 0 || by >= 156) {
+			return false;
+		}
+		int[] ov = modernBezelOverlay;
+		int px = ov[by * 249 + bx];
+		return px != MODERN_BEZEL_SENTINEL && px != 0;
+	}
+
+	private void composeMinimapBezel() {
+		int[] dst = minimapBezelProducer.anIntArray315;
+		int[] left = backVmidIP1.anIntArray315;
+		int[] mid = aRSImageProducer_1164.anIntArray315;
+		int[] right = backRightIP1.anIntArray315;
+		for (int y = 0; y < 156; y++) {
+			int dstRow = y * 249;
+			System.arraycopy(left, y * 34, dst, dstRow, 34);
+			System.arraycopy(mid, y * 172, dst, dstRow + 34, 172);
+			System.arraycopy(right, y * 43, dst, dstRow + 206, 43);
+		}
+	}
 	public RSImageProducer aRSImageProducer_1165;
 	public RSImageProducer aRSImageProducer_1166;
 	public int daysSinceRecovChange;

@@ -104,6 +104,20 @@ public abstract class ClientPlugin {
     public void onRenderOverlay(PluginGraphics g) {
     }
 
+    public void onRenderMinimap(PluginGraphics g) {
+    }
+
+    public boolean onMinimapClick(int localX, int localY) {
+        return false;
+    }
+
+    public void onRenderMinimapBezel(PluginGraphics g) {
+    }
+
+    public boolean onMinimapBezelClick(int bezelX, int bezelY) {
+        return false;
+    }
+
     public boolean handlesCommandsWhenDisabled() {
         return false;
     }

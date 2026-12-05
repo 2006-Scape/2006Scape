@@ -143,7 +143,17 @@ public class PluginContext {
     }
 
     public int getEnergy() {
-        return game.energy;
+        if (RSInterface.interfaceCache != null && 149 < RSInterface.interfaceCache.length && RSInterface.interfaceCache[149] != null) {
+            String txt = RSInterface.interfaceCache[149].disabledText;
+            if (txt != null && !txt.isEmpty()) {
+                int pctIdx = txt.indexOf('%');
+                String numStr = (pctIdx >= 0 ? txt.substring(0, pctIdx) : txt).trim();
+                try {
+                    return Math.max(0, Math.min(100, Integer.parseInt(numStr)));
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        return game != null ? game.energy : 0;
     }
 
     public int getPlayerHp() {
@@ -208,6 +218,33 @@ public class PluginContext {
             return setRunEnabled(true);
         }
         return false;
+    }
+
+    public boolean toggleRun() {
+        if (!isLoggedIn() || game.stream == null) return false;
+        boolean running = isRunEnabled();
+        int buttonId = running ? 152 : 153;
+        game.stream.createFrame(185);
+        game.stream.writeWord(buttonId);
+        if (game.variousSettings != null && 173 < game.variousSettings.length) {
+            game.variousSettings[173] = running ? 0 : 1;
+        }
+        return true;
+    }
+
+    public boolean isAnyPrayerActive() {
+        if (!isLoggedIn() || game.variousSettings == null) return false;
+        for (Prayer p : Prayer.values()) {
+            if (isPrayerActive(p)) return true;
+        }
+        return false;
+    }
+
+    public void setTab(int tabId) {
+        if (game != null) {
+            game.tabID = tabId;
+            game.needDrawTabArea = true;
+        }
     }
 
     public boolean isInArea(int minX, int minY, int maxX, int maxY) {
@@ -1404,10 +1441,20 @@ public class PluginContext {
         }
     }
 
+    private int cachedSpecTabId = -1;
+    private RSInterface cachedSpecBarWidget = null;
+
     private RSInterface findSpecialBarTextWidget() {
         if (!isLoggedIn()) return null;
         int tabId = (game.tabInterfaceIDs != null && game.tabInterfaceIDs.length > 0) ? game.tabInterfaceIDs[0] : -1;
-        if (tabId <= 0 || tabId >= RSInterface.interfaceCache.length) return null;
+        if (tabId <= 0 || tabId >= RSInterface.interfaceCache.length) {
+            cachedSpecTabId = -1;
+            cachedSpecBarWidget = null;
+            return null;
+        }
+        if (tabId == cachedSpecTabId && cachedSpecBarWidget != null) {
+            return cachedSpecBarWidget;
+        }
         RSInterface tabRoot = RSInterface.interfaceCache[tabId];
         List<RSInterface> labels = new ArrayList<>();
         collectWidgetsByType(tabRoot, 4, labels);
@@ -1415,9 +1462,13 @@ public class PluginContext {
             if (lbl.disabledText == null) continue;
             String txt = MenuEntry.stripColorTags(lbl.disabledText).toLowerCase();
             if (txt.contains("special") || txt.contains("s p")) {
+                cachedSpecTabId = tabId;
+                cachedSpecBarWidget = lbl;
                 return lbl;
             }
         }
+        cachedSpecTabId = tabId;
+        cachedSpecBarWidget = null;
         return null;
     }
 

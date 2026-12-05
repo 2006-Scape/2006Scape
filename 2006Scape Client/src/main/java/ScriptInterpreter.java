@@ -1452,11 +1452,35 @@ public class ScriptInterpreter {
             }
             if ("getPlayerX".equals(methodName) && args.isEmpty()) return pc.getPlayerX();
             if ("getPlayerY".equals(methodName) && args.isEmpty()) return pc.getPlayerY();
+            if ("getPlane".equals(methodName) && args.isEmpty()) return pc.getPlane();
             if ("getPlayerAnim".equals(methodName) && args.isEmpty()) return pc.getPlayerAnim();
             if ("isBankOpen".equals(methodName) && args.isEmpty()) return pc.isBankOpen();
             if ("getInventoryCount".equals(methodName) && args.isEmpty()) return pc.getInventoryCount();
             if ("walkTo".equals(methodName) && args.size() == 2) {
                 pc.walkTo((int) toDouble(args.get(0)), (int) toDouble(args.get(1)));
+                return null;
+            }
+            if ("getSkillLevel".equals(methodName) && args.size() == 1) return pc.getSkillLevel((int) toDouble(args.get(0)));
+            if ("getSkillMaxLevel".equals(methodName) && args.size() == 1) return pc.getSkillMaxLevel((int) toDouble(args.get(0)));
+            if ("getSkillXp".equals(methodName) && args.size() == 1) return pc.getSkillXp((int) toDouble(args.get(0)));
+            if ("getEnergy".equals(methodName) && args.isEmpty()) return pc.getEnergy();
+            if ("getSpecialEnergy".equals(methodName) && args.isEmpty()) return pc.getSpecialEnergy();
+            if ("getPlayerHp".equals(methodName) && args.isEmpty()) return pc.getPlayerHp();
+            if ("getPlayerMaxHp".equals(methodName) && args.isEmpty()) return pc.getPlayerMaxHp();
+            if ("getPlayerHpPercent".equals(methodName) && args.isEmpty()) return pc.getPlayerHpPercent();
+            if ("isRunEnabled".equals(methodName) && args.isEmpty()) return pc.isRunEnabled();
+            if ("setRunEnabled".equals(methodName) && args.size() == 1) return pc.setRunEnabled(isTruthy(args.get(0)));
+            if ("toggleRun".equals(methodName) && args.isEmpty()) return pc.toggleRun();
+            if ("isAnyPrayerActive".equals(methodName) && args.isEmpty()) return pc.isAnyPrayerActive();
+            if ("isSpecialAttackActive".equals(methodName) && args.isEmpty()) return pc.isSpecialAttackActive();
+            if ("toggleSpecialAttack".equals(methodName) && args.isEmpty()) return pc.toggleSpecialAttack();
+            if ("setSpecialAttack".equals(methodName) && args.size() == 1) return pc.setSpecialAttack(isTruthy(args.get(0)));
+            if ("setTab".equals(methodName) && args.size() == 1) {
+                pc.setTab((int) toDouble(args.get(0)));
+                return null;
+            }
+            if ("switchTab".equals(methodName) && args.size() == 1) {
+                pc.switchTab((int) toDouble(args.get(0)));
                 return null;
             }
         } else if (target instanceof MenuEntry) {
@@ -1516,6 +1540,64 @@ public class ScriptInterpreter {
             }
             if ("getViewportWidth".equals(methodName) && args.isEmpty()) return pg.getViewportWidth();
             if ("getViewportHeight".equals(methodName) && args.isEmpty()) return pg.getViewportHeight();
+            if ("drawCenteredStringShadow".equals(methodName) && args.size() == 4) {
+                pg.drawCenteredStringShadow(safeToString(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)));
+                return null;
+            }
+            if ("drawPixel".equals(methodName) && args.size() == 3) {
+                pg.drawPixel((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)));
+                return null;
+            }
+            if ("fillCircle".equals(methodName) && args.size() == 4) {
+                pg.fillCircle((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)));
+                return null;
+            }
+            if ("fillCircleClippedY".equals(methodName) && args.size() == 5) {
+                pg.fillCircleClippedY((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), (int) toDouble(args.get(4)));
+                return null;
+            }
+            if ("drawCircle".equals(methodName) && args.size() == 4) {
+                pg.drawCircle((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)));
+                return null;
+            }
+            if ("drawMonoBitmap".equals(methodName) && args.size() == 5) {
+                pg.drawMonoBitmap((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), safeToString(args.get(2)), (int) toDouble(args.get(3)), isTruthy(args.get(4)));
+                return null;
+            }
+            if ("drawBase64Sprite".equals(methodName) && args.size() == 4) {
+                pg.drawBase64Sprite(safeToString(args.get(0)), safeToString(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)));
+                return null;
+            }
+            if ("drawPanel".equals(methodName) && args.size() == 5) {
+                pg.drawPanel((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), safeToString(args.get(4)));
+                return null;
+            }
+            if ("drawRightString".equals(methodName) && args.size() == 4) {
+                pg.drawRightString(safeToString(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)));
+                return null;
+            }
+            if ("drawStringTruncated".equals(methodName) && args.size() == 6) {
+                pg.drawStringTruncated(safeToString(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), (int) toDouble(args.get(4)), isTruthy(args.get(5)));
+                return null;
+            }
+            if ("drawStringBoldTruncated".equals(methodName) && args.size() == 6) {
+                pg.drawStringBoldTruncated(safeToString(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), (int) toDouble(args.get(4)), isTruthy(args.get(5)));
+                return null;
+            }
+            if ("drawTileOverlay".equals(methodName) && args.size() == 4) {
+                pg.drawTileOverlay((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), args.get(3) == null ? null : safeToString(args.get(3)));
+                return null;
+            }
+            @SuppressWarnings("unchecked")
+            boolean isPathCall = "drawPathOverlay".equals(methodName) && args.size() == 2 && (args.get(0) == null || args.get(0) instanceof List<?>);
+            if (isPathCall) {
+                pg.drawPathOverlay((List<int[]>) args.get(0), (int) toDouble(args.get(1)));
+                return null;
+            }
+            if ("drawOverlayPanel".equals(methodName) && args.size() == 4 && (args.get(3) == null || args.get(3) instanceof List<?>)) {
+                pg.drawOverlayPanel(safeToString(args.get(0)), (int) toDouble(args.get(1)), safeToString(args.get(2)), (List<?>) args.get(3));
+                return null;
+            }
         }
         boolean isStaticClass = target instanceof Class<?>;
         Class<?> clazz = isStaticClass ? (Class<?>) target : target.getClass();
@@ -1857,6 +1939,38 @@ public class ScriptInterpreter {
             if (env.hasFunction("onRenderOverlay")) {
                 env.invoke("onRenderOverlay", ctx, g);
             }
+        }
+
+        @Override
+        public void onRenderMinimap(PluginGraphics g) {
+            if (env.hasFunction("onRenderMinimap")) {
+                env.invoke("onRenderMinimap", ctx, g);
+            }
+        }
+
+        @Override
+        public boolean onMinimapClick(int localX, int localY) {
+            if (env.hasFunction("onMinimapClick")) {
+                Object res = env.invoke("onMinimapClick", ctx, localX, localY);
+                return Boolean.TRUE.equals(res);
+            }
+            return false;
+        }
+
+        @Override
+        public void onRenderMinimapBezel(PluginGraphics g) {
+            if (env.hasFunction("onRenderMinimapBezel")) {
+                env.invoke("onRenderMinimapBezel", ctx, g);
+            }
+        }
+
+        @Override
+        public boolean onMinimapBezelClick(int bezelX, int bezelY) {
+            if (env.hasFunction("onMinimapBezelClick")) {
+                Object res = env.invoke("onMinimapBezelClick", ctx, bezelX, bezelY);
+                return Boolean.TRUE.equals(res);
+            }
+            return false;
         }
 
         @Override

@@ -37,7 +37,7 @@ public final class ModernLayout {
         if (x >= w - 249 && y <= 168) {
             int localX = x - (w - 249);
             int localY = y;
-            if (isInsideMinimap(localX, localY)) {
+            if (isInsideMinimap(localX, localY) || Game.isMinimapBezelOverlayPixel(localX, localY - 4)) {
                 return TARGET_MINIMAP;
             }
         }
