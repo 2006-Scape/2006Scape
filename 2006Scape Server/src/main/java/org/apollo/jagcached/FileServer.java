@@ -162,22 +162,23 @@ public final class FileServer {
 	 */
 	public void bind(SocketAddress service, SocketAddress http, SocketAddress jaggrab) throws IOException {
 		logger.fine("Binding service listener to address: " + service + "...");
-		bind(serviceBootstrap, service);
-		SocketAddress wsAddress = new InetSocketAddress(Constants.getWebSocketPort());
+		boolean render = System.getenv("RENDER") != null;
+		bind(serviceBootstrap, render ? new InetSocketAddress("127.0.0.1", ((InetSocketAddress) service).getPort()) : service);
+		SocketAddress wsAddress = new InetSocketAddress(render ? Integer.parseInt(System.getenv().getOrDefault("PORT", "44594")) : Constants.getWebSocketPort());
 		logger.fine("Binding WebSocket service listener to address: " + wsAddress + "...");
 		bind(websocketBootstrap, wsAddress);
 		if (Constants.FILE_SERVER) {
 			try {
 				logger.fine("Binding HTTP listener to address: " + http + "...");
-				bind(httpBootstrap, http);
+				bind(httpBootstrap, render ? new InetSocketAddress("127.0.0.1", ((InetSocketAddress) http).getPort()) : http);
 			} catch (IOException cause) {
 				logger.log(Level.WARNING, "Unable to bind to HTTP - JAGGRAB will be used as a fallback.", cause);
 			}
 	
 			logger.fine("Binding JAGGRAB listener to address: " + jaggrab + "...");
-			bind(jaggrabBootstrap, jaggrab);
+			bind(jaggrabBootstrap, render ? new InetSocketAddress("127.0.0.1", ((InetSocketAddress) jaggrab).getPort()) : jaggrab);
 
-			SocketAddress wsJaggrab = new InetSocketAddress(Constants.JAGGRAB_PORT + 1000);
+			SocketAddress wsJaggrab = render ? new InetSocketAddress("127.0.0.1", Constants.JAGGRAB_PORT + 1000) : new InetSocketAddress(Constants.JAGGRAB_PORT + 1000);
 			logger.fine("Binding WebSocket JAGGRAB listener to address: " + wsJaggrab + "...");
 			bind(wsJaggrabBootstrap, wsJaggrab);
 		}
