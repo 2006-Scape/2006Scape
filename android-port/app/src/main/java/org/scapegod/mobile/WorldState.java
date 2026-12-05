@@ -55,9 +55,10 @@ final class WorldState {
 
  boolean accepts(WorldAction action){
  if(action.opcode==WorldAction.BUTTON)return action.id>=0&&action.id/1000<=255&&action.id%1000<=255;
- return action.plane==plane && x>=0 && y>=0
-         && Math.max(Math.abs(action.x-(baseX+x)),Math.abs(action.y-(baseY+y)))<=25
-         && live.contains(action);
+ if(action.plane!=plane||baseX<0||baseY<0||x<0||y<0)return false;
+ if(action.opcode==236 && Math.max(Math.abs(action.x-(baseX+x)),Math.abs(action.y-(baseY+y)))>25)
+     return false; // PickupItem applies this same distance limit.
+ return live.contains(action);
  }
  String summary(){return "Region "+baseX+","+baseY+" | Player "+(baseX>=0&&x>=0?(baseX+x)+","+(baseY+y):"waiting")+" | Plane "+plane+" | HP "+levels[3]+" | Levels "+levelString()+" | Inventory "+slots(inv,invQty,invReady)+" | Equipment "+slots(equip,equipQty,equipReady);}
  static String slots(int[] ids,int[] qty,boolean ready){if(!ready)return "pending";StringBuilder s=new StringBuilder();for(int i=0;i<ids.length;i++){if(i>0)s.append(",");s.append(ids[i]-1).append(":").append(qty[i]);}return s.toString();}

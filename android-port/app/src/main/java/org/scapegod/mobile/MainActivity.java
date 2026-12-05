@@ -61,13 +61,14 @@ public class MainActivity extends Activity {
  private String movementNotice="Ready";
  private int interfaceId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("UI (-?\\d+)$").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-2;}
  private void cancelWalk(String reason){destination=null;walk.set(null);stepRetries=0;previousStepX=-1;previousStepY=-1;movementNotice=reason;}
- private void reconcileMovement(){if(!status.startsWith("WORLD:"))return;if(interfaceId()!=-1||dialogueOpen())cancelWalk(interfaceId()==3559?"Character creation": "Interface open");else if(destination==null&&(movementNotice.equals("Character creation")||movementNotice.equals("Interface open")))movementNotice="Ready";}
+ private void reconcileMovement(){if(!status.startsWith("WORLD:"))return;if(worldBlocked())cancelWalk(interfaceId()==3559?"Character creation": "Interface open");else if(destination==null&&(movementNotice.equals("Character creation")||movementNotice.equals("Interface open")))movementNotice="Ready";}
 
  private int previousStepX=-1,previousStepY=-1,stepRetries;
- private void advanceWalk(){if(destination==null||!checking||!status.startsWith("WORLD:")||!status.endsWith("UI -1")||dialogueOpen())return; java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(p!=destination[2]||(x==destination[0]&&y==destination[1])){cancelWalk("Ready");return;}long now=android.os.SystemClock.elapsedRealtime();if(now-lastStep<600||walk.get()!=null)return;if(x==previousStepX&&y==previousStepY){if(++stepRetries>=3){cancelWalk("Path blocked - tap another tile");return;}}else{stepRetries=0;previousStepX=x;previousStepY=y;}lastStep=now;walk.set(new int[]{x+Integer.signum(destination[0]-x),y+Integer.signum(destination[1]-y),p});}
+ private void advanceWalk(){if(destination==null||!checking||!status.startsWith("WORLD:")||worldBlocked())return; java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(p!=destination[2]||(x==destination[0]&&y==destination[1])){cancelWalk("Ready");return;}long now=android.os.SystemClock.elapsedRealtime();if(now-lastStep<600||walk.get()!=null)return;if(x==previousStepX&&y==previousStepY){if(++stepRetries>=3){cancelWalk("Path blocked - tap another tile");return;}}else{stepRetries=0;previousStepX=x;previousStepY=y;}lastStep=now;walk.set(new int[]{x+Integer.signum(destination[0]-x),y+Integer.signum(destination[1]-y),p});}
 
  private int chatId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("Chat (-?\\d+)").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-1;}
  private String[] chatLines(){String[] fields=status.split(" \\| ",-1);for(int i=0;i+1<fields.length;i++)if(fields[i].startsWith("Chat "))return fields[i+1].split("~",-1);return new String[0];}
+ private boolean worldBlocked(){return interfaceId()!=-1||chatId()!=-1;}
  private boolean dialogueOpen(){return DialogueProtocol.isDialogue(chatId());}
  private void tutorialDialog(){
  int id=chatId();
@@ -117,14 +118,14 @@ public class MainActivity extends Activity {
  }
 
  private void worldTap(int sx,int sy,int button){
- if(interfaceId()!=-1||dialogueOpen()||map==null||sx<0||sy<0
+ if(worldBlocked()||map==null||sx<0||sy<0
          ||sx>=GameSurface.WORLD_WIDTH||sy>=GameSurface.WORLD_HEIGHT)return;
- if(renderedTop!=overhead||renderedRadius!=radius)return;
+ if(renderedTop!=overhead)return;
  int x=renderedX,y=renderedY,p=renderedPlane;
  if(overhead){
  if(button==1){
- int n=radius*2+1;
- setDestination(new int[]{x+sx*n/GameSurface.WORLD_WIDTH-radius,y+radius-sy*n/GameSurface.WORLD_HEIGHT,p},x,y);
+ int n=renderedRadius*2+1;
+ setDestination(new int[]{x+sx*n/GameSurface.WORLD_WIDTH-renderedRadius,y+renderedRadius-sy*n/GameSurface.WORLD_HEIGHT,p},x,y);
  }
  return;
  }
@@ -141,7 +142,7 @@ public class MainActivity extends Activity {
  if(button==1&&!candidates.isEmpty()){
  if(chooseWorldAction(candidates.get(0)))return;
  }
- int r=radius,rot=rotation,yaw=renderedYaw,pitch=renderedPitch;
+ int r=renderedRadius,rot=renderedRotation,yaw=renderedYaw,pitch=renderedPitch;
  float heading=facing,zoom=renderedZoom;
  int[] gear=wearableModels();
  java.util.concurrent.atomic.AtomicBoolean session=stop;
@@ -155,7 +156,7 @@ public class MainActivity extends Activity {
  int[] tile=scene.render(x,y,p,r,rot,heading,gear,pose,parts,width,height,renderCycle(),pickX,pickY);
  for(OriginalScene.Target target:scene.objectsAt(tile))candidates.add(target);
  runOnUiThread(()->{
- if(isDestroyed()||stop!=session||!inWorld()||interfaceId()!=-1||dialogueOpen()||overhead||renderedPlane!=p)return;
+ if(isDestroyed()||stop!=session||!inWorld()||worldBlocked()||overhead||renderedPlane!=p)return;
  if(button==2)showWorldMenu(candidates,tile,x,y);
  else if(candidates.isEmpty()||!chooseWorldAction(candidates.get(0)))setDestination(tile,x,y);
  });
@@ -330,9 +331,15 @@ public class MainActivity extends Activity {
          showJournal();
      } else if (interfaceId() == -1 && dialogueOpen()) {
          tutorialDialog();
+     } else if (worldBlocked()) {
+         dismissWorldInterface();
      } else {
          worldTap(x, y, button);
      }
+ }
+
+ private void dismissWorldInterface() {
+     worldAction.set(new WorldAction(130,0,0,0,-1,0));
  }
 
  private String[] hudOptions(){
@@ -378,8 +385,8 @@ public class MainActivity extends Activity {
      if(line!=null&&!line.isEmpty())journal.append(line).append('\n');
  }
  new AlertDialog.Builder(this).setTitle(labels.getOrDefault(8144,"Quest journal"))
-     .setMessage(journal).setPositiveButton("Close",(dialog,choice)->worldAction.set(new WorldAction(130,0,0,0,-1,0)))
-     .setOnCancelListener(dialog->worldAction.set(new WorldAction(130,0,0,0,-1,0))).show();
+     .setMessage(journal).setPositiveButton("Close",(dialog,choice)->dismissWorldInterface())
+     .setOnCancelListener(dialog->dismissWorldInterface()).show();
  }
 
  private void disconnect() {
@@ -525,7 +532,7 @@ public class MainActivity extends Activity {
  String instruction = interfaceId() == 15244 ? "Tap the world to play"
          : interfaceId() == 3559 ? "Tap the world to customize your character"
          : interfaceId()==8134 ? "Tap the world to open the journal"
-         : dialogueOpen() ? "Tap the chatbox to continue" : selectedSpell!=0?"Tap an NPC to cast":"";
+         : dialogueOpen() ? "Tap the chatbox to continue" : worldBlocked()?"Tap the world to close the open interface":selectedSpell!=0?"Tap an NPC to cast":"";
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
          instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudOptions());

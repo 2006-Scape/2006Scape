@@ -97,6 +97,37 @@ public class LiveWorldTest {
         assertTrue(Arrays.stream(scene.minimap(3222,3218,0,8)).distinct().count()>10);
     }
 
+    @Test public void treeModelCanBePickedAndOffersTheServerChopAction() throws Exception {
+        OriginalScene scene=new OriginalScene(new File("../../2006Scape Server/data/cache"));
+        LiveWorld.TileEntity tree=new LiveWorld.TileEntity(1276,3224,3219,0,10,0,0);
+        LiveWorld.Snapshot world=new LiveWorld.Snapshot(Collections.emptyList(),Collections.singletonList(tree),
+                Collections.emptyList(),Collections.emptyMap(),Collections.emptyMap(),1);
+        WorldState.Actor actor=new WorldState.Actor(null,0,-1,0,0,world,null);
+        OriginalScene.Target picked=null;
+        for(int y=65;y<=245 && picked==null;y+=12){
+            for(int x=210;x<=390 && picked==null;x+=12){
+                scene.render(3222,3218,0,14,0,0,new int[0],actor,new int[0][],520,350,1,x,y);
+                for(OriginalScene.Target result:scene.objectsAt(null)){
+                    if(result.id==1276 && result.x==3224 && result.y==3219){
+                        picked=result;
+                        break;
+                    }
+                }
+            }
+        }
+        assertNotNull("The visible tree model should be hittable without a terrain hit",picked);
+        assertEquals("Chop down",picked.actions[0]);
+        WorldAction chop=new WorldAction(WorldAction.OBJECT_OPTIONS[0],picked.id,picked.x,picked.y,picked.plane,0);
+        assertArrayEquals(new byte[]{(byte)132,24,12,4,(byte)252,12,19},chop.encode(0));
+        WorldState player=new WorldState();
+        player.baseX=3200;player.baseY=3200;player.x=0;player.y=18;player.plane=0;
+        assertTrue(player.accepts(chop));
+        player.x=60;
+        assertTrue("The server routes object actions beyond the pickup radius",player.accepts(chop));
+        player.plane=1;
+        assertFalse(player.accepts(chop));
+    }
+
     private static final class Bits {
         private final byte[] bytes=new byte[32];
         private int bit;
