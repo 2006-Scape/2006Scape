@@ -21,8 +21,8 @@ public class MainActivity extends Activity {
  LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);int pad=(int)(20*getResources().getDisplayMetrics().density);form.setPadding(pad,0,pad,0);
  EditText user=field(form,"Username",InputType.TYPE_CLASS_TEXT,"");
  EditText pass=field(form,"Password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD,"");
- EditText host=field(form,"Server hostname or IP",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,getPreferences(0).getString("host",""));
- EditText port=field(form,"Server port",InputType.TYPE_CLASS_NUMBER,getPreferences(0).getString("port","43594"));
+ EditText host=field(form,"Server hostname or IP",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,getPreferences(0).getString("host","scapegod-server.onrender.com"));
+ EditText port=field(form,"Server port (443 = secure WebSocket)",InputType.TYPE_CLASS_NUMBER,getPreferences(0).getString("port","443"));
  TextView note=new TextView(this);note.setText(fresh?"Account creation is not connected yet. You can test the server connection.":"Authentication is not connected yet. This checks the game handshake only; credentials are not sent.");form.addView(note);
  ScrollView scroll=new ScrollView(this);scroll.addView(form);
  AlertDialog dialog=new AlertDialog.Builder(this).setTitle(fresh?"New User":"Existing User").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Test game handshake",null).create();
@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
  pass.setText("");dialog.dismiss();checkServer(h,n,user.getText().toString());
  }));dialog.show();
  }
- private void checkServer(String host,int port,String username){checking=true;status="Checking server connection...";render();
+ private void checkServer(String host,int port,String username){checking=true;status="Checking server connection (may take 90 seconds)...";render();
  new Thread(()->{String message;try{message=LoginHandshake.probe(host,port,username);}catch(Exception e){message="Connection failed - check server address and port";}final String result=message;runOnUiThread(()->{checking=false;status=result;render();});}).start();}
  private void render(){
  Bitmap b=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(3);
