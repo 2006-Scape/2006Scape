@@ -11,9 +11,10 @@ public class MainActivity extends Activity {
  private GameSurface view; private TitleAssets assets;
  private String status="Loading original game cache...";
  private boolean checking;
+ private TerrainPreview terrain; private Bitmap map; private String mapKey="",mapStatus="Waiting for position"; private boolean mapLoading; private int radius=24;
  private java.util.concurrent.atomic.AtomicBoolean stop;
  public void onCreate(Bundle b){super.onCreate(b);view=new GameSurface(this);setContentView(view);
- view.setInput(new GameSurface.Input(){public void pointer(int a,int x,int y,int button){if(a==MotionEvent.ACTION_UP&&button==1&&checking&&y>=420){if(stop!=null)stop.set(true);return;}if(a==MotionEvent.ACTION_UP&&button==1&&assets!=null&&y>=275&&y<=345){if(x>=215&&x<382)showLogin(true);else if(x>=382&&x<=550)showLogin(false);}}public void zoom(float f){}});
+ view.setInput(new GameSurface.Input(){public void pointer(int a,int x,int y,int button){if(a==MotionEvent.ACTION_UP&&button==1&&checking&&y>=420){if(stop!=null)stop.set(true);return;}if(a==MotionEvent.ACTION_UP&&button==1&&assets!=null&&y>=275&&y<=345){if(x>=215&&x<382)showLogin(true);else if(x>=382&&x<=550)showLogin(false);}}public void zoom(float f){if(checking&&status.startsWith("WORLD:")){radius=Math.max(8,Math.min(32,Math.round(radius/f)));refreshMap();}}});
  render();
  new Thread(()->{try{CacheProbe.inspect(this);TitleAssets a=TitleAssets.load(this);runOnUiThread(()->{assets=a;status="Choose New User or Existing User";render();});}catch(Exception e){runOnUiThread(()->{status="Asset error: "+e.toString();render();});}}).start();}
  private EditText field(LinearLayout form,String hint,int type,String value){EditText e=new EditText(this);e.setHint(hint);e.setInputType(type);e.setSingleLine(true);e.setText(value);form.addView(e);return e;}
@@ -37,15 +38,24 @@ public class MainActivity extends Activity {
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
  stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
- new Thread(()->{try{AccountLogin.session(host,username,password,message->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;render();}}),token);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
+ new Thread(()->{try{AccountLogin.session(host,username,password,message->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;refreshMap();render();}}),token);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
  @Override protected void onDestroy(){if(stop!=null)stop.set(true);super.onDestroy();}
+ private void refreshMap(){
+ if(!checking||mapLoading)return;
+ java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);
+ if(!m.find())return;
+ int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),plane=Integer.parseInt(m.group(3)),r=radius;
+ String key=x+","+y+","+plane+","+r;if(key.equals(mapKey))return;mapKey=key;mapLoading=true;
+ new Thread(()->{Bitmap next=null;String msg;try{if(terrain==null)terrain=new TerrainPreview(this);next=terrain.map(x,y,plane,r);msg="Original cache terrain";}catch(Exception e){msg="Terrain error: "+e.getClass().getSimpleName()+" "+e.getMessage();}final Bitmap result=next;final String info=msg;
+ runOnUiThread(()->{mapLoading=false;if(map!=null)map.recycle();map=result;mapStatus=info;if(!isFinishing()){render();refreshMap();}});}).start();
+ }
  private void render(){
  Bitmap b=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(3);
  if(checking&&status.startsWith("WORLD:")){
  c.drawColor(0xff242019);p.setColor(0xff40392c);c.drawRect(12,12,535,365,p);c.drawRect(545,12,753,365,p);c.drawRect(12,375,753,430,p);
- p.setColor(0xffe8cf91);p.setTextSize(21);c.drawText("Scapegod | Live world data",28,42,p);
- p.setTextSize(17);int line=85;for(String part:status.substring(6).split(" \\| ")){c.drawText(part,28,line,p);line+=30;}
- p.setTextSize(15);c.drawText("Terrain renderer not connected",28,310,p);c.drawText("Server session active",558,45,p);c.drawText("World data preview",558,75,p);c.drawText("Tap below to disconnect",28,410,p);
+ if(map!=null){p.setFilterBitmap(false);c.drawBitmap(map,null,new RectF(104,18,444,358),p);p.setColor(Color.YELLOW);c.drawCircle(274,188,4,p);}p.setColor(0xffe8cf91);p.setTextSize(17);c.drawText("Scapegod",20,40,p);
+ p.setTextSize(17);int line=105;for(String part:status.substring(6).split(" \\| ")){c.drawText(part,552,line,p);line+=27;}
+ p.setTextSize(15);c.drawText(mapStatus,20,397,p);c.drawText("Server session active",558,45,p);c.drawText("Terrain preview",558,75,p);c.drawText("Pinch to zoom; movement not connected",20,420,p);
  }else if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
  c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.save();c.translate(765,0);c.scale(-1,1);c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.restore();
  c.drawBitmap(assets.box,(765-assets.box.getWidth())/2f,180,p);
