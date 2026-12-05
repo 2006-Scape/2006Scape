@@ -90,8 +90,15 @@ public class MainActivity extends Activity {
  if(checking&&status.startsWith("WORLD:")){
  c.drawColor(0xff242019);p.setColor(0xff40392c);c.drawRect(12,12,535,365,p);c.drawRect(545,12,753,365,p);c.drawRect(12,375,753,430,p);
  if(map!=null){p.setFilterBitmap(false);c.drawBitmap(map,null,overhead?new RectF(104,18,444,358):new RectF(14,14,533,364),p);if(overhead){p.setColor(Color.YELLOW);c.drawCircle(274,188,4,p);}}p.setColor(0xffe8cf91);p.setTextSize(17);c.drawText("Scapegod",20,40,p);
- p.setTextSize(17);int line=105;for(String part:status.substring(6).split(" \\| ")){c.drawText(part,552,line,p);line+=27;}
- p.setTextSize(15);c.drawText(mapStatus,20,397,p);c.drawText("Server session active",558,45,p);c.drawText("Terrain preview",558,75,p);p.setColor(0xff65543a);c.drawRect(552,270,745,310,p);c.drawRect(552,320,745,360,p);p.setColor(0xffe8cf91);c.drawText("Rotate camera",563,295,p);c.drawText("Toggle map / 3D",563,345,p);c.drawText(status.endsWith("UI 15244")?"Tap Click Here to Play":status.endsWith("UI 3559")?"Tap world to customize your character":dialogueOpen()?"Tap world to open tutorial dialogue":overhead?"Tap map to walk to destination":"Tap terrain to walk; pinch to zoom",20,420,p);
+ p.setTextSize(15);c.save();c.clipRect(548,12,750,265);
+ p.setColor(0xffe8cf91);c.drawText("Character",558,36,p);
+ String[] parts=status.substring(6).split(" \\| ");int line=62;
+ for(String part:parts){if(part.startsWith("Player ")||part.startsWith("HP ")||part.startsWith("Plane ")){c.drawText(part,558,line,p);line+=22;}}
+ p.setColor(0xff65543a);c.drawRect(558,135,740,155,p);p.setColor(0xffb84a36);int hp=0;for(String part:parts)if(part.startsWith("HP "))try{hp=Integer.parseInt(part.substring(3));}catch(NumberFormatException ignored){}c.drawRect(558,135,558+182*Math.min(10,Math.max(0,hp))/10f,155,p);
+ p.setColor(0xffe8cf91);c.drawText("World connected",558,180,p);c.drawText(destination==null?"Ready":"Walking to destination",558,205,p);
+ c.restore();p.setColor(0xff65543a);c.drawRect(552,270,745,310,p);c.drawRect(552,320,745,360,p);p.setColor(0xffe8cf91);c.drawText("Rotate camera",563,295,p);c.drawText(overhead?"Return to 3D":"Open world map",563,345,p);
+ p.setTextSize(15);c.drawText(status.endsWith("UI 15244")?"Tap Click Here to Play":status.endsWith("UI 3559")?"Tap world to customize your character":dialogueOpen()?"Tap world to open tutorial dialogue":"Tap destination to walk; pinch to zoom",20,420,p);
+ c.save();c.clipRect(20,375,745,405);String notice=mapStatus;for(int i=0;i+2<parts.length;i++)if(parts[i].startsWith("Chat ")&&!parts[i+2].isEmpty())notice=parts[i+2];c.drawText(notice,20,397,p);c.restore();
  if(status.endsWith("UI 15244")){p.setColor(0xff30291d);c.drawRect(100,100,445,285,p);p.setColor(0xffe8cf91);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(22);c.drawText("Welcome to Scapegod",272,145,p);p.setColor(0xff65543a);c.drawRect(135,185,410,250,p);p.setColor(0xffffdf80);c.drawText("Click Here to Play",272,225,p);p.setTextAlign(Paint.Align.LEFT);}
  }else if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
  c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.save();c.translate(765,0);c.scale(-1,1);c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.restore();
@@ -100,7 +107,7 @@ public class MainActivity extends Activity {
  c.drawBitmap(assets.button,462-assets.button.getWidth()/2f,290,p);
  p.setColor(0xffffd700);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(24);c.drawText("Welcome to Scapegod",382,225,p);p.setTextSize(15);c.drawText("New User",302,315,p);c.drawText("Existing User",462,315,p);
  }
- p.setTextAlign(Paint.Align.CENTER);p.setColor(0xffe8cf91);p.setTextSize(15);c.drawText(status.startsWith("WORLD:")?"Receiving original game packets":status,382,480,p);if(checking)c.drawText("Tap here to disconnect",382,440,p);
+ p.setTextAlign(Paint.Align.CENTER);p.setColor(0xffe8cf91);p.setTextSize(15);c.drawText(status.startsWith("WORLD:")?"Scapegod | Live world":status,382,480,p);if(checking)c.drawText("Tap here to disconnect",382,440,p);
  b.getPixels(rgb,0,765,0,0,765,503);view.submitFrame(rgb);b.recycle();
  }
 }
