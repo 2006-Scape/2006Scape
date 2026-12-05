@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
  private boolean checking;
  private CacheMap terrain; private ItemIcons icons; private OriginalScene scene;
  private final java.util.concurrent.ExecutorService rendering = java.util.concurrent.Executors.newSingleThreadExecutor();
- private Bitmap map; private String mapKey="",mapStatus="Waiting for position"; private boolean mapLoading; private int radius=14, rotation=0; private boolean overhead=false;
+ private Bitmap map; private String mapStatus="Waiting for position"; private boolean mapLoading; private int radius=14, rotation=0; private boolean overhead=false;
  private java.util.concurrent.atomic.AtomicBoolean stop;
  private java.util.concurrent.atomic.AtomicReference<int[]> walk=new java.util.concurrent.atomic.AtomicReference<>();
  private final java.util.concurrent.atomic.AtomicReference<int[]> action=new java.util.concurrent.atomic.AtomicReference<>();
@@ -61,15 +61,28 @@ public class MainActivity extends Activity {
  private String movementNotice="Ready";
  private int interfaceId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("UI (-?\\d+)$").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-2;}
  private void cancelWalk(String reason){destination=null;walk.set(null);stepRetries=0;previousStepX=-1;previousStepY=-1;movementNotice=reason;}
- private void reconcileMovement(){if(!status.startsWith("WORLD:"))return;if(interfaceId()!=-1||dialogueOpen())cancelWalk(interfaceId()==3559?"Character creation": "Interface open");else if(destination==null&&(movementNotice.equals("Character creation")||movementNotice.equals("Interface open")))movementNotice="Ready";}
+ private void reconcileMovement(){if(!status.startsWith("WORLD:"))return;if(worldBlocked())cancelWalk(interfaceId()==3559?"Character creation": "Interface open");else if(destination==null&&(movementNotice.equals("Character creation")||movementNotice.equals("Interface open")))movementNotice="Ready";}
 
  private int previousStepX=-1,previousStepY=-1,stepRetries;
- private void advanceWalk(){if(destination==null||!checking||!status.startsWith("WORLD:")||!status.endsWith("UI -1")||dialogueOpen())return; java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(p!=destination[2]||(x==destination[0]&&y==destination[1])){cancelWalk("Ready");return;}long now=android.os.SystemClock.elapsedRealtime();if(now-lastStep<600||walk.get()!=null)return;if(x==previousStepX&&y==previousStepY){if(++stepRetries>=3){cancelWalk("Path blocked - tap another tile");return;}}else{stepRetries=0;previousStepX=x;previousStepY=y;}lastStep=now;walk.set(new int[]{x+Integer.signum(destination[0]-x),y+Integer.signum(destination[1]-y),p});}
+ private void advanceWalk(){if(destination==null||!checking||!status.startsWith("WORLD:")||worldBlocked())return; java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(p!=destination[2]||(x==destination[0]&&y==destination[1])){cancelWalk("Ready");return;}long now=android.os.SystemClock.elapsedRealtime();if(now-lastStep<600||walk.get()!=null)return;if(x==previousStepX&&y==previousStepY){if(++stepRetries>=3){cancelWalk("Path blocked - tap another tile");return;}}else{stepRetries=0;previousStepX=x;previousStepY=y;}lastStep=now;walk.set(new int[]{x+Integer.signum(destination[0]-x),y+Integer.signum(destination[1]-y),p});}
 
  private int chatId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("Chat (-?\\d+)").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-1;}
  private String[] chatLines(){String[] fields=status.split(" \\| ",-1);for(int i=0;i+1<fields.length;i++)if(fields[i].startsWith("Chat "))return fields[i+1].split("~",-1);return new String[0];}
- private boolean dialogueOpen(){int id=chatId();return id==2459||id==356||id==359||id==363||id==368||id==4882||id==4887||id==4893||id==4900;}
- private void tutorialDialog(){int id=chatId();String[] lines=chatLines();if(id==2459&&lines.length==2){new AlertDialog.Builder(this).setTitle("Tutorial Island").setItems(lines,(d,w)->action.set(new int[]{id,2461+w})).show();}else if(dialogueOpen()){new AlertDialog.Builder(this).setTitle("Game dialogue").setMessage(android.text.TextUtils.join("\n",lines)).setPositiveButton("Continue",(d,w)->action.set(new int[]{id,0})).setNegativeButton("Close",null).show();}}
+ private boolean worldBlocked(){return interfaceId()!=-1||chatId()!=-1;}
+ private boolean dialogueOpen(){return DialogueProtocol.isDialogue(chatId());}
+ private void tutorialDialog(){
+ int id=chatId();
+ String[] lines=chatLines();
+ if(DialogueProtocol.hasOptions(id)){
+ int[] fields=DialogueProtocol.textFields(id);
+ if(lines.length==fields.length)new AlertDialog.Builder(this).setTitle("Choose a response")
+     .setItems(lines,(dialog,choice)->action.set(new int[]{id,fields[choice]})).show();
+ }else if(DialogueProtocol.isDialogue(id)){
+ new AlertDialog.Builder(this).setTitle("Game dialogue").setMessage(android.text.TextUtils.join("\n",lines))
+     .setPositiveButton("Continue",(dialog,choice)->action.set(new int[]{id,0}))
+     .setNegativeButton("Close",null).show();
+ }
+ }
 
  private void appearanceDialog(){
  if(appearanceOpen)return;appearanceOpen=true;
@@ -85,34 +98,118 @@ public class MainActivity extends Activity {
  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Character creation").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Confirm",(d,w)->{int[] values=new int[13];values[0]=gender.getSelectedItemPosition();for(int i=0;i<12;i++)values[i+1]=Integer.parseInt(choices[i].getSelectedItem().toString());action.set(values);}).create();dialog.setOnDismissListener(d->appearanceOpen=false);dialog.show();
  }
  private float facing; private int lastPoseX=-1,lastPoseY=-1,lastPosePlane=-1; private int renderedX=-1,renderedY=-1,renderedPlane=-1,renderedRadius,renderedRotation; private boolean renderedTop;
- private void walkTap(int sx,int sy){
- if(interfaceId()!=-1||dialogueOpen())return;
- if(map==null||renderedTop!=overhead||renderedRotation!=rotation||renderedRadius!=radius)return;
- java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;
- int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(x!=renderedX||y!=renderedY||p!=renderedPlane)return;
- if(sx<0||sy<0||sx>=GameSurface.WORLD_WIDTH||sy>=GameSurface.WORLD_HEIGHT)return;
+ private final java.util.concurrent.atomic.AtomicReference<WorldAction> worldAction=new java.util.concurrent.atomic.AtomicReference<>();
+ private java.util.List<OriginalScene.Target> sceneTargets=java.util.Collections.emptyList();
+ private int cameraYaw=256,cameraPitch=288;
+ private float cameraZoom=14;
+ private int selectedSpell;
+ private boolean chatCollapsed;
+
+ private java.util.Map<Integer,Integer> groundModels(WorldState.Actor pose){
+ java.util.Map<Integer,Integer> result=new java.util.HashMap<>();
+ if(pose!=null&&pose.world!=null)for(LiveWorld.TileEntity item:pose.world.items)result.put(item.id,itemInfo(item.id).model);
+ return result;
+ }
+ private java.util.Map<PlayerAppearance,int[][]> remoteGear(WorldState.Actor pose){
+ java.util.Map<PlayerAppearance,int[][]> result=new java.util.HashMap<>();
+ if(pose!=null&&pose.world!=null)for(LiveWorld.Entity entity:pose.world.entities)
+ if(entity.appearance!=null)result.put(entity.appearance,appearanceGear(entity.appearance));
+ return result;
+ }
+
+ private void worldTap(int sx,int sy,int button){
+ if(worldBlocked()||map==null||sx<0||sy<0
+         ||sx>=GameSurface.WORLD_WIDTH||sy>=GameSurface.WORLD_HEIGHT)return;
+ if(renderedTop!=overhead)return;
+ int x=renderedX,y=renderedY,p=renderedPlane;
  if(overhead){
- int n=radius*2+1;
- int dx=sx*n/GameSurface.WORLD_WIDTH-radius;
- int dy=radius-sy*n/GameSurface.WORLD_HEIGHT;
- setDestination(new int[]{x+dx,y+dy,p},x,y);
- }else{
- int width=map.getWidth(),height=map.getHeight(),r=radius,rot=rotation;
- float heading=facing;
- int[] gear=wearableModels();
- WorldState.Actor pose=actor;int[][] parts=appearanceGear(pose==null?null:pose.appearance);
+ if(button==1){
+ int n=renderedRadius*2+1;
+ setDestination(new int[]{x+sx*n/GameSurface.WORLD_WIDTH-renderedRadius,y+renderedRadius-sy*n/GameSurface.WORLD_HEIGHT,p},x,y);
+ }
+ return;
+ }
+ int width=map.getWidth(),height=map.getHeight();
  int pickX=sx*width/GameSurface.WORLD_WIDTH,pickY=sy*height/GameSurface.WORLD_HEIGHT;
+ java.util.List<OriginalScene.Target> candidates=new java.util.ArrayList<>();
+ for(OriginalScene.Target target:sceneTargets){
+ if(target.actions==null||target.id<0)continue;
+ int tolerance=Math.max(8,Math.min(30,28000/target.depth));
+ if(Math.abs(pickX-target.screenX)<=tolerance && pickY>=target.screenY-6
+         &&pickY<=target.screenY+(target.kind==LiveWorld.LOOT?10:tolerance*2))candidates.add(target);
+ }
+ candidates.sort(java.util.Comparator.comparingInt(target->target.depth));
+ if(button==1&&!candidates.isEmpty()){
+ if(chooseWorldAction(candidates.get(0)))return;
+ }
+ int r=renderedRadius,rot=renderedRotation,yaw=renderedYaw,pitch=renderedPitch;
+ float heading=facing,zoom=renderedZoom;
+ int[] gear=wearableModels();
+ java.util.concurrent.atomic.AtomicBoolean session=stop;
+ WorldState.Actor pose=actor;
+ int[][] parts=appearanceGear(pose==null?null:pose.appearance);
+ java.util.Map<Integer,Integer> models=groundModels(pose);
+ java.util.Map<PlayerAppearance,int[][]> remote=remoteGear(pose);
  rendering.execute(()->{
  try{
- int[] target=scene.render(x,y,p,r,rot,heading,gear,pose,parts,width,height,renderCycle(),pickX,pickY);
+ scene.configure(yaw,pitch,zoom,models,remote);
+ int[] tile=scene.render(x,y,p,r,rot,heading,gear,pose,parts,width,height,renderCycle(),pickX,pickY);
+ for(OriginalScene.Target target:scene.objectsAt(tile))candidates.add(target);
  runOnUiThread(()->{
- if(!isDestroyed()&&checking&&interfaceId()==-1&&!dialogueOpen()&&renderedX==x&&renderedY==y&&renderedPlane==p&&!overhead&&rotation==rot&&radius==r)
- setDestination(target,x,y);
+ if(isDestroyed()||stop!=session||!inWorld()||worldBlocked()||overhead||renderedPlane!=p)return;
+ if(button==2)showWorldMenu(candidates,tile,x,y);
+ else if(candidates.isEmpty()||!chooseWorldAction(candidates.get(0)))setDestination(tile,x,y);
  });
  }catch(Exception error){android.util.Log.w("Scapegod","Scene picking failed",error);}
  });
  }
+ private boolean chooseWorldAction(OriginalScene.Target target){
+ for(int i=0;i<target.actions.length;i++){
+ String label=target.actions[i];
+ int opcode=worldOpcode(target,i);
+ if(label!=null&&opcode!=0){sendWorld(target,opcode);return true;}
  }
+ return false;
+ }
+ private int worldOpcode(OriginalScene.Target target,int option){
+ switch(target.kind){
+ case LiveWorld.OBJECT:return option<WorldAction.OBJECT_OPTIONS.length?WorldAction.OBJECT_OPTIONS[option]:0;
+ case LiveWorld.NPC:
+ if(target.actions[option]!=null&&target.actions[option].equalsIgnoreCase("Attack"))return selectedSpell==0?72:131;
+ if(selectedSpell!=0)return 131;
+ return option<WorldAction.NPC_OPTIONS.length?WorldAction.NPC_OPTIONS[option]:0;
+ case LiveWorld.PLAYER:return 128;
+ case LiveWorld.LOOT:return 236;
+ default:return 0;
+ }
+ }
+ private void sendWorld(OriginalScene.Target target,int opcode){
+ cancelWalk("Ready");
+ worldAction.set(new WorldAction(opcode,target.id,target.x,target.y,target.plane,selectedSpell));
+ if(opcode==131)selectedSpell=0;
+ }
+ private void showWorldMenu(java.util.List<OriginalScene.Target> targets,int[] tile,int x,int y){
+ java.util.List<String> labels=new java.util.ArrayList<>();
+ java.util.List<Runnable> commands=new java.util.ArrayList<>();
+ java.util.Set<String> keys=new java.util.HashSet<>();
+ for(OriginalScene.Target target:targets){
+ if(!keys.add(target.kind+":"+target.id+":"+target.x+":"+target.y))continue;
+ String name=target.kind==LiveWorld.LOOT?itemInfo(target.id).name:target.name;
+ for(int i=0;i<target.actions.length;i++){
+ int opcode=worldOpcode(target,i);
+ if(target.actions[i]!=null&&opcode!=0){
+ labels.add((opcode==131?"Cast on":target.actions[i])+" "+name);
+ commands.add(()->sendWorld(target,opcode));
+ if(opcode==131)break;
+ }
+ }
+ }
+ if(tile!=null){labels.add("Walk here");commands.add(()->setDestination(tile,x,y));}
+ if(!labels.isEmpty())new AlertDialog.Builder(this).setTitle("World actions")
+     .setItems(labels.toArray(new String[0]),(dialog,index)->commands.get(index).run())
+     .setNegativeButton("Cancel",null).show();
+ }
+
  private void setDestination(int[] target,int x,int y){
  if(target==null||(target[0]==x&&target[1]==y))return;
  movementNotice="Ready";destination=target;lastStep=0;previousStepX=-1;previousStepY=-1;stepRetries=0;advanceWalk();
@@ -128,7 +225,6 @@ public class MainActivity extends Activity {
      }
 
      @Override public void viewportChanged() {
-         mapKey = "";
          refreshMap();
      }
 
@@ -136,9 +232,18 @@ public class MainActivity extends Activity {
          if (inWorld() && !overhead && menuLabels == null) rotateCamera(direction);
      }
 
+     @Override public void drag(float dx,float dy) {
+         if(inWorld()&&!overhead&&menuLabels==null){
+             cameraYaw=(cameraYaw+Math.round(dx*1024))&2047;
+             cameraPitch=Math.max(128,Math.min(383,cameraPitch+Math.round(dy*300)));
+             refreshMap();
+         }
+     }
+
      @Override public void zoom(float factor) {
          if (inWorld()) {
-             radius = Math.max(8, Math.min(32, Math.round(radius / factor)));
+             cameraZoom=Math.max(8f,Math.min(32f,cameraZoom/factor));
+             radius=Math.round(cameraZoom);
              refreshMap();
          }
      }
@@ -152,6 +257,7 @@ public class MainActivity extends Activity {
 
  private void rotateCamera(int direction) {
      rotation = (rotation + direction) & 3;
+     cameraYaw=(cameraYaw+direction*512)&2047;
      refreshMap();
  }
 
@@ -171,11 +277,17 @@ public class MainActivity extends Activity {
          return;
      }
 
-     if (button == 1 && HudLayout.LOGOUT.contains(x, y)) {
+     if(button==1 && (chatCollapsed?HudLayout.CHAT_OPEN:HudLayout.CHAT_TOGGLE).contains(x,y)){
+         chatCollapsed=!chatCollapsed;
+         view.collapseChat(chatCollapsed);
+         render();
+         return;
+     }
+     if (button == 1 && (chatCollapsed?HudLayout.LOGOUT_CLOSED:HudLayout.LOGOUT).contains(x, y)) {
          disconnect();
          return;
      }
-     if (button == 1 && HudLayout.CHAT.contains(x, y)) {
+     if (button == 1 && !chatCollapsed && HudLayout.CHAT.contains(x, y)) {
          if (dialogueOpen() && interfaceId() == -1) tutorialDialog();
          else showChat();
          return;
@@ -191,6 +303,13 @@ public class MainActivity extends Activity {
              refreshMap();
          } else if (button == 1 && hudTab == HudLayout.Tab.MAP && HudLayout.ROTATE.contains(x, y)) {
              rotateCamera(1);
+         } else if(button==1 && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
+                 && interfaceId()==-1 && !dialogueOpen()){
+             String[] options=hudOptions();
+             for(int i=0;i<options.length;i++)if(HudLayout.option(i).contains(x,y)){
+                 interfaceOption(i);
+                 break;
+             }
          } else {
              int slot = HudLayout.itemAt(hudTab, x, y);
              if (slot >= 0 && interfaceId() == -1 && !dialogueOpen()) {
@@ -199,16 +318,75 @@ public class MainActivity extends Activity {
          }
          return;
      }
-     if (button != 1 || y >= GameSurface.WORLD_HEIGHT) return;
+     if (y >= GameSurface.WORLD_HEIGHT) return;
+     if(button==2){
+         worldTap(x,y,button);
+         return;
+     }
      if (interfaceId() == 15244) {
          action.set(new int[]{15108});
      } else if (interfaceId() == 3559) {
          appearanceDialog();
+     } else if (interfaceId() == 8134) {
+         showJournal();
      } else if (interfaceId() == -1 && dialogueOpen()) {
          tutorialDialog();
+     } else if (worldBlocked()) {
+         dismissWorldInterface();
      } else {
-         walkTap(x, y);
+         worldTap(x, y, button);
      }
+ }
+
+ private void dismissWorldInterface() {
+     worldAction.set(new WorldAction(130,0,0,0,-1,0));
+ }
+
+ private String[] hudOptions(){
+ switch(hudTab){
+ case COMBAT:return WorldInterfaces.STYLE_NAMES;
+ case PRAYER:return new String[]{"Open prayer list"};
+ case MAGIC:return WorldInterfaces.SPELL_NAMES;
+ case QUESTS:return new String[]{"Open quest list"};
+ default:return new String[0];
+ }
+ }
+
+ private void interfaceOption(int index){
+ switch(hudTab){
+ case COMBAT:
+     worldAction.set(WorldAction.button(WorldInterfaces.STYLE[index]));
+     break;
+ case PRAYER:
+     new AlertDialog.Builder(this).setTitle("Prayer")
+         .setItems(WorldInterfaces.PRAYER_NAMES,(dialog,choice)->worldAction.set(WorldAction.button(WorldInterfaces.PRAYER[choice])))
+         .setNegativeButton("Close",null).show();
+     break;
+ case MAGIC:
+     selectedSpell=WorldInterfaces.SPELL[index];
+     render();
+     break;
+ case QUESTS:
+     java.util.Map<Integer,String> labels=actor==null||actor.world==null?null:actor.world.labels;
+     new AlertDialog.Builder(this).setTitle("Quest journal")
+         .setItems(WorldInterfaces.questNames(labels),(dialog,choice)->worldAction.set(WorldAction.button(WorldInterfaces.QUEST[choice][0])))
+         .setNegativeButton("Close",null).show();
+     break;
+ default: break;
+ }
+ }
+
+ private void showJournal(){
+ if(actor==null||actor.world==null)return;
+ java.util.Map<Integer,String> labels=actor.world.labels;
+ StringBuilder journal=new StringBuilder();
+ for(int i=8147;i<=8195;i++){
+     String line=labels.get(i);
+     if(line!=null&&!line.isEmpty())journal.append(line).append('\n');
+ }
+ new AlertDialog.Builder(this).setTitle(labels.getOrDefault(8144,"Quest journal"))
+     .setMessage(journal).setPositiveButton("Close",(dialog,choice)->dismissWorldInterface())
+     .setOnCancelListener(dialog->dismissWorldInterface()).show();
  }
 
  private void disconnect() {
@@ -236,9 +414,11 @@ public class MainActivity extends Activity {
  }));dialog.show();
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
- cancelWalk("Ready");lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;actor=null;chatHistory.clear();lastNotice="";mapKey="";walk.set(null);action.set(null);stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
- new Thread(()->{try{AccountLogin.session(host,username,password,(message,pose)->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;actor=pose;captureChat();reconcileMovement();advanceWalk();refreshMap();render();}}),token,walk,action);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
+ cancelWalk("Ready");lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;actor=null;chatHistory.clear();lastNotice="";walk.set(null);action.set(null);worldAction.set(null);rendering.execute(()->scene=null);sceneTargets=java.util.Collections.emptyList();stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
+ new Thread(()->{try{AccountLogin.session(host,username,password,(message,pose)->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;actor=pose;captureChat();reconcileMovement();advanceWalk();refreshMap();render();}}),token,walk,action,worldAction);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
  @Override protected void onDestroy(){if(stop!=null)stop.set(true);rendering.shutdownNow();super.onDestroy();}
+ private int renderedYaw,renderedPitch;
+ private float renderedZoom;
  private void refreshMap(){
  if(!checking||mapLoading||isDestroyed())return;
  java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);
@@ -252,28 +432,37 @@ public class MainActivity extends Activity {
  final float heading=facing;
  final WorldState.Actor pose=actor;
  final int[][] parts=appearanceGear(pose==null?null:pose.appearance);
+ final int yaw=cameraYaw,pitch=cameraPitch;
+ final float zoom=cameraZoom;
+ final java.util.Map<Integer,Integer> groundModels=groundModels(pose);
+ final java.util.Map<PlayerAppearance,int[][]> remoteGear=remoteGear(pose);
  final int width=view.sceneWidth(),height=view.sceneHeight(),cycle=renderCycle();
  if(width<2||height<2)return;
- String key=x+","+y+","+plane+","+r+","+rot+","+top+","+width+","+height+java.util.Arrays.toString(gear);
- if(top&&key.equals(mapKey)&&map!=null)return;
- boolean updateMinimap=x!=renderedX||y!=renderedY||plane!=renderedPlane||minimap==null;
- mapKey=key;mapLoading=true;
+ mapLoading=true;
  final java.util.concurrent.atomic.AtomicBoolean session=stop;
  rendering.execute(()->{
  Bitmap next=null,mini=null;
+ java.util.List<OriginalScene.Target> targets=java.util.Collections.emptyList();
  String message="";
  try{
- if(terrain==null)terrain=new CacheMap(this);
  if(scene==null)scene=new OriginalScene(new java.io.File(getFilesDir(),"cache"));
- if(top)next=terrain.map(x,y,plane,r);
- else next=Bitmap.createBitmap(scene.render(x,y,plane,r,rot,heading,gear,pose,parts,width,height,cycle,-1,-1),width,height,Bitmap.Config.ARGB_8888);
- if(updateMinimap)mini=terrain.map(x,y,plane,8);
+ scene.configure(yaw,pitch,zoom,groundModels,remoteGear);
+ int[] pixels=scene.render(x,y,plane,r,rot,heading,gear,pose,parts,width,height,cycle,-1,-1);
+ if(top)next=mapBitmap(x,y,plane,r,pose);
+ else{
+     next=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+     next.setPixels(pixels,0,width,0,0,width,height);
+     targets=scene.targets();
+     drawCombat(next,targets);
+ }
+ mini=mapBitmap(x,y,plane,8,pose);
  }catch(Exception error){
  android.util.Log.w("Scapegod","Scene rendering failed",error);
  message="Scene unavailable: "+error.getMessage();
  }
  final Bitmap result=next,small=mini;
  final String info=message;
+ final java.util.List<OriginalScene.Target> resultTargets=targets;
  runOnUiThread(()->{
  mapLoading=false;
  if(isDestroyed()||stop!=session||!checking){
@@ -282,13 +471,52 @@ public class MainActivity extends Activity {
  if(!isDestroyed())refreshMap();
  return;
  }
- map=result;
+ map=result;sceneTargets=resultTargets;renderedYaw=yaw;renderedPitch=pitch;renderedZoom=zoom;
  if(small!=null)minimap=small;
  renderedX=x;renderedY=y;renderedPlane=plane;renderedRadius=r;renderedRotation=rot;renderedTop=top;mapStatus=info;
  render();
  view.postDelayed(()->{if(!isDestroyed())refreshMap();},result==null?500:80);
  });
  });
+ }
+
+ private Bitmap mapBitmap(int x,int y,int plane,int radius,WorldState.Actor pose){
+ int size=(radius*2+1)*4;
+ Bitmap image=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+ image.setPixels(scene.minimap(x,y,plane,radius),0,size,0,0,size,size);
+ if(pose==null||pose.world==null)return image;
+ Canvas canvas=new Canvas(image);
+ Paint dot=new Paint();
+ for(LiveWorld.Entity entity:pose.world.entities){
+ dot.setColor(entity.kind==LiveWorld.NPC?0xffffce5c:0xfff1f1ef);
+ canvas.drawCircle((entity.x-x+radius)*4+2,(y-entity.y+radius)*4+2,1.5f,dot);
+ }
+ for(LiveWorld.TileEntity item:pose.world.items){
+ if(item.plane!=plane)continue;
+ dot.setColor(0xfff17d66);
+ canvas.drawCircle((item.x-x+radius)*4+2,(y-item.y+radius)*4+2,1,dot);
+ }
+ return image;
+ }
+
+ private static void drawCombat(Bitmap frame,java.util.List<OriginalScene.Target> targets){
+ Canvas canvas=new Canvas(frame);
+ Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ paint.setTextSize(11);
+ paint.setTextAlign(Paint.Align.CENTER);
+ paint.setTypeface(Typeface.DEFAULT_BOLD);
+ for(OriginalScene.Target target:targets){
+ if(target.hitAge>=300||target.maxHp<=0)continue;
+ int x=target.screenX,y=target.screenY;
+ paint.setColor(0xff721c19);canvas.drawRect(x-17,y-9,x+17,y-5,paint);
+ paint.setColor(0xff68b84e);
+ canvas.drawRect(x-17,y-9,x-17+34f*Math.min(target.hp,target.maxHp)/target.maxHp,y-5,paint);
+ if(target.hitAge>=65)continue;
+ paint.setColor(target.damage==0?0xff224a83:0xff962b24);
+ canvas.drawCircle(x,y+10,9,paint);
+ paint.setColor(Color.WHITE);
+ canvas.drawText(Integer.toString(target.damage),x,y+14,paint);
+ }
  }
 
  private HudLayout.Tab hudTab = HudLayout.Tab.MAP;
@@ -303,10 +531,11 @@ public class MainActivity extends Activity {
  if(world){
  String instruction = interfaceId() == 15244 ? "Tap the world to play"
          : interfaceId() == 3559 ? "Tap the world to customize your character"
-         : dialogueOpen() ? "Tap the chatbox to continue" : "";
+         : interfaceId()==8134 ? "Tap the world to open the journal"
+         : dialogueOpen() ? "Tap the chatbox to continue" : worldBlocked()?"Tap the world to close the open interface":selectedSpell!=0?"Tap an NPC to cast":"";
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
-         instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0]);
+         instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudOptions());
  if(status.endsWith("UI 15244")){p.setColor(0xff30291d);c.drawRect(100,100,445,285,p);p.setColor(0xffe8cf91);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(22);c.drawText("Welcome to Scapegod",272,145,p);p.setColor(0xff65543a);c.drawRect(135,185,410,250,p);p.setColor(0xffffdf80);c.drawText("Click Here to Play",272,225,p);p.setTextAlign(Paint.Align.LEFT);}
  }else if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
  c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.save();c.translate(765,0);c.scale(-1,1);c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.restore();

@@ -27,8 +27,8 @@ final class MobileHud {
     private static final int MUTED = 0xffbaa98c;
     private static final int BRONZE = 0xff81643f;
     private static final int DARK = 0xff1d1a16;
-    private static final String[] TITLES = {"Minimap", "Skills", "Inventory", "Equipment"};
-    private static final String[] TABS = {"Map", "Skills", "Pack", "Gear"};
+    private static final String[] TITLES = {"Minimap", "Skills", "Inventory", "Equipment", "Combat", "Prayer", "Magic", "Quest journal"};
+    private static final String[] TABS = {"Map", "Skills", "Pack", "Gear", "Combat", "Prayer", "Magic", "Quests"};
     private static final String[] SKILLS = {"Attack", "Defence", "Strength", "Hitpoints", "Ranged",
             "Prayer", "Magic", "Cooking", "Woodcutting", "Fletching", "Fishing", "Firemaking",
             "Crafting", "Smithing", "Mining", "Herblore", "Agility", "Thieving", "Slayer",
@@ -45,7 +45,7 @@ final class MobileHud {
 
     void draw(Canvas canvas, HudLayout.Tab tab, String status, TitleAssets assets, Bitmap minimap,
               boolean overhead, String movement, String instruction, String sceneError,
-              ArrayDeque<String> messages, String[] dialogue) {
+              ArrayDeque<String> messages, String[] dialogue, boolean collapsed, String[] options) {
         panel(canvas, 547, 5, 214, 292, 12, 0xff3a3024, DARK, BRONZE);
         text(canvas, TITLES[tab.ordinal()], 654, 29, 19, TEXT, Paint.Align.CENTER, true);
         switch (tab) {
@@ -61,6 +61,13 @@ final class MobileHud {
             case EQUIPMENT:
                 equipment(canvas, field(status, "Equipment ").split(","));
                 break;
+            default:
+                for(int i=0;i<options.length;i++){
+                    HudLayout.Box box=HudLayout.option(i);
+                    well(canvas,box);
+                    fitted(canvas,options[i],box.x+4,box.y+18,box.width-8,11,TEXT);
+                }
+                break;
         }
         for (int i = 0; i < TABS.length; i++) {
             HudLayout.Box box = HudLayout.tab(i);
@@ -69,15 +76,21 @@ final class MobileHud {
                     active ? 0xff765336 : 0xff403429, active ? 0xff46301e : DARK,
                     active ? GOLD : BRONZE);
             if (assets != null && assets.tabs[i] != null) {
-                sprite(canvas, assets.tabs[i], box.x + box.width / 2f, box.y + 17, 23, 22);
+                sprite(canvas, assets.tabs[i], box.x + box.width / 2f, box.y + 9, 15, 14);
             } else {
-                text(canvas, TABS[i].substring(0, 1), box.x + box.width / 2f, box.y + 23,
-                        18, GOLD, Paint.Align.CENTER, true);
+                text(canvas, TABS[i].substring(0, 1), box.x + box.width / 2f, box.y + 14,
+                        13, GOLD, Paint.Align.CENTER, true);
             }
-            text(canvas, TABS[i], box.x + box.width / 2f, box.y + 42, 12,
+            text(canvas, TABS[i], box.x + box.width / 2f, box.y + 26, 10,
                     active ? TEXT : MUTED, Paint.Align.CENTER, false);
         }
-        chat(canvas, messages, instruction, sceneError, dialogue);
+        if(collapsed){
+            footerButton(canvas,HudLayout.CHAT_OPEN,dialogue.length==0?"Open chat":"Open dialogue");
+            footerButton(canvas,HudLayout.LOGOUT_CLOSED,"Disconnect");
+        }else{
+            chat(canvas,messages,instruction,sceneError,dialogue);
+            footerButton(canvas,HudLayout.CHAT_TOGGLE,"Hide chat");
+        }
     }
 
     private void map(Canvas canvas, Bitmap minimap, boolean overhead, String hp, String movement) {
@@ -119,13 +132,56 @@ final class MobileHud {
         for (int i = 0; i < SKILLS.length; i++) {
             HudLayout.Box box = HudLayout.skill(i);
             well(canvas, box);
-            if (assets != null) sprite(canvas, assets.skills[i], box.x + 12, box.y + 17, 18, 20);
-            int start = box.x + (assets == null || assets.skills[i] == null ? 5 : 23);
-            fitted(canvas, SKILLS[i], start, box.y + 12, box.x + box.width - start - 3, 9, MUTED);
+            Bitmap icon=assets==null||i>=assets.skills.length?null:assets.skills[i];
+            if(icon!=null)sprite(canvas,icon,box.x+12,box.y+17,18,20);
+            else skillGlyph(canvas,i,box.x+11,box.y+17);
+            int start=box.x+22;
+            float available=box.x+box.width-start-3;
+            paint.setTypeface(Typeface.DEFAULT);
+            paint.setTextSize(9);
+            float size=Math.min(9,9*available/Math.max(1,paint.measureText(SKILLS[i])));
+            text(canvas,SKILLS[i],start,box.y+12,size,MUTED,Paint.Align.LEFT,false);
             String level = i < levels.length ? levels[i] : "";
             text(canvas, level.isEmpty() || level.equals("0") ? "—" : level,
                     start, box.y + 28, 15, GOLD, Paint.Align.LEFT, true);
         }
+    }
+
+    private void skillGlyph(Canvas canvas,int skill,float x,float y){
+        if(skill<18){
+            text(canvas,SKILLS[skill].substring(0,2),x,y+4,10,GOLD,Paint.Align.CENTER,true);
+            return;
+        }
+        canvas.save();
+        canvas.translate(x,y);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.4f);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        if(skill==18){
+            paint.setColor(0xffdd997f);
+            canvas.drawCircle(0,0,6,paint);
+            canvas.drawCircle(0,0,2,paint);
+            canvas.drawLine(0,-8,0,-4,paint);
+            canvas.drawLine(-8,0,-4,0,paint);
+            canvas.drawLine(8,0,4,0,paint);
+        }else if(skill==19){
+            paint.setColor(0xff96c17a);
+            path.rewind();
+            path.moveTo(0,7);path.lineTo(0,-1);path.quadTo(0,-6,6,-7);
+            path.quadTo(7,-1,0,1);path.quadTo(-6,0,-6,-5);path.quadTo(-2,-5,0,0);
+            canvas.drawPath(path,paint);
+        }else{
+            paint.setColor(0xffadacf3);
+            path.rewind();
+            path.moveTo(0,-8);path.lineTo(6,-3);path.lineTo(4,6);path.lineTo(-4,6);
+            path.lineTo(-6,-3);path.close();
+            canvas.drawPath(path,paint);
+            canvas.drawLine(-2,1,3,-2,paint);
+            canvas.drawLine(-2,1,1,3,paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        canvas.restore();
     }
 
     private void inventory(Canvas canvas, String[] slots) {
@@ -209,6 +265,11 @@ final class MobileHud {
                 0xff4e3428, 0xff2f241c, BRONZE);
         text(canvas, "Disconnect", logout.x + logout.width / 2f,
                 logout.y + 28, 14, TEXT, Paint.Align.CENTER, true);
+    }
+
+    private void footerButton(Canvas canvas,HudLayout.Box box,String label){
+        panel(canvas,box.x,box.y,box.width,box.height,8,0xff48382a,DARK,BRONZE);
+        text(canvas,label,box.x+box.width/2f,box.y+box.height/2f+5,14,TEXT,Paint.Align.CENTER,true);
     }
 
     void drawMenu(Canvas canvas, int x, int y, String title, String[] labels) {

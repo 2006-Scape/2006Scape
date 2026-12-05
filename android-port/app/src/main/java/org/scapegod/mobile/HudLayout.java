@@ -2,13 +2,16 @@ package org.scapegod.mobile;
 
 /** HUD geometry shared by drawing and touch dispatch. */
 final class HudLayout {
-    enum Tab { MAP, SKILLS, INVENTORY, EQUIPMENT }
+    enum Tab { MAP, SKILLS, INVENTORY, EQUIPMENT, COMBAT, PRAYER, MAGIC, QUESTS }
 
     static final int SIDEBAR_X = 545;
     static final Box MAP = new Box(574, 40, 162, 162);
     static final Box ROTATE = new Box(556, 251, 195, 42);
     static final Box CHAT = new Box(12, 375, 596, 116);
     static final Box LOGOUT = new Box(625, 438, 128, 45);
+    static final Box CHAT_TOGGLE=new Box(625,379,128,46);
+    static final Box CHAT_OPEN=new Box(12,459,142,40);
+    static final Box LOGOUT_CLOSED=new Box(625,459,128,40);
     static final int[] GEAR_IDS = {0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 13};
     static final String[] GEAR_NAMES = {"Head", "Cape", "Neck", "Weapon", "Body", "Shield",
             "Legs", "Hands", "Feet", "Ring", "Ammo"};
@@ -16,7 +19,11 @@ final class HudLayout {
     private static final int[] GEAR_ROWS = {0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3};
 
     static Box tab(int index) {
-        return new Box(550 + index * 52, 305, 49, 52);
+        return new Box(550 + index % 4 * 52, 296 + index / 4 * 32, 49, 31);
+    }
+
+    static Box option(int index) {
+        return new Box(552 + (index % 2) * 104, 42 + (index / 2) * 31, 101, 28);
     }
 
     static Box inventory(int slot) {
