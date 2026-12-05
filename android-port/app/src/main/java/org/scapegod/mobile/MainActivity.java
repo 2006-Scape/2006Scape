@@ -14,9 +14,24 @@ public class MainActivity extends Activity {
  private TerrainPreview terrain; private Bitmap map; private String mapKey="",mapStatus="Waiting for position"; private boolean mapLoading; private int radius=10, rotation=0; private boolean overhead=false;
  private java.util.concurrent.atomic.AtomicBoolean stop;
  private java.util.concurrent.atomic.AtomicReference<int[]> walk=new java.util.concurrent.atomic.AtomicReference<>();
+ private final java.util.concurrent.atomic.AtomicReference<int[]> action=new java.util.concurrent.atomic.AtomicReference<>();
+ private boolean appearanceOpen;
+ private void appearanceDialog(){
+ if(appearanceOpen)return;appearanceOpen=true;
+ LinearLayout form=new LinearLayout(this);form.setOrientation(1);
+ Spinner gender=new Spinner(this);gender.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Male","Female"}));form.addView(gender);
+ String[] labels={"Head","Jaw","Torso","Arms","Hands","Legs","Feet","Hair color","Torso color","Leg color","Foot color","Skin color"};
+ int[][] male={{0,8},{10,17},{18,25},{26,31},{33,34},{36,40},{42,43},{0,11},{0,15},{0,15},{0,5},{0,7}};
+ int[][] female={{45,54},{-1,-1},{56,60},{61,65},{67,68},{70,77},{79,80},{0,11},{0,15},{0,15},{0,5},{0,7}};
+ Spinner[] choices=new Spinner[12];for(int i=0;i<12;i++){TextView label=new TextView(this);label.setText(labels[i]);form.addView(label);choices[i]=new Spinner(this);form.addView(choices[i]);}
+ Runnable fill=()->{int[][] ranges=gender.getSelectedItemPosition()==1?female:male;for(int i=0;i<12;i++){java.util.ArrayList<String> values=new java.util.ArrayList<>();for(int j=ranges[i][0];j<=ranges[i][1];j++)values.add(Integer.toString(j));choices[i].setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,values));}};
+ gender.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> parent,android.view.View v,int pos,long id){fill.run();}public void onNothingSelected(android.widget.AdapterView<?> parent){}});fill.run();
+ ScrollView scroll=new ScrollView(this);scroll.addView(form);
+ AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Character creation").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Confirm",(d,w)->{int[] values=new int[13];values[0]=gender.getSelectedItemPosition();for(int i=0;i<12;i++)values[i+1]=Integer.parseInt(choices[i].getSelectedItem().toString());action.set(values);}).create();dialog.setOnDismissListener(d->appearanceOpen=false);dialog.show();
+ }
  private void walkTap(int sx,int sy){if(!overhead||mapLoading||map==null||sx<104||sx>=444||sy<18||sy>=358)return;java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));int n=radius*2+1,dx=(int)((sx-104)*n/340f)-radius,dy=radius-(int)((sy-18)*n/340f);if(dx==0&&dy==0)return;walk.set(new int[]{x+Integer.signum(dx),y+Integer.signum(dy),p});}
  public void onCreate(Bundle b){super.onCreate(b);view=new GameSurface(this);setContentView(view);
- view.setInput(new GameSurface.Input(){public void pointer(int a,int x,int y,int button){if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&x>=545&&y>=270&&y<365){if(y<315)rotation=(rotation+1)&3;else overhead=!overhead;refreshMap();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&y>=430){if(stop!=null)stop.set(true);return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")){walkTap(x,y);return;}if(a==MotionEvent.ACTION_UP&&button==1&&assets!=null&&y>=275&&y<=345){if(x>=215&&x<382)showLogin(true);else if(x>=382&&x<=550)showLogin(false);}}public void zoom(float f){if(checking&&status.startsWith("WORLD:")){radius=Math.max(8,Math.min(32,Math.round(radius/f)));refreshMap();}}});
+ view.setInput(new GameSurface.Input(){public void pointer(int a,int x,int y,int button){if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI 3559")&&y<430){appearanceDialog();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&x>=545&&y>=270&&y<365){if(y<315)rotation=(rotation+1)&3;else overhead=!overhead;refreshMap();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&y>=430){if(stop!=null)stop.set(true);return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")){walkTap(x,y);return;}if(a==MotionEvent.ACTION_UP&&button==1&&assets!=null&&y>=275&&y<=345){if(x>=215&&x<382)showLogin(true);else if(x>=382&&x<=550)showLogin(false);}}public void zoom(float f){if(checking&&status.startsWith("WORLD:")){radius=Math.max(8,Math.min(32,Math.round(radius/f)));refreshMap();}}});
  render();
  new Thread(()->{try{CacheProbe.inspect(this);TitleAssets a=TitleAssets.load(this);runOnUiThread(()->{assets=a;status="Choose New User or Existing User";render();});}catch(Exception e){runOnUiThread(()->{status="Asset error: "+e.toString();render();});}}).start();}
  private EditText field(LinearLayout form,String hint,int type,String value){EditText e=new EditText(this);e.setHint(hint);e.setInputType(type);e.setSingleLine(true);e.setText(value);form.addView(e);return e;}
@@ -39,8 +54,8 @@ public class MainActivity extends Activity {
  }));dialog.show();
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
- walk.set(null);stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
- new Thread(()->{try{AccountLogin.session(host,username,password,message->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;refreshMap();render();}}),token,walk);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
+ walk.set(null);action.set(null);stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
+ new Thread(()->{try{AccountLogin.session(host,username,password,message->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;refreshMap();render();}}),token,walk,action);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
  @Override protected void onDestroy(){if(stop!=null)stop.set(true);super.onDestroy();}
  private void refreshMap(){
  if(!checking||mapLoading)return;
@@ -57,7 +72,7 @@ public class MainActivity extends Activity {
  c.drawColor(0xff242019);p.setColor(0xff40392c);c.drawRect(12,12,535,365,p);c.drawRect(545,12,753,365,p);c.drawRect(12,375,753,430,p);
  if(map!=null){p.setFilterBitmap(false);c.drawBitmap(map,null,overhead?new RectF(104,18,444,358):new RectF(14,14,533,364),p);if(overhead){p.setColor(Color.YELLOW);c.drawCircle(274,188,4,p);}}p.setColor(0xffe8cf91);p.setTextSize(17);c.drawText("Scapegod",20,40,p);
  p.setTextSize(17);int line=105;for(String part:status.substring(6).split(" \\| ")){c.drawText(part,552,line,p);line+=27;}
- p.setTextSize(15);c.drawText(mapStatus,20,397,p);c.drawText("Server session active",558,45,p);c.drawText("Terrain preview",558,75,p);p.setColor(0xff65543a);c.drawRect(552,270,745,310,p);c.drawRect(552,320,745,360,p);p.setColor(0xffe8cf91);c.drawText("Rotate camera",563,295,p);c.drawText("Toggle map / 3D",563,345,p);c.drawText(overhead?"Tap map to request one walking step":"Toggle map to test walking; pinch to zoom",20,420,p);
+ p.setTextSize(15);c.drawText(mapStatus,20,397,p);c.drawText("Server session active",558,45,p);c.drawText("Terrain preview",558,75,p);p.setColor(0xff65543a);c.drawRect(552,270,745,310,p);c.drawRect(552,320,745,360,p);p.setColor(0xffe8cf91);c.drawText("Rotate camera",563,295,p);c.drawText("Toggle map / 3D",563,345,p);c.drawText(status.endsWith("UI 3559")?"Tap world to customize your character":overhead?"Tap map to request one walking step":"Toggle map to test walking; pinch to zoom",20,420,p);
  }else if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
  c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.save();c.translate(765,0);c.scale(-1,1);c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.restore();
  c.drawBitmap(assets.box,(765-assets.box.getWidth())/2f,180,p);
