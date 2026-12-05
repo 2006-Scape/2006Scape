@@ -91,7 +91,7 @@ public class Walking implements PacketType {
 		if (player.isBanking) {
 			player.isBanking = false;
 		}
-		if (player.canWalkTutorial == false && player.tutorialProgress < 36) {
+		if (Constants.TUTORIAL_ISLAND && player.canWalkTutorial == false && player.tutorialProgress < 36) {
 			diagnose(player, "tutorial movement locked");
 			return;
 		}
