@@ -127,6 +127,7 @@ public class PrivateMessaging implements PacketType {
 					break;
 				}
 			}
+			player.getPacketSender().sendIgnoreList();
 			break;
 
 		case CHANGE_PM_STATUS:
@@ -151,6 +152,7 @@ public class PrivateMessaging implements PacketType {
 					break;
 				}
 			}
+			player.getPacketSender().sendIgnoreList();
 			break;
 
 		}

@@ -529,6 +529,20 @@ public class PacketSender {
 		return this;
 	}
 
+	public void sendIgnoreList() {
+		if (player.getOutStream() == null) {
+			return;
+		}
+		player.getOutStream().createFrameVarSizeWord(214);
+		for (long ignored : player.ignores) {
+			if (ignored != 0) {
+				player.getOutStream().writeQWord(ignored);
+			}
+		}
+		player.getOutStream().endFrameVarSizeWord();
+		player.flushOutStream();
+	}
+
 	public PacketSender loadPM(long playerName, int world) {
 		// synchronized(c) {
 		if (player.getOutStream() != null && player != null) {

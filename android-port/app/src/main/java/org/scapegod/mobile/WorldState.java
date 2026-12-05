@@ -3,6 +3,7 @@ final class WorldState {
  int baseX=-1,baseY=-1,x=-1,y=-1,plane=-1;
  int[] inv=new int[28], invQty=new int[28], equip=new int[14], equipQty=new int[14]; boolean invReady,equipReady;
  final LiveWorld live=new LiveWorld();
+ final ServerUi widgets=new ServerUi();
  private LiveWorld.Entity local=new LiveWorld.Entity(LiveWorld.PLAYER,-1);
  int[] levels=new int[25];
  static int u(byte[] a,int i){return a[i]&255;}
@@ -20,16 +21,22 @@ final class WorldState {
  // Preserve the current world when a delta is malformed.
  }
  }
- Actor actor(){return new Actor(local.appearance,local.motion,local.animation,local.delay,local.revision,live.snapshot(),local.copy());}
+ Actor actor(){return new Actor(local.appearance,local.motion,local.animation,local.delay,local.revision,live.snapshot(),local.copy(),widgets.snapshot(),levels.clone());}
  static final class Actor {
  final PlayerAppearance appearance;
  final int motion,animation,delay,revision;
  final LiveWorld.Snapshot world;
  final LiveWorld.Entity local;
+ final ServerUi.Snapshot widgets;
+ final int[] skills;
  Actor(PlayerAppearance appearance,int motion,int animation,int delay,int revision){
- this(appearance,motion,animation,delay,revision,null,null);
+ this(appearance,motion,animation,delay,revision,null,null,null,new int[0]);
  }
  Actor(PlayerAppearance appearance,int motion,int animation,int delay,int revision,LiveWorld.Snapshot world,LiveWorld.Entity local){
+ this(appearance,motion,animation,delay,revision,world,local,null,new int[0]);
+ }
+ Actor(PlayerAppearance appearance,int motion,int animation,int delay,int revision,LiveWorld.Snapshot world,LiveWorld.Entity local,ServerUi.Snapshot widgets,int[] skills){
+ this.widgets=widgets;this.skills=skills;
  this.appearance=appearance;this.motion=motion;this.animation=animation;this.delay=delay;this.revision=revision;
  this.world=world;this.local=local;
  }
@@ -53,6 +60,7 @@ final class WorldState {
  local=next;
  }
 
+ boolean running(){return live.config(173)==1;}
  boolean accepts(WorldAction action){
  if(action.opcode==WorldAction.BUTTON)return action.id>=0&&action.id/1000<=255&&action.id%1000<=255;
  if(action.plane!=plane||baseX<0||baseY<0||x<0||y<0)return false;

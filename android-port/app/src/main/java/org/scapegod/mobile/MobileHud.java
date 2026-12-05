@@ -34,6 +34,10 @@ final class MobileHud {
             "Crafting", "Smithing", "Mining", "Herblore", "Agility", "Thieving", "Slayer",
             "Farming", "Runecraft"};
 
+    static String skillName(int skill){
+        return skill>=0&&skill<SKILLS.length?SKILLS[skill]:"Skill";
+    }
+
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -47,7 +51,10 @@ final class MobileHud {
               boolean overhead, String movement, String instruction, String sceneError,
               ArrayDeque<String> messages, String[] dialogue, boolean collapsed, String[] options) {
         panel(canvas, 547, 5, 214, 292, 12, 0xff3a3024, DARK, BRONZE);
-        text(canvas, TITLES[tab.ordinal()], 654, 29, 19, TEXT, Paint.Align.CENTER, true);
+        text(canvas,TITLES[tab.ordinal()],628,29,19,TEXT,Paint.Align.CENTER,true);
+        HudLayout.Box more=HudLayout.MORE;
+        panel(canvas,more.x,more.y,more.width,more.height,7,0xff44392b,DARK,BRONZE);
+        text(canvas,"More",735,27,13,TEXT,Paint.Align.CENTER,true);
         switch (tab) {
             case MAP:
                 map(canvas, minimap, overhead, field(status, "HP "), movement);

@@ -1019,6 +1019,7 @@ public class PlayerAssistant {
 	 */
 	public void logIntoPM() {
 		player.getPacketSender().setPrivateMessaging(2);
+		player.getPacketSender().sendIgnoreList();
 		for (Player p : PlayerHandler.players) {
 			if (p != null && p.isActive) {
 				Client o = (Client) p;
