@@ -5,7 +5,7 @@ import java.io.*;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
 final class TerrainPreview {
- final Map<Integer,Integer> objectIndex=new HashMap<>(); final Map<Integer,List<Placement>> objects=new HashMap<>(); final File dir; final Map<Integer,Integer> index=new HashMap<>(); final Map<Integer,int[][][]> regions=new HashMap<>(); final int[] colors; final Map<Integer,int[][][]> heights=new HashMap<>();
+ final Map<Integer,Integer> objectIndex=new HashMap<>(); final Map<Integer,List<Placement>> objects=new HashMap<>(); WorldMeshes meshes; final File dir; final Map<Integer,Integer> index=new HashMap<>(); final Map<Integer,int[][][]> regions=new HashMap<>(); final int[] colors; final Map<Integer,int[][][]> heights=new HashMap<>();
  TerrainPreview(Context c)throws IOException{
  dir=new File(c.getFilesDir(),"cache");
  try(RandomAccessFile dat=open("dat");RandomAccessFile idx=open("idx0")){
@@ -54,12 +54,13 @@ final class TerrainPreview {
  for(int rx=(x-n)>>6;rx<=(x+n)>>6;rx++)for(int ry=(y-n)>>6;ry<=(y+n)>>6;ry++)for(Placement o:placements(rx,ry))if(o.p==p&&Math.abs(o.x-x)<=n&&Math.abs(o.y-y)<=n)visible.add(o);
  final int inv=(4-rotation)&3;
  visible.sort((a,b)->Integer.compare(rotX(b.x-x,b.y-y,inv)+rotY(b.x-x,b.y-y,inv),rotX(a.x-x,a.y-y,inv)+rotY(a.x-x,a.y-y,inv)));
- for(Placement o:visible){int u=rotX(o.x-x,o.y-y,inv),v=rotY(o.x-x,o.y-y,inv);float sx=260+(u-v)*scale*.65f,sy=175-(u+v)*scale*.32f-(height(o.x,o.y,p)-base)*scale/128f;
+ if(meshes==null)meshes=new WorldMeshes(this);List<WorldMeshes.Face> faces=new ArrayList<>();int rendered=0;
+ for(Placement o:visible){if(meshes.append(faces,o,x,y,rotation,base,scale)){rendered++;continue;}int u=rotX(o.x-x,o.y-y,inv),v=rotY(o.x-x,o.y-y,inv);float sx=260+(u-v)*scale*.65f,sy=175-(u+v)*scale*.32f-(height(o.x,o.y,p)-base)*scale/128f;
  if(o.type<=3){int dir=(o.rot-rotation)&3;float dx=(dir==0||dir==2?1:-1)*scale*.65f,dy=(dir==0||dir==2?-1:1)*scale*.32f;paint.setColor(0xff91877a);Path wall=new Path();wall.moveTo(sx,sy);wall.lineTo(sx+dx,sy+dy);wall.lineTo(sx+dx,sy+dy-scale*1.4f);wall.lineTo(sx,sy-scale*1.4f);wall.close();c.drawPath(wall,paint);}
  else if(o.type>=9&&o.type<=21){paint.setColor(0xff72604a);c.drawRect(sx-scale*.23f,sy-scale*.8f,sx+scale*.23f,sy,paint);paint.setColor(0xffa49473);c.drawOval(sx-scale*.35f,sy-scale, sx+scale*.35f,sy-scale*.55f,paint);}
  else if(o.type==22){paint.setColor(0xffb8ad80);c.drawCircle(sx,sy,Math.max(1,scale*.12f),paint);}
  }
- paint.setColor(0xffe8cf91);paint.setTextSize(12);c.drawText("Object placement proxies: "+visible.size(),8,340,paint);
+ WorldMeshes.draw(c,paint,faces);paint.setColor(0xffe8cf91);paint.setTextSize(12);c.drawText("Original meshes: "+rendered+" / "+visible.size()+" | Faces: "+faces.size(),8,340,paint);
  }
  Bitmap scene(int x,int y,int p,int radius,int rotation)throws IOException{
  int n=Math.min(radius,18),base=height(x,y,p);Bitmap b=Bitmap.createBitmap(520,350,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(0xff202b30);Paint paint=new Paint(1);float scale=220f/(n+1);int loaded=0;
