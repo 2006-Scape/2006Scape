@@ -5,14 +5,14 @@ import java.io.*;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
 final class TerrainPreview {
- final File dir; final Map<Integer,Integer> index=new HashMap<>(); final Map<Integer,int[][][]> regions=new HashMap<>(); final int[] colors; final Map<Integer,int[][][]> heights=new HashMap<>();
+ final Map<Integer,Integer> objectIndex=new HashMap<>(); final Map<Integer,List<Placement>> objects=new HashMap<>(); final File dir; final Map<Integer,Integer> index=new HashMap<>(); final Map<Integer,int[][][]> regions=new HashMap<>(); final int[] colors; final Map<Integer,int[][][]> heights=new HashMap<>();
  TerrainPreview(Context c)throws IOException{
  dir=new File(c.getFilesDir(),"cache");
  try(RandomAccessFile dat=open("dat");RandomAccessFile idx=open("idx0")){
  Decompressor d=new Decompressor(dat,idx,1);
  byte[] map=new StreamLoader(d.decompress(5)).getDataForName("map_index");
  DataInputStream m=new DataInputStream(new ByteArrayInputStream(map));
- while(m.available()>=7){int key=m.readUnsignedShort();index.put(key,m.readUnsignedShort());m.readUnsignedShort();m.readUnsignedByte();}
+ while(m.available()>=7){int key=m.readUnsignedShort();index.put(key,m.readUnsignedShort());objectIndex.put(key,m.readUnsignedShort());m.readUnsignedByte();}
  DataInputStream f=new DataInputStream(new ByteArrayInputStream(new StreamLoader(d.decompress(2)).getDataForName("flo.dat")));
  colors=new int[f.readUnsignedShort()+1];
  for(int i=1;i<colors.length;i++){colors[i]=0xff555555;for(;;){int op=f.readUnsignedByte();if(op==0)break;if(op==1)colors[i]=0xff000000|f.readUnsignedByte()<<16|f.readUnsignedByte()<<8|f.readUnsignedByte();else if(op==2)f.readUnsignedByte();else if(op==6){while(f.readUnsignedByte()!=10){}}else if(op==7){f.readUnsignedByte();f.readUnsignedByte();f.readUnsignedByte();}else if(op!=3&&op!=5)throw new IOException("Unknown floor opcode "+op);}}
@@ -37,10 +37,34 @@ final class TerrainPreview {
  static int interp(int x,int y,int s){int a=x/s,b=y/s;return mix(mix(smooth(a,b),smooth(a+1,b),x&(s-1),s),mix(smooth(a,b+1),smooth(a+1,b+1),x&(s-1),s),y&(s-1),s);}
  static int noise(int x,int y){return Math.max(10,Math.min(60,(int)((interp(x+45365,y+0x16713,4)-128+((interp(x+10294,y+37821,2)-128)>>1)+((interp(x,y,1)-128)>>2))*0.3)+35));}
  int height(int x,int y,int p)throws IOException{region(x>>6,y>>6);int[][][] h=heights.get((x>>6<<8)|(y>>6));return h==null?0:h[p][x&63][y&63];}
+ static final class Placement {int id,x,y,p,type,rot; Placement(int id,int x,int y,int p,int type,int rot){this.id=id;this.x=x;this.y=y;this.p=p;this.type=type;this.rot=rot;}}
+ static int smart(DataInputStream in)throws IOException{in.mark(2);int a=in.readUnsignedByte();if(a<128)return a;in.reset();return in.readUnsignedShort()-32768;}
+ List<Placement> placements(int rx,int ry)throws IOException{
+ int key=(rx<<8)|ry;if(objects.containsKey(key))return objects.get(key);
+ List<Placement> list=new ArrayList<>();Integer file=objectIndex.get(key);
+ if(file!=null&&file!=65535)try(RandomAccessFile dat=open("dat");RandomAccessFile idx=open("idx4")){
+ byte[] raw=new Decompressor(dat,idx,5).decompress(file);
+ if(raw!=null)try(DataInputStream in=new DataInputStream(new BufferedInputStream(new GZIPInputStream(new ByteArrayInputStream(raw))))){
+ int id=-1;for(int delta;(delta=smart(in))!=0;){id+=delta;int pos=0;for(int step;(step=smart(in))!=0;){pos+=step-1;int info=in.readUnsignedByte();list.add(new Placement(id,rx*64+((pos>>6)&63),ry*64+(pos&63),pos>>12,info>>2,info&3));}}
+ }}
+ if(objects.size()>=16)objects.clear();objects.put(key,list);return list;
+ }
+ void drawObjects(Canvas c,Paint paint,int x,int y,int p,int n,int rotation,int base,float scale)throws IOException{
+ List<Placement> visible=new ArrayList<>();
+ for(int rx=(x-n)>>6;rx<=(x+n)>>6;rx++)for(int ry=(y-n)>>6;ry<=(y+n)>>6;ry++)for(Placement o:placements(rx,ry))if(o.p==p&&Math.abs(o.x-x)<=n&&Math.abs(o.y-y)<=n)visible.add(o);
+ final int inv=(4-rotation)&3;
+ visible.sort((a,b)->Integer.compare(rotX(b.x-x,b.y-y,inv)+rotY(b.x-x,b.y-y,inv),rotX(a.x-x,a.y-y,inv)+rotY(a.x-x,a.y-y,inv)));
+ for(Placement o:visible){int u=rotX(o.x-x,o.y-y,inv),v=rotY(o.x-x,o.y-y,inv);float sx=260+(u-v)*scale*.65f,sy=175-(u+v)*scale*.32f-(height(o.x,o.y,p)-base)*scale/128f;
+ if(o.type<=3){int dir=(o.rot-rotation)&3;float dx=(dir==0||dir==2?1:-1)*scale*.65f,dy=(dir==0||dir==2?-1:1)*scale*.32f;paint.setColor(0xff91877a);Path wall=new Path();wall.moveTo(sx,sy);wall.lineTo(sx+dx,sy+dy);wall.lineTo(sx+dx,sy+dy-scale*1.4f);wall.lineTo(sx,sy-scale*1.4f);wall.close();c.drawPath(wall,paint);}
+ else if(o.type>=9&&o.type<=21){paint.setColor(0xff72604a);c.drawRect(sx-scale*.23f,sy-scale*.8f,sx+scale*.23f,sy,paint);paint.setColor(0xffa49473);c.drawOval(sx-scale*.35f,sy-scale, sx+scale*.35f,sy-scale*.55f,paint);}
+ else if(o.type==22){paint.setColor(0xffb8ad80);c.drawCircle(sx,sy,Math.max(1,scale*.12f),paint);}
+ }
+ paint.setColor(0xffe8cf91);paint.setTextSize(12);c.drawText("Object placement proxies: "+visible.size(),8,340,paint);
+ }
  Bitmap scene(int x,int y,int p,int radius,int rotation)throws IOException{
  int n=Math.min(radius,18),base=height(x,y,p);Bitmap b=Bitmap.createBitmap(520,350,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(0xff202b30);Paint paint=new Paint(1);float scale=220f/(n+1);int loaded=0;
  for(int depth=2*n;depth>=-2*n;depth--)for(int u=-n;u<=n;u++){int v=depth-u;if(v< -n||v>n)continue;int wx=x+rotX(u,v,rotation),wy=y+rotY(u,v,rotation);int[][][] reg=region(wx>>6,wy>>6);if(reg==null)continue;loaded++;int col=reg[p][wx&63][wy&63];Path path=new Path();int[] du={0,1,1,0},dv={0,0,1,1};for(int k=0;k<4;k++){int a=u+du[k],z=v+dv[k];int h=height(x+rotX(a,z,rotation),y+rotY(a,z,rotation),p);float sx=260+(a-z)*scale*.65f,sy=175-(a+z)*scale*.32f-(h-base)*scale/128f;if(k==0)path.moveTo(sx,sy);else path.lineTo(sx,sy);}path.close();int shade=Math.max(65,Math.min(120,100+(height(wx+1,wy,p)-height(wx,wy,p))/4));paint.setColor(Color.rgb(Math.min(255,Color.red(col)*shade/100),Math.min(255,Color.green(col)*shade/100),Math.min(255,Color.blue(col)*shade/100)));c.drawPath(path,paint);}
- if(loaded==0)throw new IOException("No terrain");paint.setColor(Color.YELLOW);c.drawCircle(260,175,4,paint);return b;
+ if(loaded==0)throw new IOException("No terrain");drawObjects(c,paint,x,y,p,n,rotation,base,scale);paint.setColor(Color.YELLOW);c.drawCircle(260,175,4,paint);return b;
  }
  static int rotX(int u,int v,int r){switch(r&3){case 1:return -v;case 2:return -u;case 3:return v;default:return u;}}
  static int rotY(int u,int v,int r){switch(r&3){case 1:return u;case 2:return -v;case 3:return -u;default:return v;}}
