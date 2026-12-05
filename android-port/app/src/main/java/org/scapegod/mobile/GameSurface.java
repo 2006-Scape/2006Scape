@@ -118,15 +118,22 @@ public final class GameSurface extends View {
         if (input != null) input.viewportChanged();
     }
 
+    private float renderScale=1;
+
+    void setRenderScale(float scale){
+        renderScale=scale;
+        if(input!=null)input.viewportChanged();
+    }
+
     int sceneWidth() {
         // Keep CPU rasterization at a bounded resolution while following the device aspect ratio.
         float factor = Math.min(1f, Math.min(960f / viewport.width(), 350f / viewport.height()));
-        return Math.max(1, Math.round(viewport.width() * factor));
+        return Math.max(1, Math.round(viewport.width() * factor * renderScale));
     }
 
     int sceneHeight() {
         float factor = Math.min(1f, Math.min(960f / viewport.width(), 350f / viewport.height()));
-        return Math.max(1, Math.round(viewport.height() * factor));
+        return Math.max(1, Math.round(viewport.height() * factor * renderScale));
     }
 
     @Override protected void onDraw(Canvas canvas) {

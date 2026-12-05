@@ -8,16 +8,19 @@ final class WorldInterfaces {
     static final int[] PRAYER={21233,21234,21235,70080,70082,21236,21237,21238,21239,
             21240,21241,70084,70086,21242,21243,21244,21245,21246,21247,70088,70090,
             2171,2172,2173,70092,70094};
+    static final int[] PRAYER_LEVEL={1,4,7,8,9,10,13,16,19,22,25,26,27,28,31,34,37,40,43,44,45,46,49,52,60,70};
+    static final int[] PRAYER_GLOW={83,84,85,601,602,86,87,88,89,90,91,603,604,92,93,94,95,96,97,605,606,98,99,100,607,608};
     static final String[] PRAYER_NAMES={"Thick Skin","Burst of Strength","Clarity of Thought",
             "Sharp Eye","Mystic Will","Rock Skin","Superhuman Strength","Improved Reflexes",
-            "Hawk Eye","Mystic Lore","Protect Item","Eagle Eye","Mystic Might","Steel Skin",
+            "Rapid Restore","Rapid Heal","Protect Item","Hawk Eye","Mystic Lore","Steel Skin",
             "Ultimate Strength","Incredible Reflexes","Protect from Magic","Protect from Missiles",
-            "Protect from Melee","Precision Range","Precision Magic","Retribution","Redemption",
+            "Protect from Melee","Eagle Eye","Mystic Might","Retribution","Redemption",
             "Smite","Chivalry","Piety"};
-    static final int[] SPELL={1152,1154,1156,1158,1160,1163,1166,1169,1172,1175,1177,1181,1183,1185,1188,1189};
-    static final String[] SPELL_NAMES={"Wind Strike","Water Strike","Earth Strike","Fire Strike",
-            "Wind Bolt","Water Bolt","Earth Bolt","Fire Bolt","Wind Blast","Water Blast",
-            "Earth Blast","Fire Blast","Wind Wave","Water Wave","Earth Wave","Fire Wave"};
+    static final int[][] SPECIAL={
+        {4151,48023,12335},{859,29113,7561},{861,29113,7561},{4587,29163,7611},
+        {1377,29063,7511},{4153,29038,7486},{1249,29238,7686},{1215,29138,7586},
+        {1231,29138,7586},{5680,29138,7586},{5698,29138,7586},{1305,29138,7586},{1434,29188,7636}
+    };
     // Quest journal buttons and labels exposed by the server quest table.
     static final int[][] QUEST={
         {28164,7332},

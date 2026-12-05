@@ -87,6 +87,8 @@ final class LiveWorld {
     private final Map<Integer,String> labels = new LinkedHashMap<>();
     private int zoneX, zoneY, objectRevision, localIndex = -1;
 
+    int config(int id){return settings.getOrDefault(id,0);}
+
     Snapshot snapshot() {
         List<Entity> entities = new ArrayList<>(npcs.size() + players.size());
         entities.addAll(npcs.values());
@@ -99,6 +101,8 @@ final class LiveWorld {
         switch(action.opcode) {
             case 155: case 17: case 21: case 72: case 131:
                 return npcs.containsKey(action.id);
+            case 39: case 73: case 249:
+            case 139:
             case 128:
                 return players.containsKey(action.id);
             case 236:

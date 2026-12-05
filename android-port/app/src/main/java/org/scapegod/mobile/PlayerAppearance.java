@@ -2,7 +2,7 @@ package org.scapegod.mobile;
 
 /** Immutable local appearance and movement sequences from the player update block. */
 final class PlayerAppearance {
-    final int gender;
+    final int gender, prayerIcon, skullIcon;
     final String name;
     final int npcId;
     final int[] parts = new int[12];
@@ -14,7 +14,8 @@ final class PlayerAppearance {
     PlayerAppearance(byte[] data) {
         Stream stream = new Stream(data);
         gender = stream.readUnsignedByte();
-        stream.readUnsignedWord(); // Head and skull icons.
+        prayerIcon=stream.readSignedByte();
+        skullIcon=stream.readSignedByte();
         int morph = -1;
         for (int i = 0; i < parts.length; i++) {
             int prefix = stream.readUnsignedByte();

@@ -32,6 +32,7 @@ final class DialogueProtocol {
     }
 
     static boolean isDialogue(int id) {return textFields(id).length>0;}
+    static boolean blocksWorld(int id) {return id!=-1&&id!=6179;}
     static boolean hasOptions(int id) {return id==2459||id==2469||id==2480||id==2492;}
     static boolean option(int id,int component) {
         if(!hasOptions(id))return false;

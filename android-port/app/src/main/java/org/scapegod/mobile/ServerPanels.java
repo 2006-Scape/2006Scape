@@ -1,0 +1,244 @@
+package org.scapegod.mobile;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.text.InputType;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.IntFunction;
+
+/** Touch controls for bank, shop and trade widgets driven by the server. */
+final class ServerPanels {
+    private final Activity activity;
+    private final IntFunction<String> itemName;
+    private final Consumer<PanelAction> send;
+    private final Runnable close;
+    private AlertDialog dialog;
+    private int panel=-1,amountRevision;
+    private ServerUi.Snapshot snapshot;
+    private Map<Integer,String> labels;
+    private ArrayAdapter<String> adapter;
+    private final List<Runnable> actions=new ArrayList<>();
+    private List<String> previous=new ArrayList<>();
+
+    ServerPanels(Activity activity,IntFunction<String> itemName,Consumer<PanelAction> send,Runnable close){
+        this.activity=activity;this.itemName=itemName;this.send=send;this.close=close;
+    }
+
+    void update(int id,ServerUi.Snapshot incoming,Map<Integer,String> strings){
+        if(incoming==null)return;
+        snapshot=incoming;
+        labels=strings;
+        if(!ServerUi.panel(id)){
+            dismiss();
+            panel=-1;
+        }else{
+            if(panel!=id){
+                dismiss();
+                panel=id;
+                open();
+            }
+            if(adapter!=null)rows();
+        }
+        if(incoming.amountRevision!=amountRevision){
+            amountRevision=incoming.amountRevision;
+            if(ServerUi.panel(id)&&dialog!=null&&dialog.isShowing())promptAmount(id);
+        }
+    }
+
+    void reset(){
+        dismiss();
+        panel=-1;
+        amountRevision=0;
+    }
+
+    private void open(){
+        adapter=new ArrayAdapter<>(activity,android.R.layout.simple_list_item_1,new ArrayList<>());
+        dialog=new AlertDialog.Builder(activity).setTitle(title())
+                .setSingleChoiceItems(adapter,-1,(window,index)->{
+                    if(index<actions.size()&&actions.get(index)!=null)actions.get(index).run();
+                }).setNegativeButton("Close",(window,which)->close.run())
+                .setOnCancelListener(window->close.run()).create();
+        rows();
+        dialog.show();
+    }
+
+    private void dismiss(){
+        if(dialog!=null)dialog.dismiss();
+        dialog=null;
+        adapter=null;
+        previous=new ArrayList<>();
+    }
+
+    private String title(){
+        switch(panel){
+            case ServerUi.BANK:return text(5383,"Bank");
+            case ServerUi.PIN:return "Bank PIN";
+            case ServerUi.PIN_SETTINGS:return "Bank PIN settings";
+            case ServerUi.SHOP:return text(3901,"Shop");
+            case ServerUi.TRADE:return "Trade offer";
+            case ServerUi.TRADE_CONFIRM:return "Confirm trade";
+            case ServerUi.EQUIPMENT_STATS:return "Equipment bonuses";
+            case 1908:return "Wilderness warning";
+            case 12140:return "Quest complete";
+            case ServerUi.SMITHING:return "Smithing";
+            case 4465:return "Deposit box";
+            default:return "";
+        }
+    }
+
+    private void rows(){
+        List<String> current=new ArrayList<>();
+        actions.clear();
+        switch(panel){
+            case ServerUi.BANK:
+                addButton(current,"Withdraw as items",21011);
+                addButton(current,"Withdraw as notes",21010);
+                items(current,"Inventory · deposit",ServerUi.BANK_PACK);
+                items(current,"Bank · withdraw",ServerUi.BANK_ITEMS);
+                break;
+            case ServerUi.SMITHING:
+                for(int column=1119;column<=1123;column++)smithing(current,column);
+                break;
+            case 4465:
+                items(current,"Inventory · deposit",ServerUi.DEPOSIT_PACK);break;
+            case ServerUi.SHOP:
+                items(current,"Stock · buy",ServerUi.SHOP_ITEMS);
+                items(current,"Inventory · sell",ServerUi.SHOP_PACK);
+                break;
+            case ServerUi.PIN:
+                add(current,text(15313,"Waiting for keypad…"),null);
+                for(int i=0;i<ServerUi.PIN_LABELS.length;i++){
+                    String digit=text(ServerUi.PIN_LABELS[i],"");
+                    if(digit.length()==1&&Character.isDigit(digit.charAt(0)))addButton(current,digit,58025+i);
+                }
+                break;
+            case ServerUi.PIN_SETTINGS:
+                add(current,text(15105,"Bank PIN status"),null);
+                addButton(current,text(15078,"Manage PIN"),58230);
+                break;
+            case ServerUi.TRADE:
+                add(current,text(3417,"Trading"),null);
+                add(current,text(3431,"Review both offers before accepting."),null);
+                addButton(current,"Accept offer",13092);
+                items(current,"Your offer",ServerUi.TRADE_OFFER);
+                items(current,"Other player’s offer",ServerUi.TRADE_OTHER);
+                items(current,"Inventory · offer",ServerUi.TRADE_PACK);
+                break;
+            case ServerUi.TRADE_CONFIRM:
+                add(current,text(3535,"Review the final offer."),null);
+                add(current,"You give",null);
+                for(String line:text(3557,"Nothing").split("\\n|\\\\n"))add(current,line,null);
+                add(current,"You receive",null);
+                for(String line:text(3558,"Nothing").split("\\n|\\\\n"))add(current,line,null);
+                addButton(current,"Confirm trade",13218);
+                break;
+            case ServerUi.EQUIPMENT_STATS:
+                for(int i=1675;i<=1688;i++){
+                    String bonus=text(i,"");
+                    if(!bonus.isEmpty())add(current,bonus,null);
+                }
+                break;
+            case 1908:
+                add(current,text(6940,"Warning"),null);
+                add(current,"Other players can attack you in the Wilderness.",null);
+                add(current,"Close this warning to continue.",null);
+                break;
+            case 12140:
+                add(current,text(12144,"Quest completed"),null);
+                add(current,"Quest points: "+text(12147,"—"),null);
+                for(int i=12150;i<=12155;i++){
+                    String line=text(i,"");
+                    if(!line.isEmpty())add(current,line,null);
+                }
+                break;
+            default:break;
+        }
+        if(!current.equals(previous)){
+            previous=current;
+            adapter.setNotifyOnChange(false);
+            adapter.clear();
+            adapter.addAll(current);
+            adapter.notifyDataSetChanged();
+        }
+    }
+
+    private void smithing(List<String> rows,int column){
+        ServerUi.Stack[] products=snapshot.items(column);
+        for(int slot=0;slot<products.length;slot++){
+            ServerUi.Stack item=products[slot];
+            if(item==null)continue;
+            int row=slot;
+            add(rows,itemName.apply(item.id),()->new AlertDialog.Builder(activity).setTitle(itemName.apply(item.id))
+                    .setItems(new String[]{"Make 1","Make 5","Make 10"},(dialog,choice)->
+                       send.accept(PanelAction.item(new int[]{145,117,43}[choice],ServerUi.SMITHING,column,row,item.id)))
+                    .setNegativeButton("Cancel",null).show());
+        }
+    }
+
+    private void items(List<String> rows,String heading,int widget){
+        add(rows,heading,null);
+        ServerUi.Stack[] stock=snapshot.items(widget);
+        boolean empty=true;
+        for(int i=0;i<stock.length;i++){
+            ServerUi.Stack item=stock[i];
+            if(item==null || (item.quantity==0&&widget!=ServerUi.SHOP_ITEMS))continue;
+            empty=false;
+            final int slot=i;
+            add(rows,itemName.apply(item.id)+" × "+item.quantity,
+                    widget==ServerUi.TRADE_OTHER?null:()->itemMenu(widget,slot,item));
+        }
+        if(empty)add(rows,"Empty",null);
+    }
+
+    private void itemMenu(int widget,int slot,ServerUi.Stack item){
+        int[] opcodes={145,117,43,129,135};
+        String operation=widget==ServerUi.BANK_ITEMS?"Withdraw":
+                widget==ServerUi.SHOP_ITEMS?"Buy":widget==ServerUi.SHOP_PACK?"Sell":
+                widget==ServerUi.TRADE_OFFER?"Remove":widget==ServerUi.TRADE_PACK?"Offer":"Deposit";
+        String[] choices={operation+" 1",operation+" 5",operation+" 10",operation+" all",operation+" X"};
+        if(widget==ServerUi.SHOP_ITEMS||widget==ServerUi.SHOP_PACK){
+            choices[0]="Check price";
+            choices[1]=operation+" 1";
+        }
+        new AlertDialog.Builder(activity).setTitle(itemName.apply(item.id))
+                .setItems(choices,(window,index)->send.accept(PanelAction.item(opcodes[index],panel,widget,slot,item.id)))
+                .setNegativeButton("Cancel",null).show();
+    }
+
+    private void promptAmount(int id){
+        EditText amount=new EditText(activity);
+        amount.setInputType(InputType.TYPE_CLASS_NUMBER);
+        amount.setSingleLine();
+        AlertDialog prompt=new AlertDialog.Builder(activity).setTitle("Enter amount").setView(amount)
+                .setNegativeButton("Cancel",null).setPositiveButton("Confirm",null).create();
+        prompt.setOnShowListener(ignored->prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
+            try{
+                int number=Integer.parseInt(amount.getText().toString());
+                if(number<=0)throw new NumberFormatException();
+                send.accept(PanelAction.amount(id,number));
+                prompt.dismiss();
+            }catch(NumberFormatException invalid){
+                amount.setError("Enter a positive whole number");
+            }
+        }));
+        prompt.show();
+    }
+
+    private void addButton(List<String> rows,String label,int button){
+        add(rows,label,()->send.accept(PanelAction.button(panel,button)));
+    }
+
+    private void add(List<String> rows,String label,Runnable action){
+        rows.add(label);actions.add(action);
+    }
+
+    private String text(int component,String fallback){
+        String value=labels.get(component);
+        return value==null||value.isEmpty()?fallback:value;
+    }
+}

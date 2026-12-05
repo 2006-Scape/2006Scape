@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
  private int[] wearableModels(){java.util.ArrayList<Integer> out=new java.util.ArrayList<>();for(String part:status.split(" \\| "))if(part.startsWith("Equipment ")){String[] slots=part.substring(10).split(",");for(String slot:slots){String[] v=slot.split(":");try{if(v.length==2&&Integer.parseInt(v[0])>=0&&Integer.parseInt(v[1])>0)for(int m:itemInfo(Integer.parseInt(v[0])).wearable[0])if(m>=0&&m!=65535)out.add(m);}catch(NumberFormatException ignored){}}}int[] result=new int[out.size()];for(int i=0;i<result.length;i++)result[i]=out.get(i);return result;}
  private String[] menuLabels;private int[] menuOps;private int menuX,menuY,menuSlot,menuId;private boolean menuGear;private String menuTitle;
 
- private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;menuLabels=null;if(x>=menuX&&x<menuX+MobileHud.MENU_WIDTH&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){int op=menuOps[row];if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
+ private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;menuLabels=null;if(x>=menuX&&x<menuX+MobileHud.MENU_WIDTH&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){int op=menuOps[row];if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
  private WorldState.Actor actor;
  private int[][] appearanceGear(PlayerAppearance appearance){
  if(appearance==null)return new int[0][];
@@ -68,20 +68,55 @@ public class MainActivity extends Activity {
 
  private int chatId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("Chat (-?\\d+)").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-1;}
  private String[] chatLines(){String[] fields=status.split(" \\| ",-1);for(int i=0;i+1<fields.length;i++)if(fields[i].startsWith("Chat "))return fields[i+1].split("~",-1);return new String[0];}
- private boolean worldBlocked(){return interfaceId()!=-1||chatId()!=-1;}
+ private boolean worldBlocked(){return interfaceId()!=-1||DialogueProtocol.blocksWorld(chatId());}
  private boolean dialogueOpen(){return DialogueProtocol.isDialogue(chatId());}
- private void tutorialDialog(){
- int id=chatId();
- String[] lines=chatLines();
- if(DialogueProtocol.hasOptions(id)){
- int[] fields=DialogueProtocol.textFields(id);
- if(lines.length==fields.length)new AlertDialog.Builder(this).setTitle("Choose a response")
-     .setItems(lines,(dialog,choice)->action.set(new int[]{id,fields[choice]})).show();
- }else if(DialogueProtocol.isDialogue(id)){
- new AlertDialog.Builder(this).setTitle("Game dialogue").setMessage(android.text.TextUtils.join("\n",lines))
-     .setPositiveButton("Continue",(dialog,choice)->action.set(new int[]{id,0}))
-     .setNegativeButton("Close",null).show();
+ private int portraitNpc(){
+     if(actor==null||actor.widgets==null)return -1;
+     int widget;
+     switch(chatId()){
+         case 4882:widget=4883;break;
+         case 4887:widget=4888;break;
+         case 4893:widget=4894;break;
+         case 4900:widget=4901;break;
+         default:return -1;
+     }
+     return actor.widgets.portraits.getOrDefault(widget,-1);
  }
+
+ private void tutorialDialog(){
+     int id=chatId();
+     String[] lines=chatLines();
+     if(DialogueProtocol.hasOptions(id)){
+         int[] fields=DialogueProtocol.textFields(id);
+         if(lines.length==fields.length)new AlertDialog.Builder(this).setTitle("Choose a response")
+             .setItems(lines,(dialog,choice)->action.set(new int[]{id,fields[choice]})).show();
+     }else if(DialogueProtocol.isDialogue(id)){
+         LinearLayout content=new LinearLayout(this);
+         content.setOrientation(LinearLayout.VERTICAL);
+         int padding=Math.round(20*getResources().getDisplayMetrics().density);
+         content.setPadding(padding,padding,padding,padding);
+         TextView text=new TextView(this);
+         int npc=portraitNpc();
+         if(npc>=0){
+             ImageView head=new ImageView(this);
+             int side=padding*4;
+             content.addView(head,new LinearLayout.LayoutParams(side,side));
+             rendering.execute(()->{
+                 try{
+                     int[] pixels=scene==null?null:scene.npcPortrait(npc,80);
+                     if(pixels!=null){
+                         Bitmap portrait=Bitmap.createBitmap(pixels,80,80,Bitmap.Config.ARGB_8888);
+                         runOnUiThread(()->{if(head.isAttachedToWindow())head.setImageBitmap(portrait);});
+                     }
+                 }catch(Exception error){android.util.Log.d("Scapegod","NPC portrait unavailable",error);}
+             });
+         }
+         text.setText(android.text.TextUtils.join("\n",lines).replaceAll("@[a-zA-Z0-9]{3}@",""));
+         content.addView(text);
+         new AlertDialog.Builder(this).setTitle("Game dialogue").setView(content)
+             .setPositiveButton("Continue",(dialog,choice)->action.set(new int[]{id,0}))
+             .setNegativeButton("Close",null).show();
+     }
  }
 
  private void appearanceDialog(){
@@ -139,10 +174,11 @@ public class MainActivity extends Activity {
          &&pickY<=target.screenY+(target.kind==LiveWorld.LOOT?10:tolerance*2))candidates.add(target);
  }
  candidates.sort(java.util.Comparator.comparingInt(target->target.depth));
- if(button==1&&!candidates.isEmpty()){
+ if(button==1&&selectedItemSlot<0&&!candidates.isEmpty()){
  if(chooseWorldAction(candidates.get(0)))return;
  }
  int r=renderedRadius,rot=renderedRotation,yaw=renderedYaw,pitch=renderedPitch;
+ boolean usingItem=selectedItemSlot>=0;
  float heading=facing,zoom=renderedZoom;
  int[] gear=wearableModels();
  java.util.concurrent.atomic.AtomicBoolean session=stop;
@@ -154,11 +190,15 @@ public class MainActivity extends Activity {
  try{
  scene.configure(yaw,pitch,zoom,models,remote);
  int[] tile=scene.render(x,y,p,r,rot,heading,gear,pose,parts,width,height,renderCycle(),pickX,pickY);
- for(OriginalScene.Target target:scene.objectsAt(tile))candidates.add(target);
+ for(OriginalScene.Target target:scene.objectsAt(tile,usingItem))candidates.add(target);
  runOnUiThread(()->{
  if(isDestroyed()||stop!=session||!inWorld()||worldBlocked()||overhead||renderedPlane!=p)return;
  if(button==2)showWorldMenu(candidates,tile,x,y);
- else if(candidates.isEmpty()||!chooseWorldAction(candidates.get(0)))setDestination(tile,x,y);
+ else if(selectedItemSlot>=0){
+     for(OriginalScene.Target target:candidates)if(target.kind==LiveWorld.OBJECT){
+         useSelectedOn(target);break;
+     }
+ }else if(candidates.isEmpty()||!chooseWorldAction(candidates.get(0)))setDestination(tile,x,y);
  });
  }catch(Exception error){android.util.Log.w("Scapegod","Scene picking failed",error);}
  });
@@ -178,7 +218,11 @@ public class MainActivity extends Activity {
  if(target.actions[option]!=null&&target.actions[option].equalsIgnoreCase("Attack"))return selectedSpell==0?72:131;
  if(selectedSpell!=0)return 131;
  return option<WorldAction.NPC_OPTIONS.length?WorldAction.NPC_OPTIONS[option]:0;
- case LiveWorld.PLAYER:return 128;
+ case LiveWorld.PLAYER:
+     if(option==1)return 139;
+     if(option==2)return 39;
+     String action=actor==null||actor.widgets==null?"":actor.widgets.playerOptions.getOrDefault(3,"");
+     return action.equalsIgnoreCase("Attack")?(selectedSpell==0?73:249):action.equalsIgnoreCase("Challenge")?128:0;
  case LiveWorld.LOOT:return 236;
  default:return 0;
  }
@@ -186,7 +230,7 @@ public class MainActivity extends Activity {
  private void sendWorld(OriginalScene.Target target,int opcode){
  cancelWalk("Ready");
  worldAction.set(new WorldAction(opcode,target.id,target.x,target.y,target.plane,selectedSpell));
- if(opcode==131)selectedSpell=0;
+ if(opcode==131||opcode==249)selectedSpell=0;
  }
  private void showWorldMenu(java.util.List<OriginalScene.Target> targets,int[] tile,int x,int y){
  java.util.List<String> labels=new java.util.ArrayList<>();
@@ -198,16 +242,28 @@ public class MainActivity extends Activity {
  for(int i=0;i<target.actions.length;i++){
  int opcode=worldOpcode(target,i);
  if(target.actions[i]!=null&&opcode!=0){
- labels.add((opcode==131?"Cast on":target.actions[i])+" "+name);
+ labels.add((opcode==131||opcode==249?"Cast on":target.actions[i])+" "+name);
  commands.add(()->sendWorld(target,opcode));
  if(opcode==131)break;
  }
  }
  }
+ if(selectedItemSlot>=0)for(OriginalScene.Target target:targets)if(target.kind==LiveWorld.OBJECT){
+     labels.add(0,"Use "+itemInfo(selectedItemId).name+" on "+target.name);
+     commands.add(0,()->useSelectedOn(target));
+     break;
+ }
  if(tile!=null){labels.add("Walk here");commands.add(()->setDestination(tile,x,y));}
  if(!labels.isEmpty())new AlertDialog.Builder(this).setTitle("World actions")
      .setItems(labels.toArray(new String[0]),(dialog,index)->commands.get(index).run())
      .setNegativeButton("Cancel",null).show();
+ }
+
+ private void useSelectedOn(OriginalScene.Target target){
+     cancelWalk("Ready");
+     panelAction.set(PanelAction.useOnObject(selectedItemSlot,selectedItemId,target.id,target.x,target.y));
+     selectedItemSlot=-1;
+     render();
  }
 
  private void setDestination(int[] target,int x,int y){
@@ -219,6 +275,9 @@ public class MainActivity extends Activity {
  private void immersive(){getWindow().getDecorView().setSystemUiVisibility(5894);}
  @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
  public void onCreate(Bundle b){super.onCreate(b);immersive();view=new GameSurface(this);setContentView(view);
+ audio=new MobileAudio(this);
+ panels=new ServerPanels(this,id->itemInfo(id).name,panelAction::set,this::dismissWorldInterface);
+ loadSettings();
  view.setInput(new GameSurface.Input() {
      @Override public void pointer(int action, int x, int y, int button) {
          if (action == MotionEvent.ACTION_UP) handleTap(x, y, button);
@@ -234,8 +293,8 @@ public class MainActivity extends Activity {
 
      @Override public void drag(float dx,float dy) {
          if(inWorld()&&!overhead&&menuLabels==null){
-             cameraYaw=(cameraYaw+Math.round(dx*1024))&2047;
-             cameraPitch=Math.max(128,Math.min(383,cameraPitch+Math.round(dy*300)));
+             cameraYaw=(cameraYaw+Math.round(dx*1024*sensitivity))&2047;
+             cameraPitch=Math.max(128,Math.min(383,cameraPitch+Math.round(dy*300*sensitivity*(invertCamera?-1:1))));
              refreshMap();
          }
      }
@@ -251,6 +310,184 @@ public class MainActivity extends Activity {
 
  render();
  new Thread(()->{try{CacheProbe.inspect(this);try{loadItems();}catch(Exception ignored){}TitleAssets a=TitleAssets.load(this);runOnUiThread(()->{assets=a;status="Choose New User or Existing User";render();});}catch(Exception e){runOnUiThread(()->{status="Asset error: "+e.toString();render();});}}).start();}
+ private final java.util.concurrent.atomic.AtomicReference<PanelAction> panelAction=new java.util.concurrent.atomic.AtomicReference<>();
+ private final java.util.concurrent.atomic.AtomicReference<ContactAction> contactAction=new java.util.concurrent.atomic.AtomicReference<>();
+ private ServerPanels panels;
+ private MobileAudio audio;
+ private boolean foreground=true, invertCamera;
+ private float musicVolume,effectVolume,brightness=0.8f,sensitivity=1f;
+ private int frameDelay=80,flashAcknowledged=-1,lastXpRevision,selectedItemSlot=-1,selectedItemId=-1;
+ private String xpNotice="";
+ private long xpUntil;
+
+ private void sessionUi(){
+     if(actor==null||actor.widgets==null||actor.world==null)return;
+     panels.update(interfaceId(),actor.widgets,actor.world.labels);
+     if(actor.widgets.xpRevision!=lastXpRevision){
+         lastXpRevision=actor.widgets.xpRevision;
+         String skill=MobileHud.skillName(actor.widgets.skill);
+         xpNotice=actor.widgets.levelUp>0?skill+" level "+actor.widgets.levelUp:
+                 "+"+actor.widgets.xpDrop+" "+skill+" XP";
+         xpUntil=android.os.SystemClock.elapsedRealtime()+2400;
+     }
+ }
+
+ private int setting(int id){
+     return actor==null||actor.world==null?0:actor.world.settings.getOrDefault(id,0);
+ }
+
+ private void ackTab(int index){
+     if(actor!=null&&actor.widgets!=null&&actor.widgets.flashTab==index
+             &&actor.widgets.flashRevision!=flashAcknowledged){
+         flashAcknowledged=actor.widgets.flashRevision;
+         panelAction.set(PanelAction.tab(index));
+     }
+ }
+
+ private void more(){
+     String energy=actor==null||actor.world==null?"—":actor.world.labels.getOrDefault(149,"—");
+     int weight=actor==null||actor.widgets==null?0:actor.widgets.weight;
+     String run=(setting(173)==1?"Turn run off":"Turn run on")+" · "+energy+" · "+weight+" kg";
+     String[] choices={"Settings",run,"Friends","Ignore list","Music","Emotes","Equipment bonuses"};
+     new AlertDialog.Builder(this).setTitle("Game controls").setItems(choices,(window,index)->{
+         switch(index){
+             case 0:ackTab(11);showSettings();break;
+             case 1:worldAction.set(WorldAction.button(74192));break;
+             case 2:ackTab(8);showContacts(false);break;
+             case 3:ackTab(9);showContacts(true);break;
+             case 4:ackTab(13);showMusic();break;
+             case 5:ackTab(12);showEmotes();break;
+             case 6:equipmentBonuses();break;
+         }
+     }).show();
+ }
+
+ private void equipmentBonuses(){
+     java.util.List<String> bonuses=new java.util.ArrayList<>();
+     if(actor!=null&&actor.world!=null)for(int i=1675;i<=1688;i++){
+         String line=actor.world.labels.get(i);
+         if(line!=null&&!line.isEmpty())bonuses.add(line);
+     }
+     new AlertDialog.Builder(this).setTitle("Equipment bonuses")
+         .setMessage(bonuses.isEmpty()?"Waiting for equipment statistics":android.text.TextUtils.join("\n",bonuses))
+         .setPositiveButton("Close",null).show();
+ }
+
+ private void showMusic(){
+     int song=actor==null||actor.widgets==null?-1:actor.widgets.music;
+     new AlertDialog.Builder(this).setTitle("Music")
+             .setMessage(song<0?"No zone track is playing.":"Zone track "+song)
+             .setPositiveButton("Audio settings",(dialog,which)->showSettings()).setNegativeButton("Close",null).show();
+ }
+
+ private void showEmotes(){
+     String[] names={"Yes","No","Bow","Angry","Think","Wave","Shrug","Cheer","Beckon","Laugh",
+             "Jump for joy","Yawn","Dance","Jig","Spin","Headbang"};
+     int[] ids={168,169,164,167,162,163,13370,171,165,170,13366,13368,166,13363,13364,13365};
+     new AlertDialog.Builder(this).setTitle("Emotes")
+             .setItems(names,(dialog,which)->worldAction.set(WorldAction.button(ids[which]))).show();
+ }
+
+ private void showSettings(){
+     LinearLayout form=new LinearLayout(this);
+     form.setOrientation(LinearLayout.VERTICAL);
+     int pad=Math.round(18*getResources().getDisplayMetrics().density);
+     form.setPadding(pad,0,pad,0);
+     slider(form,"Brightness",Math.round((1.2f-brightness)*100),value->brightness=1.2f-value/100f);
+     slider(form,"Music volume",Math.round(musicVolume*100),value->musicVolume=value/100f);
+     slider(form,"Sound effects",Math.round(effectVolume*100),value->effectVolume=value/100f);
+     slider(form,"Camera sensitivity",Math.round(sensitivity*40),value->sensitivity=Math.max(.2f,value/40f));
+     Switch invert=new Switch(this);
+     invert.setText("Invert vertical camera drag");invert.setChecked(invertCamera);
+     invert.setOnCheckedChangeListener((button,checked)->invertCamera=checked);
+     form.addView(invert);
+     Switch battery=new Switch(this);
+     battery.setText("Battery saver");battery.setChecked(frameDelay>=120);
+     battery.setOnCheckedChangeListener((button,checked)->{
+         frameDelay=checked?145:80;
+         view.setRenderScale(checked?.75f:1);
+     });
+     form.addView(battery);
+     ScrollView scroll=new ScrollView(this);scroll.addView(form);
+     new AlertDialog.Builder(this).setTitle("Mobile settings").setView(scroll)
+             .setPositiveButton("Done",(dialog,choice)->saveSettings()).setOnCancelListener(dialog->saveSettings()).show();
+ }
+
+ private void slider(LinearLayout body,String label,int progress,java.util.function.IntConsumer setter){
+     TextView title=new TextView(this);title.setText(label);body.addView(title);
+     SeekBar slider=new SeekBar(this);slider.setMax(100);slider.setProgress(progress);body.addView(slider);
+     slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+         public void onStartTrackingTouch(SeekBar bar){}
+         public void onStopTrackingTouch(SeekBar bar){}
+         public void onProgressChanged(SeekBar bar,int value,boolean user){
+             if(user){setter.accept(value);audio.volume(musicVolume,effectVolume);}
+         }
+     });
+ }
+
+ private void loadSettings(){
+     android.content.SharedPreferences prefs=getPreferences(0);
+     brightness=prefs.getFloat("sceneBrightness",.8f);
+     musicVolume=prefs.getFloat("musicVolume",.5f);
+     effectVolume=prefs.getFloat("effectVolume",.7f);
+     invertCamera=prefs.getBoolean("invertCamera",false);
+     sensitivity=prefs.getFloat("cameraSensitivity",1);
+     frameDelay=prefs.getBoolean("batterySaver",false)?145:80;
+     view.setRenderScale(frameDelay>=120?.75f:1);
+     audio.volume(musicVolume,effectVolume);
+ }
+
+ private void saveSettings(){
+     getPreferences(0).edit().putFloat("sceneBrightness",brightness).putFloat("musicVolume",musicVolume)
+             .putFloat("effectVolume",effectVolume).putFloat("cameraSensitivity",sensitivity)
+             .putBoolean("invertCamera",invertCamera).putBoolean("batterySaver",frameDelay>=120).apply();
+ }
+
+ private void showContacts(boolean ignores){
+     ServerUi.Snapshot state=actor==null?null:actor.widgets;
+     java.util.List<Long> names=new java.util.ArrayList<>();
+     if(state!=null)names.addAll(ignores?state.ignored:state.friends.keySet());
+     String[] labels=new String[names.size()];
+     for(int i=0;i<labels.length;i++){
+         long encoded=names.get(i);
+         labels[i]=ContactAction.decodeName(encoded)+(ignores?"":state.friends.get(encoded)>0?" · Online":" · Offline");
+     }
+     new AlertDialog.Builder(this).setTitle(ignores?"Ignore list":"Friends")
+             .setItems(labels,(dialog,which)->contactOptions(names.get(which),ignores))
+             .setPositiveButton("Add",(dialog,which)->contactField(0,ignores))
+             .setNegativeButton("Close",null).show();
+ }
+
+ private void contactOptions(long name,boolean ignores){
+     if(ignores){
+         new AlertDialog.Builder(this).setTitle(ContactAction.decodeName(name))
+                 .setItems(new String[]{"Remove"},(dialog,which)->contactAction.set(new ContactAction(59,name,""))).show();
+     }else{
+         new AlertDialog.Builder(this).setTitle(ContactAction.decodeName(name))
+                 .setItems(new String[]{"Message","Remove"},(dialog,which)->{
+                     if(which==0)contactField(name,false);
+                     else contactAction.set(new ContactAction(215,name,""));
+                 }).show();
+     }
+ }
+
+ private void contactField(long recipient,boolean ignores){
+     EditText field=new EditText(this);field.setSingleLine();
+     field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(recipient==0?12:80)});
+     AlertDialog dialog=new AlertDialog.Builder(this).setTitle(recipient==0?"Player name":"Private message")
+             .setView(field).setNegativeButton("Cancel",null).setPositiveButton("Send",null).create();
+     dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
+         String value=field.getText().toString().trim();
+         if(value.isEmpty()||(recipient==0&&!value.matches("[A-Za-z0-9 _]{1,12}"))){
+             field.setError("Enter "+(recipient==0?"a valid player name":"a message"));return;
+         }
+         contactAction.set(new ContactAction(recipient==0?(ignores?133:188):126,
+                 recipient==0?ContactAction.encodeName(value):recipient,value));
+         dialog.dismiss();
+     }));
+     dialog.show();
+ }
+
  private boolean inWorld() {
      return checking && status.startsWith("WORLD:");
  }
@@ -296,6 +533,7 @@ public class MainActivity extends Activity {
          HudLayout.Tab selected = HudLayout.tabAt(x, y);
          if (button == 1 && selected != null) {
              hudTab = selected;
+             ackTab(selected.serverTab);
              render();
          } else if (button == 1 && hudTab == HudLayout.Tab.MAP && HudLayout.MAP.contains(x, y)) {
              overhead = !overhead;
@@ -303,8 +541,10 @@ public class MainActivity extends Activity {
              refreshMap();
          } else if (button == 1 && hudTab == HudLayout.Tab.MAP && HudLayout.ROTATE.contains(x, y)) {
              rotateCamera(1);
+         } else if(button==1 && HudLayout.MORE.contains(x,y)){
+             more();
          } else if(button==1 && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
-                 && interfaceId()==-1 && !dialogueOpen()){
+                 && !worldBlocked()){
              String[] options=hudOptions();
              for(int i=0;i<options.length;i++)if(HudLayout.option(i).contains(x,y)){
                  interfaceOption(i);
@@ -312,7 +552,7 @@ public class MainActivity extends Activity {
              }
          } else {
              int slot = HudLayout.itemAt(hudTab, x, y);
-             if (slot >= 0 && interfaceId() == -1 && !dialogueOpen()) {
+             if (slot >= 0 && !worldBlocked()) {
                  itemMenu(slot, y, hudTab == HudLayout.Tab.EQUIPMENT);
              }
          }
@@ -329,10 +569,11 @@ public class MainActivity extends Activity {
          appearanceDialog();
      } else if (interfaceId() == 8134) {
          showJournal();
-     } else if (interfaceId() == -1 && dialogueOpen()) {
+     } else if (interfaceId() == -1 && DialogueProtocol.blocksWorld(chatId()) && dialogueOpen()) {
          tutorialDialog();
      } else if (worldBlocked()) {
-         dismissWorldInterface();
+         if(actor!=null&&ServerUi.panel(interfaceId()))sessionUi();
+         else dismissWorldInterface();
      } else {
          worldTap(x, y, button);
      }
@@ -344,9 +585,16 @@ public class MainActivity extends Activity {
 
  private String[] hudOptions(){
  switch(hudTab){
- case COMBAT:return WorldInterfaces.STYLE_NAMES;
+ case COMBAT:
+     int[] special=specialWeapon();
+     if(special==null)return WorldInterfaces.STYLE_NAMES;
+     String[] controls=java.util.Arrays.copyOf(WorldInterfaces.STYLE_NAMES,5);
+     int energy=0;
+     for(int i=1;i<=10;i++)if(actor.widgets.offsets.getOrDefault(special[2]-i,0)>=500)energy+=10;
+     controls[4]="Special · "+energy+"%";
+     return controls;
  case PRAYER:return new String[]{"Open prayer list"};
- case MAGIC:return WorldInterfaces.SPELL_NAMES;
+ case MAGIC:return new String[]{"Combat spells","Teleports"};
  case QUESTS:return new String[]{"Open quest list"};
  default:return new String[0];
  }
@@ -355,16 +603,15 @@ public class MainActivity extends Activity {
  private void interfaceOption(int index){
  switch(hudTab){
  case COMBAT:
-     worldAction.set(WorldAction.button(WorldInterfaces.STYLE[index]));
+     int[] special=specialWeapon();
+     if(index<4)worldAction.set(WorldAction.button(WorldInterfaces.STYLE[index]));
+     else if(special!=null)worldAction.set(WorldAction.button(special[1]));
      break;
  case PRAYER:
-     new AlertDialog.Builder(this).setTitle("Prayer")
-         .setItems(WorldInterfaces.PRAYER_NAMES,(dialog,choice)->worldAction.set(WorldAction.button(WorldInterfaces.PRAYER[choice])))
-         .setNegativeButton("Close",null).show();
+     showPrayers();
      break;
  case MAGIC:
-     selectedSpell=WorldInterfaces.SPELL[index];
-     render();
+     showSpells(index==1);
      break;
  case QUESTS:
      java.util.Map<Integer,String> labels=actor==null||actor.world==null?null:actor.world.labels;
@@ -374,6 +621,48 @@ public class MainActivity extends Activity {
      break;
  default: break;
  }
+ }
+
+ private int[] specialWeapon(){
+     if(actor==null||actor.widgets==null)return null;
+     ServerUi.Stack[] equipped=actor.widgets.items(ServerUi.EQUIPMENT);
+     if(equipped.length<=3||equipped[3]==null)return null;
+     for(int[] weapon:WorldInterfaces.SPECIAL)if(weapon[0]==equipped[3].id)return weapon;
+     return null;
+ }
+
+ private void showPrayers(){
+     String[] rows=WorldInterfaces.PRAYER_NAMES.clone();
+     for(int i=0;i<rows.length;i++)
+         rows[i]=(setting(WorldInterfaces.PRAYER_GLOW[i])==1?"✓ ":"")+rows[i]+" · Level "+WorldInterfaces.PRAYER_LEVEL[i];
+     int points=actor!=null&&actor.skills.length>5?actor.skills[5]:0;
+     new AlertDialog.Builder(this).setTitle("Prayer · "+points+" points")
+         .setItems(rows,(dialog,index)->worldAction.set(WorldAction.button(WorldInterfaces.PRAYER[index])))
+         .setNegativeButton("Close",null).show();
+ }
+
+ private void showSpells(boolean teleports){
+     boolean ancient=actor!=null&&actor.widgets!=null&&actor.widgets.sidebars.getOrDefault(6,1151)==12855;
+     java.util.List<Spellbook.Spell> entries=new java.util.ArrayList<>();
+     java.util.List<String> names=new java.util.ArrayList<>();
+     for(Spellbook.Spell spell:Spellbook.SPELLS)if(spell.teleport==teleports&&spell.ancient==ancient){
+         entries.add(spell);names.add(spell.name+" · "+spell.level);
+     }
+     new AlertDialog.Builder(this).setTitle(teleports?"Teleports":"Combat spells")
+         .setItems(names.toArray(new String[0]),(dialog,index)->spellDetails(entries.get(index)))
+         .setNegativeButton("Close",null).show();
+ }
+
+ private void spellDetails(Spellbook.Spell spell){
+     StringBuilder text=new StringBuilder("Magic level "+spell.level);
+     for(int i=0;i<spell.ingredients.length;i+=2)
+         text.append('\n').append(spell.ingredients[i+1]).append(" × ").append(itemInfo(spell.ingredients[i]).name);
+     new AlertDialog.Builder(this).setTitle(spell.name).setMessage(text)
+         .setNegativeButton("Cancel",null).setPositiveButton(spell.teleport?"Teleport":"Select",(dialog,which)->{
+             if(spell.teleport)worldAction.set(WorldAction.button(spell.id));
+             else selectedSpell=spell.id;
+             render();
+         }).show();
  }
 
  private void showJournal(){
@@ -414,13 +703,16 @@ public class MainActivity extends Activity {
  }));dialog.show();
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
+ panels.reset();audio.resetSession();panelAction.set(null);contactAction.set(null);lastXpRevision=0;xpUntil=0;flashAcknowledged=-1;selectedItemSlot=-1;
  cancelWalk("Ready");lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;actor=null;chatHistory.clear();lastNotice="";walk.set(null);action.set(null);worldAction.set(null);rendering.execute(()->scene=null);sceneTargets=java.util.Collections.emptyList();stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
- new Thread(()->{try{AccountLogin.session(host,username,password,(message,pose)->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;actor=pose;captureChat();reconcileMovement();advanceWalk();refreshMap();render();}}),token,walk,action,worldAction);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
- @Override protected void onDestroy(){if(stop!=null)stop.set(true);rendering.shutdownNow();super.onDestroy();}
+ new Thread(()->{try{AccountLogin.session(host,username,password,(message,pose)->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;actor=pose;sessionUi();captureChat();reconcileMovement();advanceWalk();refreshMap();render();}}),token,walk,action,worldAction,panelAction,contactAction,audio);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;panels.reset();audio.resetSession();if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
+ @Override protected void onResume(){super.onResume();foreground=true;if(audio!=null)audio.foreground(true);if(view!=null)refreshMap();}
+ @Override protected void onPause(){foreground=false;if(audio!=null)audio.foreground(false);super.onPause();}
+ @Override protected void onDestroy(){if(stop!=null)stop.set(true);if(panels!=null)panels.reset();if(audio!=null)audio.destroy();rendering.shutdownNow();super.onDestroy();}
  private int renderedYaw,renderedPitch;
  private float renderedZoom;
  private void refreshMap(){
- if(!checking||mapLoading||isDestroyed())return;
+ if(!checking||!foreground||mapLoading||isDestroyed())return;
  java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);
  if(!m.find())return;
  int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),plane=Integer.parseInt(m.group(3)),r=radius,rot=rotation; final boolean top=overhead;
@@ -433,7 +725,7 @@ public class MainActivity extends Activity {
  final WorldState.Actor pose=actor;
  final int[][] parts=appearanceGear(pose==null?null:pose.appearance);
  final int yaw=cameraYaw,pitch=cameraPitch;
- final float zoom=cameraZoom;
+ final float zoom=cameraZoom,light=brightness;
  final java.util.Map<Integer,Integer> groundModels=groundModels(pose);
  final java.util.Map<PlayerAppearance,int[][]> remoteGear=remoteGear(pose);
  final int width=view.sceneWidth(),height=view.sceneHeight(),cycle=renderCycle();
@@ -447,6 +739,7 @@ public class MainActivity extends Activity {
  try{
  if(scene==null)scene=new OriginalScene(new java.io.File(getFilesDir(),"cache"));
  scene.configure(yaw,pitch,zoom,groundModels,remoteGear);
+ scene.setBrightness(light);
  int[] pixels=scene.render(x,y,plane,r,rot,heading,gear,pose,parts,width,height,cycle,-1,-1);
  if(top)next=mapBitmap(x,y,plane,r,pose);
  else{
@@ -475,7 +768,7 @@ public class MainActivity extends Activity {
  if(small!=null)minimap=small;
  renderedX=x;renderedY=y;renderedPlane=plane;renderedRadius=r;renderedRotation=rot;renderedTop=top;mapStatus=info;
  render();
- view.postDelayed(()->{if(!isDestroyed())refreshMap();},result==null?500:80);
+ view.postDelayed(()->{if(!isDestroyed())refreshMap();},result==null?500:frameDelay);
  });
  });
  }
@@ -499,15 +792,24 @@ public class MainActivity extends Activity {
  return image;
  }
 
- private static void drawCombat(Bitmap frame,java.util.List<OriginalScene.Target> targets){
+ private void drawCombat(Bitmap frame,java.util.List<OriginalScene.Target> targets){
  Canvas canvas=new Canvas(frame);
  Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
  paint.setTextSize(11);
  paint.setTextAlign(Paint.Align.CENTER);
  paint.setTypeface(Typeface.DEFAULT_BOLD);
  for(OriginalScene.Target target:targets){
- if(target.hitAge>=300||target.maxHp<=0)continue;
  int x=target.screenX,y=target.screenY;
+ if(assets!=null){
+     Bitmap skull=target.skullIcon>=0&&target.skullIcon<assets.skulls.length?assets.skulls[target.skullIcon]:null;
+     Bitmap prayer=target.prayerIcon>=0&&target.prayerIcon<assets.prayers.length?assets.prayers[target.prayerIcon]:null;
+     if(skull!=null)canvas.drawBitmap(skull,null,new RectF(x-8,y-31,x+8,y-15),paint);
+     if(prayer!=null){
+         int top=skull==null?y-31:y-48;
+         canvas.drawBitmap(prayer,null,new RectF(x-8,top,x+8,top+16),paint);
+     }
+ }
+ if(target.hitAge>=300||target.maxHp<=0)continue;
  paint.setColor(0xff721c19);canvas.drawRect(x-17,y-9,x+17,y-5,paint);
  paint.setColor(0xff68b84e);
  canvas.drawRect(x-17,y-9,x-17+34f*Math.min(target.hp,target.maxHp)/target.maxHp,y-5,paint);
@@ -532,10 +834,26 @@ public class MainActivity extends Activity {
  String instruction = interfaceId() == 15244 ? "Tap the world to play"
          : interfaceId() == 3559 ? "Tap the world to customize your character"
          : interfaceId()==8134 ? "Tap the world to open the journal"
+         : chatId()==6179 ? ""
          : dialogueOpen() ? "Tap the chatbox to continue" : worldBlocked()?"Tap the world to close the open interface":selectedSpell!=0?"Tap an NPC to cast":"";
+ if(selectedItemSlot>=0)instruction="Use "+itemInfo(selectedItemId).name+" on an item or object";
+ else if(instruction.isEmpty()&&actor!=null&&actor.widgets!=null){
+     int flashed=actor.widgets.flashTab;
+     if(flashed>=0&&actor.widgets.flashRevision!=flashAcknowledged)
+         instruction="Open "+HudLayout.TAB_PROMPTS[flashed<14?flashed:0];
+ }
+ if(instruction.isEmpty()&&android.os.SystemClock.elapsedRealtime()<xpUntil)instruction=xpNotice;
+ if(instruction.isEmpty()&&actor!=null&&actor.widgets!=null&&actor.widgets.walkable==197&&actor.world!=null)
+     instruction="Wilderness · "+actor.world.labels.getOrDefault(199,"PvP area");
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
          instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudOptions());
+ if(android.os.SystemClock.elapsedRealtime()<xpUntil){
+     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(17);
+     p.setColor(0xdd211b15);c.drawRoundRect(134,11,401,44,8,8,p);
+     p.setColor(0xffefca76);c.drawText(xpNotice,267,33,p);
+     p.setTypeface(Typeface.DEFAULT);p.setTextAlign(Paint.Align.LEFT);
+ }
  if(status.endsWith("UI 15244")){p.setColor(0xff30291d);c.drawRect(100,100,445,285,p);p.setColor(0xffe8cf91);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(22);c.drawText("Welcome to Scapegod",272,145,p);p.setColor(0xff65543a);c.drawRect(135,185,410,250,p);p.setColor(0xffffdf80);c.drawText("Click Here to Play",272,225,p);p.setTextAlign(Paint.Align.LEFT);}
  }else if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
  c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.save();c.translate(765,0);c.scale(-1,1);c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.restore();
@@ -558,6 +876,12 @@ public class MainActivity extends Activity {
      MobileHud.Item item = MobileHud.slot(MobileHud.field(status, prefix).split(","), slot);
      if (item == null) return;
 
+     if(!gear&&selectedItemSlot>=0){
+         if(selectedItemSlot!=slot)panelAction.set(PanelAction.useOnItem(selectedItemSlot,selectedItemId,slot,item.id));
+         selectedItemSlot=-1;
+         render();
+         return;
+     }
      ItemInfo info = itemInfo(item.id);
      java.util.ArrayList<String> labels = new java.util.ArrayList<>();
      java.util.ArrayList<Integer> operations = new java.util.ArrayList<>();
@@ -571,6 +895,8 @@ public class MainActivity extends Activity {
                  operations.add(i == 0 ? 122 : 41);
              }
          }
+         labels.add("Use");
+         operations.add(-2);
          labels.add("Drop");
          operations.add(87);
      }

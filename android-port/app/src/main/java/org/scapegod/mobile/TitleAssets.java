@@ -3,7 +3,7 @@ import android.content.Context;
 import android.graphics.*;
 import java.io.*;
 final class TitleAssets {
- Bitmap background,box,button; Bitmap[] tabs=new Bitmap[8]; Bitmap[] skills=new Bitmap[21];
+ Bitmap background,box,button; Bitmap[] skulls=new Bitmap[2], prayers=new Bitmap[6]; Bitmap[] tabs=new Bitmap[8]; Bitmap[] skills=new Bitmap[21];
  static TitleAssets load(Context c) throws IOException {
  File dir=new File(c.getFilesDir(),"cache");
  try(RandomAccessFile dat=new RandomAccessFile(new File(dir,"main_file_cache.dat"),"r");RandomAccessFile idx=new RandomAccessFile(new File(dir,"main_file_cache.idx0"),"r")){
@@ -15,7 +15,7 @@ final class TitleAssets {
  a.background=BitmapFactory.decodeByteArray(jpeg,0,jpeg.length);
  if(a.background==null)throw new IOException("Invalid title image");
  a.box=sprite(archive,"titlebox");a.button=sprite(archive,"titlebutton");
- try { StreamLoader media=new StreamLoader(new Decompressor(dat,idx,1).decompress(4)); int[] ids={-1,1,3,4,0,5,6,2}; for(int k=0;k<ids.length;k++){if(ids[k]<0)continue;try{a.tabs[k]=sprite(media,"sideicons",ids[k]);}catch(Exception ignoredTab){}} int[] skillFrames={0,2,1,6,3,4,5,15,17,11,14,16,10,13,12,8,7,9,18,19,20}; for(int k=0;k<a.skills.length;k++){try{a.skills[k]=sprite(media,"staticons",skillFrames[k]);}catch(Exception ignoredSkill){}} } catch(Exception ignored){} return a;
+ try { StreamLoader media=new StreamLoader(new Decompressor(dat,idx,1).decompress(4)); for(int j=0;j<a.skulls.length;j++)try{a.skulls[j]=sprite(media,"headicons_pk",j);}catch(Exception ignoredSkull){} for(int j=0;j<a.prayers.length;j++)try{a.prayers[j]=sprite(media,"headicons_prayer",j);}catch(Exception ignoredPrayer){} int[] ids={-1,1,3,4,0,5,6,2}; for(int k=0;k<ids.length;k++){if(ids[k]<0)continue;try{a.tabs[k]=sprite(media,"sideicons",ids[k]);}catch(Exception ignoredTab){}} int[] skillFrames={0,2,1,6,3,4,5,15,17,11,14,16,10,13,12,8,7,9,18,19,20}; for(int k=0;k<a.skills.length;k++){try{a.skills[k]=sprite(media,"staticons",skillFrames[k]);}catch(Exception ignoredSkill){}} } catch(Exception ignored){} return a;
  }}
  // Original Background palette and row/column layout.
  static Bitmap sprite(StreamLoader archive,String name) throws IOException {

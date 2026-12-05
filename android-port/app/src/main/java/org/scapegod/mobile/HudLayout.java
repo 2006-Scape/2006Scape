@@ -2,11 +2,18 @@ package org.scapegod.mobile;
 
 /** HUD geometry shared by drawing and touch dispatch. */
 final class HudLayout {
-    enum Tab { MAP, SKILLS, INVENTORY, EQUIPMENT, COMBAT, PRAYER, MAGIC, QUESTS }
+    enum Tab {
+        MAP(-1),SKILLS(1),INVENTORY(3),EQUIPMENT(4),COMBAT(0),PRAYER(5),MAGIC(6),QUESTS(2);
+        final int serverTab;
+        Tab(int serverTab){this.serverTab=serverTab;}
+    }
+    static final String[] TAB_PROMPTS={"Combat","Skills","Quests","Pack","Gear","Prayer","Magic",
+            "game controls","More → Friends","More → Ignore list","Disconnect","More → Settings","More → Emotes","More → Music"};
 
     static final int SIDEBAR_X = 545;
     static final Box MAP = new Box(574, 40, 162, 162);
     static final Box ROTATE = new Box(556, 251, 195, 42);
+    static final Box MORE = new Box(711, 6, 49, 32);
     static final Box CHAT = new Box(12, 375, 596, 116);
     static final Box LOGOUT = new Box(625, 438, 128, 45);
     static final Box CHAT_TOGGLE=new Box(625,379,128,46);
