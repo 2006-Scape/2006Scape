@@ -41,14 +41,19 @@ public class MainActivity extends Activity {
  @Override protected void onDestroy(){if(stop!=null)stop.set(true);super.onDestroy();}
  private void render(){
  Bitmap b=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(3);
- if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
+ if(checking&&status.startsWith("WORLD:")){
+ c.drawColor(0xff242019);p.setColor(0xff40392c);c.drawRect(12,12,535,365,p);c.drawRect(545,12,753,365,p);c.drawRect(12,375,753,430,p);
+ p.setColor(0xffe8cf91);p.setTextSize(21);c.drawText("Scapegod | Live world data",28,42,p);
+ p.setTextSize(17);int line=85;for(String part:status.substring(6).split(" \\| ")){c.drawText(part,28,line,p);line+=30;}
+ p.setTextSize(15);c.drawText("Terrain renderer not connected",28,310,p);c.drawText("Server session active",558,45,p);c.drawText("World data preview",558,75,p);c.drawText("Tap below to disconnect",28,410,p);
+ }else if(assets!=null){Bitmap bg=assets.background;float dw=bg.getWidth()*503f/bg.getHeight();
  c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.save();c.translate(765,0);c.scale(-1,1);c.drawBitmap(bg,null,new RectF(0,0,dw,503),p);c.restore();
  c.drawBitmap(assets.box,(765-assets.box.getWidth())/2f,180,p);
  c.drawBitmap(assets.button,302-assets.button.getWidth()/2f,290,p);
  c.drawBitmap(assets.button,462-assets.button.getWidth()/2f,290,p);
  p.setColor(0xffffd700);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(24);c.drawText("Welcome to Scapegod",382,225,p);p.setTextSize(15);c.drawText("New User",302,315,p);c.drawText("Existing User",462,315,p);
  }
- p.setTextAlign(Paint.Align.CENTER);p.setColor(0xffe8cf91);p.setTextSize(15);c.drawText(status,382,480,p);if(checking)c.drawText("Tap here to disconnect",382,440,p);
+ p.setTextAlign(Paint.Align.CENTER);p.setColor(0xffe8cf91);p.setTextSize(15);c.drawText(status.startsWith("WORLD:")?"Receiving original game packets":status,382,480,p);if(checking)c.drawText("Tap here to disconnect",382,440,p);
  b.getPixels(rgb,0,765,0,0,765,503);view.submitFrame(rgb);b.recycle();
  }
 }
