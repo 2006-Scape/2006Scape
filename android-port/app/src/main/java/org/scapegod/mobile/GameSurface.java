@@ -14,7 +14,7 @@ public final class GameSurface extends View {
  }
  public void setInput(Input i){input=i;}
  public void submitFrame(int[] rgb){if(rgb.length!=pixels.length)throw new IllegalArgumentException("765x503 frame required");synchronized(frame){for(int i=0;i<rgb.length;i++)pixels[i]=rgb[i]|0xff000000;frame.setPixels(pixels,0,765,0,0,765,503);}postInvalidateOnAnimation();}
- protected void onDraw(Canvas c){super.onDraw(c);float s=Math.min(getWidth()/765f,getHeight()/503f);float x=(getWidth()-765*s)/2,y=(getHeight()-503*s)/2;if(fullscreenWorld)dst.set(0,0,getWidth(),getHeight());else dst.set(x,y,x+765*s,y+503*s);c.drawColor(Color.BLACK);synchronized(frame){c.drawBitmap(frame,null,dst,paint);}}
+ protected void onDraw(Canvas c){super.onDraw(c);float s=Math.min(getWidth()/765f,getHeight()/503f);float x=(getWidth()-765*s)/2,y=(getHeight()-503*s)/2;dst.set(x,y,x+765*s,y+503*s);c.drawColor(Color.BLACK);synchronized(frame){c.drawBitmap(frame,null,dst,paint);}}
  private void send(MotionEvent e,int button){if(input==null||!dst.contains(e.getX(),e.getY()))return;int x=(int)((e.getX()-dst.left)*765/dst.width()),y=(int)((e.getY()-dst.top)*503/dst.height());input.pointer(MotionEvent.ACTION_DOWN,x,y,button);input.pointer(MotionEvent.ACTION_UP,x,y,button);}
  public boolean onTouchEvent(MotionEvent e){if(e.getActionMasked()==MotionEvent.ACTION_DOWN)multiTouch=false;if(e.getPointerCount()>1&&!multiTouch){multiTouch=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);gestures.onTouchEvent(cancel);cancel.recycle();}scale.onTouchEvent(e);if(!multiTouch)gestures.onTouchEvent(e);return true;}
 }
