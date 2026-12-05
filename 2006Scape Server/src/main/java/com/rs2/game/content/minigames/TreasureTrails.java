@@ -1,9 +1,81 @@
 package com.rs2.game.content.minigames;
 
+import com.rs2.Constants;
 import com.rs2.game.players.Player;
 import com.rs2.util.Misc;
 
 public class TreasureTrails {
+	public static final int FIRST_SCROLL = 2677;
+	private static final String SAVE_SCOPE = "scapegod.fieldtrails";
+	private static final Waypoint[][] TRAILS = {
+		{
+			new Waypoint(3222, 3218, "Start in Lumbridge near the white bridge and the castle road."),
+			new Waypoint(3105, 3250, "Follow the road to Draynor. Search its northern approach."),
+			new Waypoint(3210, 3424, "Finish near the fountain in central Varrock.")
+		}, {
+			new Waypoint(2965, 3378, "Start inside Falador near its southern market square."),
+			new Waypoint(2897, 3445, "Follow the road north into Taverley. Look near the village centre."),
+			new Waypoint(2757, 3479, "Finish outside Camelot near the road to the castle.")
+		}, {
+			new Waypoint(2662, 3304, "Start in East Ardougne near its market square."),
+			new Waypoint(2726, 3485, "Follow the road east into Seers’ Village. Look near the bank."),
+			new Waypoint(2808, 10002, 0, "Finish below ground in the Fremennik Slayer Dungeon, at its entrance corridor.")
+		}
+	};
+
+	public static void read(Player player, int tier) {
+		int step = stage(player, tier);
+		player.getPacketSender().sendMessage("Field trail " + (step + 1) + "/" + TRAILS[tier].length + ": " + TRAILS[tier][step].hint);
+		player.getPacketSender().sendMessage("Dig with a spade near the landmark shown on your scroll.");
+	}
+
+	public static boolean dig(Player player) {
+		if (!Constants.CLUES_ENABLED) return false;
+		for (int tier = 0; tier < TRAILS.length; tier++) {
+			int item = FIRST_SCROLL + tier;
+			int slot = player.getItemAssistant().getItemSlot(item);
+			if (slot < 0 || !player.getItemAssistant().playerHasItem(item, 1, slot)) continue;
+			int step = stage(player, tier);
+			if (!atWaypoint(tier, step, player.absX, player.absY, player.heightLevel)) continue;
+			if (step + 1 < TRAILS[tier].length) {
+				player.getPluginData().putInt(SAVE_SCOPE, stageKey(tier), step + 1);
+				read(player, tier);
+			} else {
+				player.getItemAssistant().deleteItem(item, slot, 1);
+				player.getPluginData().remove(SAVE_SCOPE, stageKey(tier));
+				addClueReward(player, tier);
+			}
+			return true;
+		}
+		return false;
+	}
+
+	private static int stage(Player player, int tier) {
+		return Math.max(0, Math.min(TRAILS[tier].length - 1,
+				player.getPluginData().getInt(SAVE_SCOPE, stageKey(tier), 0)));
+	}
+
+	private static String stageKey(int tier) {
+		return "tier_" + tier;
+	}
+
+	static boolean atWaypoint(int tier, int step, int x, int y, int plane) {
+		Waypoint point = TRAILS[tier][step];
+		return plane == point.plane && Math.abs(x - point.x) <= 2 && Math.abs(y - point.y) <= 2;
+	}
+
+	private static final class Waypoint {
+		final int x, y, plane;
+		final String hint;
+		Waypoint(int x, int y, String hint) { this(x, y, 0, hint); }
+		Waypoint(int x, int y, int plane, String hint) {
+			this.x = x;
+			this.y = y;
+			this.plane = plane;
+			this.hint = hint;
+		}
+	}
+
 
 	public static int lowLevelReward[] = {
 			// Weapons
@@ -395,7 +467,7 @@ public class TreasureTrails {
 		c.outStream.writeWord(6963);
 		c.outStream.writeWord(items.length);
 		for (int i = 0; i < items.length; i++) {
-			if (c.playerItemsN[i] > 254) {
+			if (amounts[i] > 254) {
 				c.outStream.writeByte(255);
 				c.outStream.writeDWord_v2(amounts[i]);
 			} else {

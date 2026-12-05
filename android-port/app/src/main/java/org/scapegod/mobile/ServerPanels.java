@@ -86,6 +86,7 @@ final class ServerPanels {
             case 1908:return "Wilderness warning";
             case 12140:return "Quest complete";
             case ServerUi.SMITHING:return "Smithing";
+            case ServerUi.TREASURE_REWARD:return "Treasure trail reward";
             case 4465:return "Deposit box";
             default:return "";
         }
@@ -100,6 +101,9 @@ final class ServerPanels {
                 addButton(current,"Withdraw as notes",21010);
                 items(current,"Inventory · deposit",ServerUi.BANK_PACK);
                 items(current,"Bank · withdraw",ServerUi.BANK_ITEMS);
+                break;
+            case ServerUi.TREASURE_REWARD:
+                items(current,"Recovered treasure",ServerUi.TREASURE_ITEMS);
                 break;
             case ServerUi.SMITHING:
                 for(int column=1119;column<=1123;column++)smithing(current,column);
@@ -190,7 +194,7 @@ final class ServerPanels {
             empty=false;
             final int slot=i;
             add(rows,itemName.apply(item.id)+" × "+item.quantity,
-                    widget==ServerUi.TRADE_OTHER?null:()->itemMenu(widget,slot,item));
+                    (widget==ServerUi.TRADE_OTHER||widget==ServerUi.TREASURE_ITEMS)?null:()->itemMenu(widget,slot,item));
         }
         if(empty)add(rows,"Empty",null);
     }

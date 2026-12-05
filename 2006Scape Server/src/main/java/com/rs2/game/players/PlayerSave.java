@@ -1,10 +1,13 @@
 package com.rs2.game.players;
 
 import java.io.*;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -26,41 +29,14 @@ public class PlayerSave {
 		String token = "";
 		String token2 = "";
 		String[] token3 = new String[3];
-		boolean EndOfFile = false;
 		int ReadMode = 0;
 		Map<String, String> pluginData = new LinkedHashMap<>();
 		Map<String, String> legacyData = new LinkedHashMap<>();
-		BufferedReader characterfile = null;
-		boolean File1 = false;
-
-		if (player.playerName == null) {
-			System.out.println("WARNING: called loadPlayerInfo with a Client who does not have a .playerName");
-		}
-		try {
-			characterfile = new BufferedReader(new FileReader(System.getProperty("user.dir") + "/data/characters/" + player.playerName + ".txt"));
-			File1 = true;
-		} catch (FileNotFoundException fileex1) {
-		}
-
-		if (File1) {
-			// new File ("./characters/"+playerName+".txt");
-		} else {
-			if (playerName.equals(""))
-			{
-				//it's the .gitignore :P
-				return 0;
-			}
-			System.out.println(playerName + ": character file not found.");
-			player.newPlayer = false;
-			return 0;
-		}
-		try {
-			line = characterfile.readLine();
-		} catch (IOException ioexception) {
-			System.out.println(playerName + ": error loading file.");
-			return 3;
-		}
-		while (EndOfFile == false && line != null) {
+		Path path = Paths.get(System.getProperty("user.dir"), "data", "characters", player.playerName + ".txt");
+		String verifiedCredential = null;
+		try (BufferedReader characterfile = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+		line = characterfile.readLine();
+		while (line != null) {
 			line = line.trim();
 			int spot = line.indexOf("=");
 			if (spot > -1) {
@@ -74,13 +50,10 @@ public class PlayerSave {
 					    if (!doRealLogin)
 							break;
 						if (token.equals("character-password")) {
-							if (playerPass.equalsIgnoreCase(token2) || passwordHash(playerPass).equalsIgnoreCase(token2)) {
-								player.playerPass = token2; //Valid password
-							} else {
-							    System.out.println("hash doesn't match: " + passwordHash(playerPass).toLowerCase());
-							    System.out.println("currently is: " + passwordHash(token2).toLowerCase());
-	 							return 3; //Invalid password
+							if (!PasswordStorage.verify(playerPass, token2)) {
+								return 3;
 							}
+							verifiedCredential = PasswordStorage.isCurrent(token2) ? token2 : PasswordStorage.hash(playerPass);
 						}
 						break;
 					case 2:
@@ -581,47 +554,26 @@ public class PlayerSave {
 						ReadMode = 10;
 						break;
 					case "[EOF]":
-						try {
-							characterfile.close();
-						} catch (IOException ignored) {
+						if (doRealLogin) {
+							if (verifiedCredential == null) return 3;
+							player.playerPass = verifiedCredential;
 						}
 						loadPluginData(player, pluginData, legacyData);
 						return 1;
 				}
 			}
-			try {
-				line = characterfile.readLine();
-			} catch (IOException ioexception1) {
-				EndOfFile = true;
-			}
+			line = characterfile.readLine();
 		}
-		try {
-			characterfile.close();
-		} catch (IOException ignored) {
+		} catch (NoSuchFileException missing) {
+			player.newPlayer = false;
+			return 0;
+		} catch (IOException error) {
+			System.out.println(playerName + ": error loading file.");
+			return 3;
 		}
+		if (doRealLogin) return 3;
 		loadPluginData(player, pluginData, legacyData);
-		if (doRealLogin)
-			return 13;
-		else
-			return 14;
-	}
-
-	public static String passwordHash(String token2) {
-	    String hashed = "HAS HAS FAILED!";
-		try {
-			MessageDigest digest = MessageDigest.getInstance("MD5");
-			byte[] hash = digest.digest(token2.getBytes(StandardCharsets.UTF_8));
-
-			hashed = Base64.getEncoder().encodeToString(hash);
-
-			digest = MessageDigest.getInstance("SHA-256");
-			hash = digest.digest(hashed.getBytes(StandardCharsets.UTF_8));
-
-			hashed = Base64.getEncoder().encodeToString(hash);
-		} catch (NoSuchAlgorithmException e) {
-			e.printStackTrace();
-		}
-		return hashed;
+		return 14;
 	}
 
 	private static void loadPluginData(Client player, Map<String, String> pluginData, Map<String, String> legacyData) {
@@ -715,6 +667,12 @@ public class PlayerSave {
 	 * Saving
 	 **/
 	public static boolean saveGame(Player player) {
+		synchronized (player) {
+			return savePlayer(player);
+		}
+	}
+
+	private static boolean savePlayer(Player player) {
 		if (!player.saveFile || player.newPlayer || !player.saveCharacter) {
 			// System.out.println("first");
 			return false;
@@ -734,19 +692,20 @@ public class PlayerSave {
 			tbTime = 0;
 		}
 
-		BufferedWriter characterfile = null;
+		Path file = Paths.get(System.getProperty("user.dir"), "data", "characters", player.playerName + ".txt");
+		Path temp = null;
 		try {
-			String filePath = System.getProperty("user.dir") + "/data/characters/" + player.playerName + ".txt";
-			new File(filePath).getParentFile().mkdir();
-			characterfile = new BufferedWriter(new FileWriter(filePath));
+			Files.createDirectories(file.getParent());
+			temp = Files.createTempFile(file.getParent(), "character-", ".tmp");
+			try (BufferedWriter characterfile = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
 
 			/* ACCOUNT */
 			characterfile.write("[ACCOUNT]");
 			characterfile.newLine();
 			characterfile.write("character-username = " + player.playerName);
 			characterfile.newLine();
-			if (player.playerPass.length() < 40) {
-				player.playerPass = passwordHash(player.playerPass);
+			if (!PasswordStorage.isCurrent(player.playerPass) && !PasswordStorage.isLegacyHash(player.playerPass)) {
+				player.playerPass = PasswordStorage.hash(player.playerPass);
 			}
 			characterfile.write("character-password = " + player.playerPass);
 			characterfile.newLine();
@@ -1096,12 +1055,24 @@ public class PlayerSave {
 			/* EOF */
 			characterfile.write("[EOF]");
 			characterfile.newLine();
-			characterfile.close();
-		} catch (IOException ioexception) {
+			}
+			try {
+				Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+			} catch (AtomicMoveNotSupportedException unsupported) {
+				Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+			}
+			return true;
+		} catch (IOException error) {
 			System.out.println(player.playerName + ": error writing file.");
 			return false;
+		} finally {
+			if (temp != null) {
+				try {
+					Files.deleteIfExists(temp);
+				} catch (IOException ignored) {
+				}
+			}
 		}
-		return true;
 	}
 
 }

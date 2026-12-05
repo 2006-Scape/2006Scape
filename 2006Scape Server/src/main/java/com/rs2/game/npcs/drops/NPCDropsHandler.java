@@ -4,8 +4,11 @@ import com.google.gson.Gson;
 import com.rs2.util.Misc;
 import com.rs2.util.NpcDrop;
 
-import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.io.FileReader;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Npc Drops Handler
@@ -14,8 +17,7 @@ import java.io.FileReader;
  */
 
 public class NPCDropsHandler {
-    private static NpcDrop[] npcDrops;
-
+    private static volatile Map<Integer, NpcDrop> npcDrops = Collections.emptyMap();
     /*public static int // found on http://runescape.wikia.com/wiki/Drop rate
             ALWAYS    = 0,
             COINSRATE = 3,
@@ -25,10 +27,18 @@ public class NPCDropsHandler {
             VERY_RARE = 512;*/
 
     public static void loadItemDropData() {
-        try {
-            npcDrops = new Gson().fromJson(new FileReader("./data/cfg/npcdrops.json"), NpcDrop[].class);
-        } catch (FileNotFoundException fileex) {
-            System.out.println("npcdrops.json: file not found.");
+        try (FileReader reader = new FileReader("./data/cfg/npcdrops.json")) {
+            NpcDrop[] entries = new Gson().fromJson(reader, NpcDrop[].class);
+            if (entries == null) throw new IOException("Missing NPC drop data");
+            Map<Integer, NpcDrop> indexed = new LinkedHashMap<>();
+            for (NpcDrop entry : entries) {
+                if (entry == null || entry.getItems() == null || indexed.putIfAbsent(entry.getId(), entry) != null) {
+                    throw new IOException("Invalid or duplicate NPC drop table");
+                }
+            }
+            npcDrops = Collections.unmodifiableMap(indexed);
+        } catch (IOException | com.google.gson.JsonParseException error) {
+            System.err.println("Unable to load NPC drop tables: " + error.getMessage());
         }
     }
 
@@ -40,10 +50,9 @@ public class NPCDropsHandler {
      * @return Items dropped by that npc
      */
     public static ItemDrop[] getNpcDrops(String npc, int npcId) {
-        for (NpcDrop npcDrop : npcDrops) {
-            if (npcDrop.getId() == npcId) {
-                return npcDrop.getItems();
-            }
+        NpcDrop npcDrop = npcDrops.get(npcId);
+        if (npcDrop != null) {
+            return npcDrop.getItems();
         }
 
         return new ItemDrop[]{
@@ -64,7 +73,7 @@ public class NPCDropsHandler {
     }
 
     public static NpcDrop[] getNpcDrops() {
-        return npcDrops;
+        return npcDrops.values().toArray(new NpcDrop[0]);
     }
 
 }
