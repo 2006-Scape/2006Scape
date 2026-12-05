@@ -21,8 +21,13 @@ public class MainActivity extends Activity {
  private void captureChat(){String[] f=status.split(" \\| ",-1);for(int i=0;i+2<f.length;i++)if(f[i].startsWith("Chat ")){String msg=f[i+2];if(!msg.isEmpty()&&!msg.equals(lastNotice)){lastNotice=msg;chatHistory.addLast(msg);while(chatHistory.size()>50)chatHistory.removeFirst();}break;}}
  private void showChat(){new AlertDialog.Builder(this).setTitle("Game messages").setMessage(chatHistory.isEmpty()?"No messages yet":android.text.TextUtils.join("\n",chatHistory)).setPositiveButton("Close",null).show();}
  private long lastStep;
+ private String movementNotice="Ready";
+ private int interfaceId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("UI (-?\\d+)$").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-2;}
+ private void cancelWalk(String reason){destination=null;walk.set(null);stepRetries=0;previousStepX=-1;previousStepY=-1;movementNotice=reason;}
+ private void reconcileMovement(){if(!status.startsWith("WORLD:"))return;if(interfaceId()!=-1||dialogueOpen())cancelWalk(interfaceId()==3559?"Character creation": "Interface open");else if(destination==null&&(movementNotice.equals("Character creation")||movementNotice.equals("Interface open")))movementNotice="Ready";}
+
  private int previousStepX=-1,previousStepY=-1,stepRetries;
- private void advanceWalk(){if(destination==null||!checking||!status.startsWith("WORLD:")||!status.endsWith("UI -1")||dialogueOpen())return; java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(p!=destination[2]||(x==destination[0]&&y==destination[1])){destination=null;return;}long now=android.os.SystemClock.elapsedRealtime();if(now-lastStep<750||walk.get()!=null)return;if(x==previousStepX&&y==previousStepY){if(++stepRetries>=3){destination=null;return;}}else{stepRetries=0;previousStepX=x;previousStepY=y;}lastStep=now;walk.set(new int[]{x+Integer.signum(destination[0]-x),y+Integer.signum(destination[1]-y),p});}
+ private void advanceWalk(){if(destination==null||!checking||!status.startsWith("WORLD:")||!status.endsWith("UI -1")||dialogueOpen())return; java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(p!=destination[2]||(x==destination[0]&&y==destination[1])){cancelWalk("Ready");return;}long now=android.os.SystemClock.elapsedRealtime();if(now-lastStep<750||walk.get()!=null)return;if(x==previousStepX&&y==previousStepY){if(++stepRetries>=3){cancelWalk("Path blocked - tap another tile");return;}}else{stepRetries=0;previousStepX=x;previousStepY=y;}lastStep=now;walk.set(new int[]{x+Integer.signum(destination[0]-x),y+Integer.signum(destination[1]-y),p});}
 
  private int chatId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("Chat (-?\\d+)").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-1;}
  private String[] chatLines(){String[] fields=status.split(" \\| ",-1);for(int i=0;i+1<fields.length;i++)if(fields[i].startsWith("Chat "))return fields[i+1].split("~",-1);return new String[0];}
@@ -44,13 +49,14 @@ public class MainActivity extends Activity {
  }
  private int renderedX=-1,renderedY=-1,renderedPlane=-1,renderedRadius,renderedRotation; private boolean renderedTop;
  private void walkTap(int sx,int sy){
+ if(interfaceId()!=-1||dialogueOpen())return;
  if(mapLoading||map==null||renderedTop!=overhead||renderedRotation!=rotation||renderedRadius!=radius)return;
  java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;
  int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(x!=renderedX||y!=renderedY||p!=renderedPlane)return;
  int dx,dy;
  if(overhead){if(sx<104||sx>=444||sy<18||sy>=358)return;int n=radius*2+1;dx=(int)((sx-104)*n/340f)-radius;dy=radius-(int)((sy-18)*n/340f);}
  else {if(sx<14||sx>=533||sy<55||sy>=345)return;float px=(sx-14)*520f/519f,py=(sy-14)*350f/350f;float scale=220f/(Math.min(radius,10)+1);float a=(px-260)/(scale*.65f),b=(175-py)/(scale*.32f);int u=Math.round((a+b)/2),v=Math.round((b-a)/2);dx=TerrainPreview.rotX(u,v,rotation);dy=TerrainPreview.rotY(u,v,rotation);}
- if(dx==0&&dy==0)return;destination=new int[]{x+dx,y+dy,p};lastStep=0;previousStepX=-1;previousStepY=-1;stepRetries=0;advanceWalk();
+ if(dx==0&&dy==0)return;movementNotice="Ready";destination=new int[]{x+dx,y+dy,p};lastStep=0;previousStepX=-1;previousStepY=-1;stepRetries=0;advanceWalk();
  }
  public void onCreate(Bundle b){super.onCreate(b);view=new GameSurface(this);setContentView(view);
  view.setInput(new GameSurface.Input(){public void pointer(int a,int x,int y,int button){if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI 15244")&&y<430){action.set(new int[]{15108});return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI 3559")&&y<430){appearanceDialog();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.endsWith("UI -1")&&dialogueOpen()&&y<430){tutorialDialog();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&x>=545&&y>=12&&y<135){overhead=!overhead;refreshMap();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&y>=375&&y<430){showChat();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")&&x>=545&&y>=270&&y<365){if(y<315)rotation=(rotation+1)&3;else overhead=!overhead;refreshMap();return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&y>=430){destination=null;if(stop!=null)stop.set(true);return;}if(a==MotionEvent.ACTION_UP&&button==1&&checking&&status.startsWith("WORLD:")){walkTap(x,y);return;}if(a==MotionEvent.ACTION_UP&&button==1&&assets!=null&&y>=275&&y<=345){if(x>=215&&x<382)showLogin(true);else if(x>=382&&x<=550)showLogin(false);}}public void zoom(float f){if(checking&&status.startsWith("WORLD:")){radius=Math.max(8,Math.min(32,Math.round(radius/f)));refreshMap();}}});
@@ -76,8 +82,8 @@ public class MainActivity extends Activity {
  }));dialog.show();
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
- destination=null;chatHistory.clear();lastNotice="";mapKey="";walk.set(null);action.set(null);stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
- new Thread(()->{try{AccountLogin.session(host,username,password,message->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;captureChat();advanceWalk();refreshMap();render();}}),token,walk,action);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
+ cancelWalk("Ready");chatHistory.clear();lastNotice="";mapKey="";walk.set(null);action.set(null);stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
+ new Thread(()->{try{AccountLogin.session(host,username,password,message->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;captureChat();reconcileMovement();advanceWalk();refreshMap();render();}}),token,walk,action);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
  @Override protected void onDestroy(){if(stop!=null)stop.set(true);super.onDestroy();}
  private void refreshMap(){
  if(!checking||mapLoading)return;
@@ -98,7 +104,7 @@ public class MainActivity extends Activity {
  String[] parts=status.substring(6).split(" \\| ");int line=157;
  for(String part:parts){if(part.startsWith("Player ")||part.startsWith("HP ")||part.startsWith("Plane ")){c.drawText(part,558,line,p);line+=18;}}
  p.setColor(0xff65543a);c.drawRect(558,210,740,222,p);p.setColor(0xffb84a36);int hp=0;for(String part:parts)if(part.startsWith("HP "))try{hp=Integer.parseInt(part.substring(3));}catch(NumberFormatException ignored){}c.drawRect(558,210,558+182*Math.min(10,Math.max(0,hp))/10f,222,p);
- p.setColor(0xffe8cf91);c.drawText(destination==null?"Ready":"Walking to destination",558,245,p);
+ p.setColor(0xffe8cf91);p.setTextSize(13);c.drawText(destination==null?movementNotice:"Walking to destination",558,245,p);p.setTextSize(15);
  c.restore();p.setColor(0xff65543a);c.drawRect(552,270,745,310,p);c.drawRect(552,320,745,360,p);p.setColor(0xffe8cf91);c.drawText("Rotate camera",563,295,p);c.drawText(overhead?"Return to 3D":"Open world map",563,345,p);
  p.setTextSize(15);c.drawText(status.endsWith("UI 15244")?"Tap Click Here to Play":status.endsWith("UI 3559")?"Tap world to customize your character":dialogueOpen()?"Tap world to open tutorial dialogue":"Tap to walk | Pinch to zoom | Tap chat for history",20,420,p);
  c.save();c.clipRect(20,375,745,405);String notice=mapStatus;for(int i=0;i+2<parts.length;i++)if(parts[i].startsWith("Chat ")&&!parts[i+2].isEmpty())notice=parts[i+2];c.drawText(notice,20,397,p);c.restore();
