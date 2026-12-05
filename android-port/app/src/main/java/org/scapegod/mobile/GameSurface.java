@@ -1,20 +1,194 @@
 package org.scapegod.mobile;
+
 import android.content.Context;
-import android.graphics.*;
-import android.view.*;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.View;
+
 public final class GameSurface extends View {
- public interface Input { void pointer(int action,int x,int y,int button); void zoom(float factor); default void rotate(int direction) {} }
- private final Bitmap frame=Bitmap.createBitmap(765,503,Bitmap.Config.ARGB_8888);
- private final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG); private final RectF dst=new RectF();
- private final int[] pixels=new int[765*503]; private Input input;
- private boolean fullscreenWorld; public void setFullscreenWorld(boolean value){fullscreenWorld=value;invalidate();} private boolean multiTouch; private float startX,startY; private final ScaleGestureDetector scale; private final GestureDetector gestures;
- public GameSurface(Context c){super(c);setFocusableInTouchMode(true);
- scale=new ScaleGestureDetector(c,new ScaleGestureDetector.SimpleOnScaleGestureListener(){public boolean onScale(ScaleGestureDetector d){if(input!=null)input.zoom(d.getScaleFactor());return true;}});
- gestures=new GestureDetector(c,new GestureDetector.SimpleOnGestureListener(){public boolean onDown(MotionEvent e){startX=e.getX();startY=e.getY();return true;} public boolean onFling(MotionEvent a,MotionEvent b,float vx,float vy){if(!multiTouch&&input!=null&&a!=null&&dst.contains(startX,startY)&&(startX-dst.left)/dst.width()<0.69f&&(startY-dst.top)/dst.height()<0.72f&&Math.abs(b.getX()-startX)>getWidth()*0.08f&&Math.abs(vx)>Math.abs(vy)*1.5f){input.rotate(vx>0?1:-1);return true;}return false;}public boolean onSingleTapUp(MotionEvent e){send(e,1);return true;}public void onLongPress(MotionEvent e){send(e,2);}});
- }
- public void setInput(Input i){input=i;}
- public void submitFrame(int[] rgb){if(rgb.length!=pixels.length)throw new IllegalArgumentException("765x503 frame required");synchronized(frame){for(int i=0;i<rgb.length;i++)pixels[i]=rgb[i]|0xff000000;frame.setPixels(pixels,0,765,0,0,765,503);}postInvalidateOnAnimation();}
- protected void onDraw(Canvas c){super.onDraw(c);float s=Math.min(getWidth()/765f,getHeight()/503f);float x=(getWidth()-765*s)/2,y=(getHeight()-503*s)/2;dst.set(x,y,x+765*s,y+503*s);c.drawColor(Color.BLACK);synchronized(frame){c.drawBitmap(frame,null,dst,paint);}}
- private void send(MotionEvent e,int button){if(input==null||!dst.contains(e.getX(),e.getY()))return;int x=(int)((e.getX()-dst.left)*765/dst.width()),y=(int)((e.getY()-dst.top)*503/dst.height());input.pointer(MotionEvent.ACTION_DOWN,x,y,button);input.pointer(MotionEvent.ACTION_UP,x,y,button);}
- public boolean onTouchEvent(MotionEvent e){if(e.getActionMasked()==MotionEvent.ACTION_DOWN)multiTouch=false;if(e.getPointerCount()>1&&!multiTouch){multiTouch=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);gestures.onTouchEvent(cancel);cancel.recycle();}scale.onTouchEvent(e);if(!multiTouch)gestures.onTouchEvent(e);return true;}
+    public interface Input {
+        void pointer(int action, int x, int y, int button);
+        void zoom(float factor);
+        void rotate(int direction);
+        void viewportChanged();
+    }
+
+    static final int WORLD_WIDTH = 535;
+    static final int WORLD_HEIGHT = 365;
+    private static final Rect SIDEBAR = new Rect(545, 0, 765, 365);
+    private static final Rect FOOTER = new Rect(0, 365, 765, 503);
+    private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final RectF screen = new RectF();
+    private final RectF viewport = new RectF();
+    private final RectF worldBitmap = new RectF();
+    private final RectF sidebar = new RectF();
+    private final RectF footer = new RectF();
+    private final ScaleGestureDetector scale;
+    private final GestureDetector gestures;
+    private Bitmap frame, scene;
+    private Input input;
+    private boolean fullscreenWorld, overhead, multiTouch;
+    private float startX, startY;
+
+    public GameSurface(Context context) {
+        super(context);
+        setFocusableInTouchMode(true);
+        scale = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(ScaleGestureDetector detector) {
+                if (input != null) input.zoom(detector.getScaleFactor());
+                return true;
+            }
+        });
+        gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent event) {
+                startX = event.getX();
+                startY = event.getY();
+                return true;
+            }
+
+            @Override public boolean onFling(MotionEvent first, MotionEvent last, float vx, float vy) {
+                if (!multiTouch && input != null && first != null && viewport.contains(startX, startY)
+                        && Math.abs(last.getX() - startX) > viewport.width() * 0.08f
+                        && Math.abs(vx) > Math.abs(vy) * 1.5f) {
+                    input.rotate(vx > 0 ? 1 : -1);
+                    return true;
+                }
+                return false;
+            }
+
+            @Override public boolean onSingleTapUp(MotionEvent event) {
+                send(event, 1);
+                return true;
+            }
+
+            @Override public void onLongPress(MotionEvent event) {
+                send(event, 2);
+            }
+        });
+    }
+
+    public void setInput(Input input) {
+        this.input = input;
+    }
+
+    void submitFrame(Bitmap frame, boolean world, Bitmap scene, boolean overhead) {
+        this.frame = frame;
+        this.fullscreenWorld = world;
+        this.scene = scene;
+        this.overhead = overhead;
+        invalidate();
+    }
+
+    @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight);
+        if (width == 0 || height == 0) return;
+        float loginScale = Math.min(width / 765f, height / 503f);
+        float loginX = (width - 765 * loginScale) / 2;
+        float loginY = (height - 503 * loginScale) / 2;
+        screen.set(loginX, loginY, width - loginX, height - loginY);
+
+        float hudScale = Math.min(width / 765f, height / 503f);
+        float footerWidth = FOOTER.width() * hudScale;
+        float footerHeight = FOOTER.height() * hudScale;
+        float footerX = (width - footerWidth) / 2;
+        footer.set(footerX, height - footerHeight, footerX + footerWidth, height);
+        float sideWidth = SIDEBAR.width() * hudScale;
+        sidebar.set(width - sideWidth, 0, width, SIDEBAR.height() * hudScale);
+        viewport.set(0, 0, sidebar.left, footer.top);
+        if (input != null) input.viewportChanged();
+    }
+
+    int sceneWidth() {
+        // Keep CPU rasterization at a bounded resolution while following the device aspect ratio.
+        float factor = Math.min(1f, Math.min(960f / viewport.width(), 350f / viewport.height()));
+        return Math.max(1, Math.round(viewport.width() * factor));
+    }
+
+    int sceneHeight() {
+        float factor = Math.min(1f, Math.min(960f / viewport.width(), 350f / viewport.height()));
+        return Math.max(1, Math.round(viewport.height() * factor));
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        canvas.drawColor(fullscreenWorld ? 0xff242019 : Color.BLACK);
+        if (frame == null) return;
+        if (!fullscreenWorld) {
+            canvas.drawBitmap(frame, null, screen, paint);
+            return;
+        }
+        worldBitmap.setEmpty();
+        if (scene != null) {
+            float factor = Math.min(viewport.width() / scene.getWidth(), viewport.height() / scene.getHeight());
+            float halfWidth = scene.getWidth() * factor / 2;
+            float halfHeight = scene.getHeight() * factor / 2;
+            worldBitmap.set(viewport.centerX() - halfWidth, viewport.centerY() - halfHeight,
+                    viewport.centerX() + halfWidth, viewport.centerY() + halfHeight);
+            canvas.drawBitmap(scene, null, worldBitmap, paint);
+            if (overhead) {
+                paint.setColor(Color.YELLOW);
+                canvas.drawCircle(worldBitmap.centerX(), worldBitmap.centerY(), 4, paint);
+            }
+        }
+        canvas.drawBitmap(frame, SIDEBAR, sidebar, paint);
+        canvas.drawBitmap(frame, FOOTER, footer, paint);
+        canvas.save();
+        float overlayScale = sidebar.width() / SIDEBAR.width();
+        canvas.translate(viewport.centerX() - WORLD_WIDTH * overlayScale / 2,
+                viewport.centerY() - WORLD_HEIGHT * overlayScale / 2);
+        canvas.scale(overlayScale, overlayScale);
+        canvas.clipRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+        canvas.drawBitmap(frame, 0, 0, paint);
+        canvas.restore();
+    }
+
+    private void send(MotionEvent event, int button) {
+        if (input == null) return;
+        float px = event.getX(), py = event.getY();
+        int x, y;
+        if (!fullscreenWorld) {
+            if (!screen.contains(px, py)) return;
+            x = (int) ((px - screen.left) * 765 / screen.width());
+            y = (int) ((py - screen.top) * 503 / screen.height());
+        } else if (sidebar.contains(px, py)) {
+            x = SIDEBAR.left + (int) ((px - sidebar.left) * SIDEBAR.width() / sidebar.width());
+            y = (int) ((py - sidebar.top) * SIDEBAR.height() / sidebar.height());
+        } else if (footer.contains(px, py)) {
+            x = (int) ((px - footer.left) * FOOTER.width() / footer.width());
+            y = FOOTER.top + (int) ((py - footer.top) * FOOTER.height() / footer.height());
+        } else if (viewport.contains(px, py)) {
+            if (!worldBitmap.contains(px, py)) {
+                x = -1;
+                y = -1;
+            } else {
+                x = (int) ((px - worldBitmap.left) * WORLD_WIDTH / worldBitmap.width());
+                y = (int) ((py - worldBitmap.top) * WORLD_HEIGHT / worldBitmap.height());
+            }
+        } else {
+            return;
+        }
+        input.pointer(MotionEvent.ACTION_DOWN, x, y, button);
+        input.pointer(MotionEvent.ACTION_UP, x, y, button);
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) multiTouch = false;
+        if (event.getPointerCount() > 1 && !multiTouch) {
+            multiTouch = true;
+            MotionEvent cancel = MotionEvent.obtain(event);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            gestures.onTouchEvent(cancel);
+            cancel.recycle();
+        }
+        scale.onTouchEvent(event);
+        if (!multiTouch) gestures.onTouchEvent(event);
+        return true;
+    }
 }
