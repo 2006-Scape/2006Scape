@@ -15,7 +15,7 @@ final class TitleAssets {
  a.background=BitmapFactory.decodeByteArray(jpeg,0,jpeg.length);
  if(a.background==null)throw new IOException("Invalid title image");
  a.box=sprite(archive,"titlebox");a.button=sprite(archive,"titlebutton");
- try { StreamLoader media=new StreamLoader(new Decompressor(dat,idx,1).decompress(4)); a.inventory=sprite(media,"invback"); a.chat=sprite(media,"chatback"); a.minimap=sprite(media,"mapback"); int[] ids={0,1,3,4}; for(int k=0;k<4;k++)a.tabs[k]=sprite(media,"sideicons",ids[k]); for(int k=0;k<a.skills.length;k++){try{a.skills[k]=sprite(media,"staticons",k);}catch(Exception ignoredSkill){}} } catch(Exception ignored){} return a;
+ try { StreamLoader media=new StreamLoader(new Decompressor(dat,idx,1).decompress(4)); a.inventory=sprite(media,"invback"); a.chat=sprite(media,"chatback"); a.minimap=sprite(media,"mapback"); int[] ids={0,1,3,4}; for(int k=0;k<4;k++)a.tabs[k]=sprite(media,"sideicons",ids[k]); int[] skillFrames={0,2,1,6,3,4,5,15,17,11,14,16,10,13,12,8,7,9,18,19,20}; for(int k=0;k<a.skills.length;k++){try{a.skills[k]=sprite(media,"staticons",skillFrames[k]);}catch(Exception ignoredSkill){}} } catch(Exception ignored){} return a;
  }}
  // Original Background palette and row/column layout.
  static Bitmap sprite(StreamLoader archive,String name) throws IOException {
