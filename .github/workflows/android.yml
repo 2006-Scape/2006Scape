@@ -21,6 +21,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Bundle original game cache
+        run: |
+          mkdir -p android-port/app/src/main/assets/cache
+          cp "2006Scape Server/data/cache"/main_file_cache.* android-port/app/src/main/assets/cache/
       - run: gradle -p android-port assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
