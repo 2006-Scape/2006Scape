@@ -5,7 +5,7 @@ import java.io.*;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
 final class TerrainPreview {
- final File dir; final Map<Integer,Integer> index=new HashMap<>(); final Map<Integer,int[][][]> regions=new HashMap<>(); final int[] colors;
+ final File dir; final Map<Integer,Integer> index=new HashMap<>(); final Map<Integer,int[][][]> regions=new HashMap<>(); final int[] colors; final Map<Integer,int[][][]> heights=new HashMap<>();
  TerrainPreview(Context c)throws IOException{
  dir=new File(c.getFilesDir(),"cache");
  try(RandomAccessFile dat=open("dat");RandomAccessFile idx=open("idx0")){
@@ -23,14 +23,27 @@ final class TerrainPreview {
  Integer id=index.get(key);if(id==null)return null;
  try(RandomAccessFile dat=open("dat");RandomAccessFile idx=open("idx4")){
  byte[] raw=new Decompressor(dat,idx,5).decompress(id);if(raw==null)return null;
- int[][][] tiles=new int[4][64][64];
+ int[][][] tiles=new int[4][64][64], h=new int[4][64][64];
  try(DataInputStream in=new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(raw)))){
  for(int p=0;p<4;p++)for(int x=0;x<64;x++)for(int y=0;y<64;y++){
- int under=0,over=0;while(true){int op=in.readUnsignedByte();if(op==0)break;if(op==1){in.readUnsignedByte();break;}if(op<=49)over=in.readUnsignedByte();else if(op>81)under=op-81;}
+ int under=0,over=0;while(true){int op=in.readUnsignedByte();if(op==0){h[p][x][y]=p==0?noise(rx*64+x+0xe3b7b,ry*64+y+0x87cce)*8:h[p-1][x][y]+240;break;}if(op==1){int v=in.readUnsignedByte();if(v==1)v=0;h[p][x][y]=(p==0?0:h[p-1][x][y])+v*8;break;}if(op<=49)over=in.readUnsignedByte();else if(op>81)under=op-81;}
  int floor=over>0&&over<colors.length&&colors[over]!=0xffff00ff?over:under;tiles[p][x][y]=floor>0&&floor<colors.length?colors[floor]:0xff202020;
  }}
- if(regions.size()>=16)regions.clear();regions.put(key,tiles);return tiles;
+ if(regions.size()>=16){regions.clear();heights.clear();}heights.put(key,h);regions.put(key,tiles);return tiles;
  }}
+ static int hash(int x,int y){int k=x+y*57;k=(k<<13)^k;return ((k*(k*k*15731+0xc0ae5)+0x5208dd0d)&0x7fffffff)>>19&255;}
+ static int smooth(int x,int y){return (hash(x-1,y-1)+hash(x+1,y-1)+hash(x-1,y+1)+hash(x+1,y+1))/16+(hash(x-1,y)+hash(x+1,y)+hash(x,y-1)+hash(x,y+1))/8+hash(x,y)/4;}
+ static int mix(int a,int b,int n,int scale){double t=(1-Math.cos(Math.PI*n/scale))/2;return (int)(a*(1-t)+b*t);}
+ static int interp(int x,int y,int s){int a=x/s,b=y/s;return mix(mix(smooth(a,b),smooth(a+1,b),x&(s-1),s),mix(smooth(a,b+1),smooth(a+1,b+1),x&(s-1),s),y&(s-1),s);}
+ static int noise(int x,int y){return Math.max(10,Math.min(60,(int)((interp(x+45365,y+0x16713,4)-128+((interp(x+10294,y+37821,2)-128)>>1)+((interp(x,y,1)-128)>>2))*0.3)+35));}
+ int height(int x,int y,int p)throws IOException{region(x>>6,y>>6);int[][][] h=heights.get((x>>6<<8)|(y>>6));return h==null?0:h[p][x&63][y&63];}
+ Bitmap scene(int x,int y,int p,int radius,int rotation)throws IOException{
+ int n=Math.min(radius,18),base=height(x,y,p);Bitmap b=Bitmap.createBitmap(520,350,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(0xff202b30);Paint paint=new Paint(1);float scale=220f/(n+1);int loaded=0;
+ for(int depth=2*n;depth>=-2*n;depth--)for(int u=-n;u<=n;u++){int v=depth-u;if(v< -n||v>n)continue;int wx=x+rotX(u,v,rotation),wy=y+rotY(u,v,rotation);int[][][] reg=region(wx>>6,wy>>6);if(reg==null)continue;loaded++;int col=reg[p][wx&63][wy&63];Path path=new Path();int[] du={0,1,1,0},dv={0,0,1,1};for(int k=0;k<4;k++){int a=u+du[k],z=v+dv[k];int h=height(x+rotX(a,z,rotation),y+rotY(a,z,rotation),p);float sx=260+(a-z)*scale*.65f,sy=175-(a+z)*scale*.32f-(h-base)*scale/128f;if(k==0)path.moveTo(sx,sy);else path.lineTo(sx,sy);}path.close();int shade=Math.max(65,Math.min(120,100+(height(wx+1,wy,p)-height(wx,wy,p))/4));paint.setColor(Color.rgb(Math.min(255,Color.red(col)*shade/100),Math.min(255,Color.green(col)*shade/100),Math.min(255,Color.blue(col)*shade/100)));c.drawPath(path,paint);}
+ if(loaded==0)throw new IOException("No terrain");paint.setColor(Color.YELLOW);c.drawCircle(260,175,4,paint);return b;
+ }
+ static int rotX(int u,int v,int r){switch(r&3){case 1:return -v;case 2:return -u;case 3:return v;default:return u;}}
+ static int rotY(int u,int v,int r){switch(r&3){case 1:return u;case 2:return -v;case 3:return -u;default:return v;}}
  Bitmap map(int x,int y,int plane,int radius)throws IOException{
  int n=radius*2+1;int[] pixels=new int[n*n];int loaded=0;
  for(int j=0;j<n;j++)for(int i=0;i<n;i++){int wx=x+i-radius,wy=y+radius-j;int[][][] r=region(wx>>6,wy>>6);if(r!=null){pixels[j*n+i]=r[plane][wx&63][wy&63];loaded++;}else pixels[j*n+i]=0xff181818;}
