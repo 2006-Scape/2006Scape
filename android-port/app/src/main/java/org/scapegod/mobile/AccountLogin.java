@@ -1,0 +1,35 @@
+package org.scapegod.mobile;
+import java.io.*;
+import java.math.BigInteger;
+import java.security.SecureRandom;
+import java.util.concurrent.*;
+import okhttp3.*;
+import okio.ByteString;
+final class AccountLogin {
+ static String test(String host,String username,String password) throws Exception {
+ long name=0;for(char c:username.toLowerCase(java.util.Locale.ROOT).toCharArray()){name*=37;if(c>='a'&&c<='z')name+=c-'a'+1;else if(c>='0'&&c<='9')name+=c-'0'+27;}while(name!=0&&name%37==0)name/=37;
+ final int hash=(int)(name>>16&31);
+ OkHttpClient client=new OkHttpClient.Builder().connectTimeout(30,TimeUnit.SECONDS).build();
+ CompletableFuture<String> result=new CompletableFuture<>();
+ WebSocket ws=client.newWebSocket(new Request.Builder().url("wss://"+host+"/").build(),new WebSocketListener(){
+ ByteArrayOutputStream buffer=new ByteArrayOutputStream();boolean sent;
+ ISAACRandomGen outgoing,incoming;
+ @Override public void onOpen(WebSocket w,Response response){w.send(ByteString.of((byte)14,(byte)hash));}
+ @Override public void onMessage(WebSocket w,ByteString data){try{
+ if(result.isDone())return;byte[] chunk=data.toByteArray();if(buffer.size()+chunk.length>65536)throw new IOException("Response too large");buffer.write(chunk);byte[] a=buffer.toByteArray();
+ if(!sent){if(a.length<9)return;if(a[8]!=0){result.complete("Handshake rejected: "+(a[8]&255));return;}if(a.length<17)return;
+ long seed=new DataInputStream(new ByteArrayInputStream(a,9,8)).readLong();SecureRandom random=new SecureRandom();int[] keys={random.nextInt(99999999),random.nextInt(99999999),(int)(seed>>>32),(int)seed};
+ ByteArrayOutputStream raw=new ByteArrayOutputStream();DataOutputStream secure=new DataOutputStream(raw);secure.writeByte(10);for(int k:keys)secure.writeInt(k);secure.writeInt(314268572);secure.writeBytes(username);secure.writeByte(10);secure.writeBytes(password);secure.writeByte(10);
+ byte[] encrypted=new BigInteger(1,raw.toByteArray()).modPow(BigInteger.valueOf(65537),new BigInteger("91553247461173033466542043374346300088148707506479543786501537350363031301992107112953015516557748875487935404852620239974482067336878286174236183516364787082711186740254168914127361643305190640280157664988536979163450791820893999053469529344247707567448479470137716627440246788713008490213212272520901741443")).toByteArray();
+ ByteArrayOutputStream packet=new ByteArrayOutputStream();DataOutputStream out=new DataOutputStream(packet);out.writeByte(16);out.writeByte(41+encrypted.length);out.writeByte(255);out.writeShort(1);out.writeByte(0);for(int i=0;i<9;i++)out.writeInt(0);out.writeByte(encrypted.length);out.write(encrypted);
+ outgoing=new ISAACRandomGen(keys.clone());for(int i=0;i<4;i++)keys[i]+=50;incoming=new ISAACRandomGen(keys);
+ buffer.reset();sent=true;if(!w.send(ByteString.of(packet.toByteArray())))throw new IOException("Login send failed");return;}
+ if(a.length==0)return;int code=a[0]&255;if(code==2&&a.length<3)return;
+ switch(code){case 2:result.complete("Account login accepted - test session closed");break;case 3:result.complete("Invalid username or password");break;case 4:result.complete("Account disabled or invalid credentials");break;case 5:result.complete("Account already logged in");break;case 7:result.complete("World full");break;default:result.complete("Login response: "+code);}
+ }catch(Exception e){result.completeExceptionally(e);}}
+ @Override public void onFailure(WebSocket w,Throwable e,Response response){result.completeExceptionally(e);}
+ @Override public void onClosed(WebSocket w,int code,String reason){result.completeExceptionally(new IOException("Server closed connection"));}
+ });
+ try{return result.get(90,TimeUnit.SECONDS);}finally{ws.cancel();client.dispatcher().executorService().shutdown();client.connectionPool().evictAll();}
+ }
+}
