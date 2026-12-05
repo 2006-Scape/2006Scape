@@ -60,12 +60,12 @@ final class TerrainPreview {
  else if(o.type>=9&&o.type<=21){paint.setColor(0xff72604a);c.drawRect(sx-scale*.23f,sy-scale*.8f,sx+scale*.23f,sy,paint);paint.setColor(0xffa49473);c.drawOval(sx-scale*.35f,sy-scale, sx+scale*.35f,sy-scale*.55f,paint);}
  else if(o.type==22){paint.setColor(0xffb8ad80);c.drawCircle(sx,sy,Math.max(1,scale*.12f),paint);}
  }
- WorldMeshes.draw(c,paint,faces);paint.setColor(0xffe8cf91);paint.setTextSize(12);c.drawText("Original meshes: "+rendered+" / "+visible.size()+" | Faces: "+faces.size(),8,340,paint);
+ boolean player=meshes.appendPlayer(faces,rotation,scale);WorldMeshes.draw(c,paint,faces);if(!player){paint.setColor(Color.YELLOW);c.drawCircle(260,175,4,paint);}paint.setColor(0xffe8cf91);paint.setTextSize(12);c.drawText("Original meshes: "+rendered+" / "+visible.size()+" | Faces: "+faces.size(),8,340,paint);
  }
  Bitmap scene(int x,int y,int p,int radius,int rotation)throws IOException{
  int n=Math.min(radius,18),base=height(x,y,p);Bitmap b=Bitmap.createBitmap(520,350,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(0xff202b30);Paint paint=new Paint(1);float scale=220f/(n+1);int loaded=0;
  for(int depth=2*n;depth>=-2*n;depth--)for(int u=-n;u<=n;u++){int v=depth-u;if(v< -n||v>n)continue;int wx=x+rotX(u,v,rotation),wy=y+rotY(u,v,rotation);int[][][] reg=region(wx>>6,wy>>6);if(reg==null)continue;loaded++;int col=reg[p][wx&63][wy&63];Path path=new Path();int[] du={0,1,1,0},dv={0,0,1,1};for(int k=0;k<4;k++){int a=u+du[k],z=v+dv[k];int h=height(x+rotX(a,z,rotation),y+rotY(a,z,rotation),p);float sx=260+(a-z)*scale*.65f,sy=175-(a+z)*scale*.32f-(h-base)*scale/128f;if(k==0)path.moveTo(sx,sy);else path.lineTo(sx,sy);}path.close();int shade=Math.max(65,Math.min(120,100+(height(wx+1,wy,p)-height(wx,wy,p))/4));paint.setColor(Color.rgb(Math.min(255,Color.red(col)*shade/100),Math.min(255,Color.green(col)*shade/100),Math.min(255,Color.blue(col)*shade/100)));c.drawPath(path,paint);}
- if(loaded==0)throw new IOException("No terrain");drawObjects(c,paint,x,y,p,n,rotation,base,scale);paint.setColor(Color.YELLOW);c.drawCircle(260,175,4,paint);return b;
+ if(loaded==0)throw new IOException("No terrain");drawObjects(c,paint,x,y,p,n,rotation,base,scale);return b;
  }
  static int rotX(int u,int v,int r){switch(r&3){case 1:return -v;case 2:return -u;case 3:return v;default:return u;}}
  static int rotY(int u,int v,int r){switch(r&3){case 1:return u;case 2:return -v;case 3:return -u;default:return v;}}
