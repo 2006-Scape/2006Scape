@@ -16,6 +16,7 @@ public final class GameSurface extends View {
     public interface Input {
         void pointer(int action, int x, int y, int button);
         void zoom(float factor);
+        default void drag(float dx,float dy) {}
         void rotate(int direction);
         void viewportChanged();
     }
@@ -23,6 +24,7 @@ public final class GameSurface extends View {
     static final int WORLD_WIDTH = 535;
     static final int WORLD_HEIGHT = 365;
     private static final Rect SIDEBAR = new Rect(545, 0, 765, 365);
+    private static final Rect CLOSED_FOOTER = new Rect(0, 455, 765, 503);
     private static final Rect FOOTER = new Rect(0, 365, 765, 503);
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF screen = new RectF();
@@ -34,7 +36,7 @@ public final class GameSurface extends View {
     private final GestureDetector gestures;
     private Bitmap frame, scene;
     private Input input;
-    private boolean fullscreenWorld, overhead, multiTouch;
+    private boolean fullscreenWorld, overhead, multiTouch, chatCollapsed;
     private float startX, startY;
 
     public GameSurface(Context context) {
@@ -53,11 +55,9 @@ public final class GameSurface extends View {
                 return true;
             }
 
-            @Override public boolean onFling(MotionEvent first, MotionEvent last, float vx, float vy) {
-                if (!multiTouch && input != null && first != null && viewport.contains(startX, startY)
-                        && Math.abs(last.getX() - startX) > viewport.width() * 0.08f
-                        && Math.abs(vx) > Math.abs(vy) * 1.5f) {
-                    input.rotate(vx > 0 ? 1 : -1);
+            @Override public boolean onScroll(MotionEvent first,MotionEvent last,float dx,float dy) {
+                if(!multiTouch&&fullscreenWorld&&input!=null&&viewport.contains(startX,startY)){
+                    input.drag(dx/viewport.width(),dy/viewport.height());
                     return true;
                 }
                 return false;
@@ -88,6 +88,19 @@ public final class GameSurface extends View {
 
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
+        layout(width,height);
+    }
+
+    void collapseChat(boolean collapsed) {
+        if(chatCollapsed==collapsed)return;
+        chatCollapsed=collapsed;
+        layout(getWidth(),getHeight());
+        invalidate();
+    }
+
+    private Rect footerSource(){return chatCollapsed?CLOSED_FOOTER:FOOTER;}
+
+    private void layout(int width,int height) {
         if (width == 0 || height == 0) return;
         float loginScale = Math.min(width / 765f, height / 503f);
         float loginX = (width - 765 * loginScale) / 2;
@@ -96,7 +109,7 @@ public final class GameSurface extends View {
 
         float hudScale = Math.min(width / 765f, height / 503f);
         float footerWidth = FOOTER.width() * hudScale;
-        float footerHeight = FOOTER.height() * hudScale;
+        float footerHeight = footerSource().height() * hudScale;
         float footerX = (width - footerWidth) / 2;
         footer.set(footerX, height - footerHeight, footerX + footerWidth, height);
         float sideWidth = SIDEBAR.width() * hudScale;
@@ -138,7 +151,7 @@ public final class GameSurface extends View {
             }
         }
         canvas.drawBitmap(frame, SIDEBAR, sidebar, paint);
-        canvas.drawBitmap(frame, FOOTER, footer, paint);
+        canvas.drawBitmap(frame, footerSource(), footer, paint);
         canvas.save();
         float overlayScale = sidebar.width() / SIDEBAR.width();
         canvas.translate(viewport.centerX() - WORLD_WIDTH * overlayScale / 2,
@@ -162,7 +175,7 @@ public final class GameSurface extends View {
             y = (int) ((py - sidebar.top) * SIDEBAR.height() / sidebar.height());
         } else if (footer.contains(px, py)) {
             x = (int) ((px - footer.left) * FOOTER.width() / footer.width());
-            y = FOOTER.top + (int) ((py - footer.top) * FOOTER.height() / footer.height());
+            y = footerSource().top + (int) ((py - footer.top) * footerSource().height() / footer.height());
         } else if (viewport.contains(px, py)) {
             if (!worldBitmap.contains(px, py)) {
                 x = -1;

@@ -3,6 +3,8 @@ package org.scapegod.mobile;
 /** Immutable local appearance and movement sequences from the player update block. */
 final class PlayerAppearance {
     final int gender;
+    final String name;
+    final int npcId;
     final int[] parts = new int[12];
     final int[] colors = new int[5];
     final int stand;
@@ -13,12 +15,13 @@ final class PlayerAppearance {
         Stream stream = new Stream(data);
         gender = stream.readUnsignedByte();
         stream.readUnsignedWord(); // Head and skull icons.
+        int morph = -1;
         for (int i = 0; i < parts.length; i++) {
             int prefix = stream.readUnsignedByte();
             if (prefix != 0) {
                 parts[i] = prefix << 8 | stream.readUnsignedByte();
                 if (i == 0 && parts[i] == 65535) {
-                    stream.readUnsignedWord(); // NPC transformation ID.
+                    morph = stream.readUnsignedWord();
                     break;
                 }
             }
@@ -33,5 +36,13 @@ final class PlayerAppearance {
         stream.readUnsignedWord(); // Turn right.
         stream.readUnsignedWord(); // Turn left.
         run = stream.readUnsignedWord();
+        npcId = morph;
+        long encoded = data.length - stream.currentOffset >= 8 ? stream.readQWord() : 0;
+        StringBuilder decoded = new StringBuilder();
+        while (encoded > 0) {
+            decoded.append("_abcdefghijklmnopqrstuvwxyz0123456789".charAt((int)(encoded % 37)));
+            encoded /= 37;
+        }
+        name = decoded.reverse().toString().replace('_',' ');
     }
 }

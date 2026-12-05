@@ -16,7 +16,46 @@ import java.util.zip.GZIPInputStream;
 final class OriginalScene {
     private static final int REGION_SIZE = 64;
     private static final int SCENE_SIZE = 104;
-    private static final int PITCH = 288;
+    private int cameraPitch = 288;
+    private int cameraYaw = -1;
+    private float cameraZoom = 14;
+    private int sceneObjectRevision = -1;
+    private final Map<Integer,Background> mapSprites=new HashMap<>();
+    private StreamLoader minimapArchive;
+    private final Map<Long, Motion> actorMotion = new HashMap<>();
+    private final Map<PlayerAppearance, Model> remoteModels = new java.util.WeakHashMap<>();
+    private final Map<Integer, Model> lootModels = new HashMap<>();
+    private List<Target> targets = new ArrayList<>();
+    private int[] minimap;
+    private int mapX, mapY, mapPlane, mapRadius;
+    private boolean mapDirty = true;
+    private Map<Integer,Integer> groundModels = java.util.Collections.emptyMap();
+    private Map<PlayerAppearance,int[][]> remoteGear = java.util.Collections.emptyMap();
+
+    static final class Target {
+        final int kind,id,x,y,plane,screenX,screenY,depth,damage,hp,maxHp,hitAge;
+        final String name;
+        final String[] actions;
+        Target(int kind,int id,int x,int y,int plane,int[] point,String name,String[] actions,
+               int damage,int hp,int maxHp,int hitAge) {
+            this.kind=kind;this.id=id;this.x=x;this.y=y;this.plane=plane;
+            screenX=point[0];screenY=point[1];depth=point[2];
+            this.name=name;this.actions=actions;this.damage=damage;this.hp=hp;this.maxHp=maxHp;this.hitAge=hitAge;
+        }
+    }
+
+    private static final class Motion {
+        int animationRevision=-1,hitRevision,actionStart,hitStart=-10000,motionStart,state,lastSeen;
+        int graphicRevision,graphicStart;
+        int fromX,fromY,toX,toY,moveStart,moveDuration;
+    }
+
+    void configure(int yaw,int pitch,float zoom,Map<Integer,Integer> models,Map<PlayerAppearance,int[][]> gear) {
+        cameraYaw=yaw;cameraPitch=Math.max(128,Math.min(383,pitch));cameraZoom=zoom;
+        groundModels=models;remoteGear=gear;
+    }
+    List<Target> targets() {return new ArrayList<>(targets);}
+
     static final int[] VARBIT_MASKS = new int[32];
     static int[] settings;
     static int tick;
@@ -102,7 +141,13 @@ final class OriginalScene {
             }
             StreamLoader config = archive(index, 2);
             Flo.unpackConfig(config);
+            EntityDef.unpackConfig(config);
+            EntityDef.mruNodes.unlinkAll();
             Animation.unpackConfig(config);
+            SpotAnim.unpackConfig(config);
+            SpotAnim.aMRUNodes_415.unlinkAll();
+            minimapArchive=archive(index,4);
+            mapSprites.clear();
             ObjectDef.unpackConfig(config);
             IDK.unpackConfig(config);
             Varp.unpackConfig(config);
@@ -141,10 +186,12 @@ final class OriginalScene {
             scenePlane = -1;
             viewportWidth = 0;
             avatar = null;
+            remoteModels.clear();
+            lootModels.clear();
         }
     }
 
-    private void loadRegion(RandomAccessFile data, int x, int y, int plane) throws IOException {
+    private void loadRegion(RandomAccessFile data, int x, int y, int plane, LiveWorld.Snapshot live) throws IOException {
         baseX = (x / 8 - 6) * 8;
         baseY = (y / 8 - 6) * 8;
         tileFlags = new byte[4][SCENE_SIZE][SCENE_SIZE];
@@ -190,7 +237,9 @@ final class OriginalScene {
             int[] offset = offsets.get(i);
             builder.method190(offset[0], collision, offset[1], world, locations.get(i));
         }
+        if(live!=null)applyObjects(live.objects,collision);
         builder.method171(collision, world);
+        mapDirty=true;
         world.method275(0);
         scenePlane = plane;
     }
@@ -234,65 +283,16 @@ final class OriginalScene {
 
     private Model player(int[] gear, WorldState.Actor actor, int[][] wornParts) {
         PlayerAppearance appearance = actor == null ? null : actor.appearance;
-        if (avatar == null || lastAppearance != appearance || (appearance == null && !Arrays.equals(equipped, gear))) {
-            List<Model> parts = new ArrayList<>();
-            if (appearance != null && appearance.parts[0] != 65535) {
-                for (int i = 0; i < appearance.parts.length; i++) {
-                    int id = appearance.parts[i];
-                    if (id >= 256 && id < 512 && id - 256 < IDK.cache.length) {
-                        IDK kit = IDK.cache[id - 256];
-                        if (kit.method537()) {
-                            Model part = kit.method538();
-                            if (part != null) parts.add(part);
-                        }
-                    } else if (i < wornParts.length && wornParts[i] != null) {
-                        int[] worn = wornParts[i];
-                        List<Model> itemParts = new ArrayList<>(3);
-                        for (int j = 1; j < worn.length; j++) {
-                            Model part = Model.method462(worn[j]);
-                            if (part != null) itemParts.add(part);
-                        }
-                        if (!itemParts.isEmpty()) {
-                            Model item = new Model(itemParts.size(), itemParts.toArray(new Model[0]));
-                            item.method475(0, worn[0], 0);
-                            parts.add(item);
-                        }
-                    }
-                }
-            }
-            if (parts.isEmpty()) {
-                boolean[] body = new boolean[7];
-                for (IDK kit : IDK.cache) {
-                    int type = kit.anInt657;
-                    if (type >= 0 && type < body.length && !body[type] && !kit.aBoolean662 && kit.method537()) {
-                        Model part = kit.method538();
-                        if (part != null) {
-                            parts.add(part);
-                            body[type] = true;
-                        }
-                    }
-                }
-                for (int id : gear) {
-                    Model part = Model.method462(id);
-                    if (part != null) parts.add(part);
-                }
-            }
-            if (parts.isEmpty()) return null;
-            avatar = new Model(parts.size(), parts.toArray(new Model[0]));
-            if (appearance != null) {
-                for (int i = 0; i < BODY_COLORS.length; i++) {
-                    int color = appearance.colors[i];
-                    if (color > 0 && color < BODY_COLORS[i].length) {
-                        avatar.method476(BODY_COLORS[i][0], BODY_COLORS[i][color]);
-                        if (i == 1) avatar.method476(HAIR_COLORS[0], HAIR_COLORS[color]);
-                    }
-                }
-            }
-            avatar.method469();
-            avatar.method479(64, 850, -30, -50, -30, true);
-            lastAppearance = appearance;
-            equipped = gear.clone();
+        if (appearance != null && appearance.npcId >= 0) {
+            EntityDef def = EntityDef.forID(appearance.npcId);
+            return def == null ? null : def.method164(-1, frameAt(actor.motion == 0 ? def.anInt77 : def.anInt67, tick, true), null);
         }
+        if (avatar == null || lastAppearance != appearance || (appearance == null && !Arrays.equals(equipped, gear))) {
+            avatar = buildAvatar(appearance,gear,wornParts);
+            lastAppearance=appearance;
+            equipped=gear.clone();
+        }
+        if (avatar == null) return null;
 
         int motion = actor == null ? 0 : actor.motion;
         int movement = motion == 2 ? 824 : motion == 1 ? 819 : 808;
@@ -340,6 +340,377 @@ final class OriginalScene {
         return pose;
     }
 
+    private Model buildAvatar(PlayerAppearance appearance,int[] gear,int[][] wornParts) {
+        List<Model> parts = new ArrayList<>();
+        if (appearance != null && appearance.parts[0] != 65535) {
+            for (int i = 0; i < appearance.parts.length; i++) {
+                int id = appearance.parts[i];
+                if (id >= 256 && id < 512 && id - 256 < IDK.cache.length) {
+                    IDK kit = IDK.cache[id - 256];
+                    if (kit.method537()) {
+                        Model part = kit.method538();
+                        if (part != null) parts.add(part);
+                    }
+                } else if (i < wornParts.length && wornParts[i] != null) {
+                    int[] worn = wornParts[i];
+                    List<Model> itemParts = new ArrayList<>(3);
+                    for (int j = 1; j < worn.length; j++) {
+                        Model part = Model.method462(worn[j]);
+                        if (part != null) itemParts.add(part);
+                    }
+                    if (!itemParts.isEmpty()) {
+                        Model item = new Model(itemParts.size(), itemParts.toArray(new Model[0]));
+                        item.method475(0, worn[0], 0);
+                        parts.add(item);
+                    }
+                }
+            }
+        }
+        if (parts.isEmpty()) {
+            boolean[] body = new boolean[7];
+            for (IDK kit : IDK.cache) {
+                int type = kit.anInt657;
+                if (type >= 0 && type < body.length && !body[type] && !kit.aBoolean662 && kit.method537()) {
+                    Model part = kit.method538();
+                    if (part != null) {
+                        parts.add(part);
+                        body[type] = true;
+                    }
+                }
+            }
+            for (int id : gear) {
+                Model part = Model.method462(id);
+                if (part != null) parts.add(part);
+            }
+        }
+        if (parts.isEmpty()) return null;
+        Model avatar = new Model(parts.size(), parts.toArray(new Model[0]));
+        if (appearance != null) {
+            for (int i = 0; i < BODY_COLORS.length; i++) {
+                int color = appearance.colors[i];
+                if (color > 0 && color < BODY_COLORS[i].length) {
+                    avatar.method476(BODY_COLORS[i][0], BODY_COLORS[i][color]);
+                    if (i == 1) avatar.method476(HAIR_COLORS[0], HAIR_COLORS[color]);
+                }
+            }
+        }
+        avatar.method469();
+        avatar.method479(64, 850, -30, -50, -30, true);
+        return avatar;
+    }
+
+    static int frameAt(int animation,int ticks,boolean loop) {
+        if (animation<0 || animation>=Animation.anims.length || ticks<0) return -1;
+        Animation seq=Animation.anims[animation];
+        int duration=0;
+        for(int i=0;i<seq.anInt352;i++) duration+=seq.method258(i)+1;
+        if(duration==0 || (!loop && ticks>=duration)) return -1;
+        ticks%=duration;
+        for(int i=0;i<seq.anInt352;i++) {
+            ticks-=seq.method258(i)+1;
+            if(ticks<0)return seq.anIntArray353[i];
+        }
+        return -1;
+    }
+
+    private int[] project(int x,int y,int z,int width,int height) {
+        x-=WorldController.anInt455;
+        y-=WorldController.anInt457;
+        z-=WorldController.anInt456;
+        int side=(y*Model.modelIntArray1[viewYaw]+x*Model.modelIntArray2[viewYaw])>>16;
+        int forward=(y*Model.modelIntArray2[viewYaw]-x*Model.modelIntArray1[viewYaw])>>16;
+        int vertical=(z*Model.modelIntArray2[viewPitch]-forward*Model.modelIntArray1[viewPitch])>>16;
+        int depth=(z*Model.modelIntArray1[viewPitch]+forward*Model.modelIntArray2[viewPitch])>>16;
+        return depth<50 ? null : new int[]{width/2+(side<<9)/depth,height/2+(vertical<<9)/depth,depth};
+    }
+
+    private int viewYaw,viewPitch;
+
+    private Model remoteModel(LiveWorld.Entity entity,EntityDef npc,Motion state) {
+        int elapsed=tick-state.actionStart;
+        int action=frameAt(entity.animation,elapsed,false);
+        if(npc!=null) {
+            int movement=frameAt(entity.motion==0? npc.anInt77:npc.anInt67,tick-state.motionStart,true);
+            return npc.method164(-1,action==-1?movement:action,null);
+        }
+        PlayerAppearance appearance=entity.appearance;
+        if(appearance==null)return null;
+        if(appearance.npcId>=0) {
+            EntityDef form=EntityDef.forID(appearance.npcId);
+            return form==null?null:remoteModel(entity,form,state);
+        }
+        Model base=remoteModels.get(appearance);
+        if(base==null) {
+            int[][] gear=remoteGear.get(appearance);
+            base=buildAvatar(appearance,new int[0],gear==null?new int[0][]:gear);
+            if(base==null)return null;
+            remoteModels.put(appearance,base);
+        }
+        int sequence=entity.motion==2?appearance.run:entity.motion==1?appearance.walk:appearance.stand;
+        int frame=action==-1?frameAt(sequence,tick-state.motionStart,true):action;
+        Model pose=Model.aModel_1621;
+        pose.method464(base,Class36.method532(frame));
+        pose.method470(frame);
+        pose.method466();
+        return pose;
+    }
+
+    private Motion motion(LiveWorld.Entity entity) {
+        long key=((long)entity.kind<<32)|(entity.index&0xffffffffL);
+        Motion state=actorMotion.get(key);
+        if(state==null) {
+            state=new Motion();
+            state.fromX=state.toX=entity.x*128;
+            state.fromY=state.toY=entity.y*128;
+            actorMotion.put(key,state);
+        }
+        int dx=entity.x*128-state.toX,dy=entity.y*128-state.toY;
+        if(dx!=0||dy!=0){
+            state.fromX=sceneCoordinate(state.fromX,state.toX,state);
+            state.fromY=sceneCoordinate(state.fromY,state.toY,state);
+            state.toX=entity.x*128;state.toY=entity.y*128;
+            state.moveStart=tick;
+            state.moveDuration=entity.motion!=0&&Math.max(Math.abs(dx),Math.abs(dy))<=256?20:0;
+        }
+        if(state.graphicRevision!=entity.graphicRevision){
+            state.graphicRevision=entity.graphicRevision;
+            state.graphicStart=tick+entity.graphicDelay;
+        }
+        state.lastSeen=tick;
+        if(state.animationRevision!=entity.revision) {
+            state.animationRevision=entity.revision;
+            state.actionStart=tick+entity.delay;
+        }
+        if(state.state!=entity.motion) {
+            state.state=entity.motion;
+            state.motionStart=tick;
+        }
+        if(state.hitRevision!=entity.hitRevision) {
+            state.hitRevision=entity.hitRevision;
+            state.hitStart=tick;
+        }
+        return state;
+    }
+
+    private static int sceneCoordinate(int from,int to,Motion state){
+        int time=Math.max(0,tick-state.moveStart);
+        return time>=state.moveDuration?to:from+(to-from)*time/state.moveDuration;
+    }
+
+    private void placeGraphic(LiveWorld.Entity entity,Motion state,int plane,int x,int y,int z){
+        if(entity.graphic<0||entity.graphic>=SpotAnim.cache.length||tick<state.graphicStart)return;
+        SpotAnim graphic=SpotAnim.cache[entity.graphic];
+        int age=tick-state.graphicStart;
+        int frame=frameAt(graphic.anInt406,age,false);
+        if(graphic.aAnimation_407!=null?frame==-1:age>30)return;
+        Model base=graphic.getModel();
+        if(base==null)return;
+        Model model=new Model(true,Class36.method532(frame),false,base);
+        model.method469();
+        model.method470(frame);
+        model.method478(graphic.anInt410,graphic.anInt410,graphic.anInt411);
+        model.method479(64+graphic.anInt413,850+graphic.anInt414,-30,-50,-30,true);
+        world.method285(plane,0,z-entity.graphicHeight,-1,y,36,x,model,false);
+    }
+
+    private void placeLive(LiveWorld.Snapshot live,int plane) {
+        if(live==null)return;
+        for(LiveWorld.Entity entity:live.entities) {
+            int tx=entity.x-baseX,ty=entity.y-baseY;
+            if(tx<1||ty<1||tx>=103||ty>=103)continue;
+            EntityDef definition=entity.kind==LiveWorld.NPC?EntityDef.forID(entity.id):null;
+            if(entity.kind==LiveWorld.NPC && definition==null)continue;
+            if(definition!=null && definition.childrenIDs!=null)definition=definition.method161();
+            if(entity.kind==LiveWorld.NPC && definition==null)continue;
+            final EntityDef npc=definition;
+            Motion state=motion(entity);
+            int size=npc==null?1:Math.max(1,npc.aByte68);
+            int x=sceneCoordinate(state.fromX,state.toX,state)-baseX*128+size*64;
+            int y=sceneCoordinate(state.fromY,state.toY,state)-baseY*128+size*64;
+            if(x<0||y<0||x>=103*128||y>=103*128)continue;
+            int orientation=(int)Math.round(Math.atan2(-WorldState.DX[entity.direction],
+                    -WorldState.DY[entity.direction])*1024/Math.PI)&2047;
+            world.method285(plane,orientation,groundHeight(x,y,plane),-1,y,
+                    (size-1)*64+60,x,new Animable() {
+                        @Override public Model getRotatedModel() {return remoteModel(entity,npc,state);}
+                    },false);
+            placeGraphic(entity,state,plane,x,y,groundHeight(x,y,plane));
+        }
+        java.util.HashSet<Long> occupied=new java.util.HashSet<>();
+        for(LiveWorld.TileEntity item:live.items) {
+            int tx=item.x-baseX,ty=item.y-baseY;
+            if(item.plane!=plane||tx<1||ty<1||tx>=103||ty>=103)continue;
+            long key=((long)tx<<16)|ty;
+            if(!occupied.add(key))continue;
+            Integer id=groundModels.get(item.id);
+            if(id==null)continue;
+            Model model=lootModels.get(id);
+            if(model==null) {
+                model=Model.method462(id);
+                if(model==null)continue;
+                model.method479(64,768,-50,-10,-50,true);
+                lootModels.put(id,model);
+            }
+            int x=tx*128+64,y=ty*128+64;
+            world.method285(plane,0,groundHeight(x,y,plane),-1,y,35,x,model,false);
+        }
+        actorMotion.values().removeIf(state -> tick-state.lastSeen>500);
+    }
+
+    private void updateTargets(LiveWorld.Snapshot live,LiveWorld.Entity local,int plane,int x,int y) {
+        targets=new ArrayList<>();
+        if(live==null)return;
+        for(LiveWorld.Entity entity:live.entities) {
+            EntityDef def=entity.kind==LiveWorld.NPC?EntityDef.forID(entity.id):null;
+            if(def!=null&&def.childrenIDs!=null)def=def.method161();
+            if(entity.kind==LiveWorld.NPC && def==null)continue;
+            if(entity.kind==LiveWorld.PLAYER && entity.appearance==null)continue;
+            String name=def==null?entity.appearance.name:def.name;
+            String[] actions=def==null?new String[]{"Attack"}:def.actions;
+            addTarget(entity,plane,name,actions,def==null?1:Math.max(1,def.aByte68));
+        }
+        if(local!=null && local.x==x && local.y==y) addTarget(local,plane,"",null,1);
+        for(LiveWorld.TileEntity item:live.items) {
+            if(item.plane!=plane)continue;
+            int[] projection=point(item.x,item.y,plane,1,0);
+            if(projection!=null) targets.add(new Target(LiveWorld.LOOT,item.id,item.x,item.y,plane,projection,
+                    "",new String[]{"Take"},0,0,0,999));
+        }
+    }
+
+    private void addTarget(LiveWorld.Entity entity,int plane,String name,String[] actions,int size) {
+        Motion state=motion(entity);
+        int x=sceneCoordinate(state.fromX,state.toX,state)-baseX*128+size*64;
+        int y=sceneCoordinate(state.fromY,state.toY,state)-baseY*128+size*64;
+        if(x<0||y<0||x>=103*128||y>=103*128)return;
+        int[] projection=project(x,y,groundHeight(x,y,plane)-115,viewportWidth,viewportHeight);
+        if(projection==null)return;
+        targets.add(new Target(entity.kind,entity.index,entity.x,entity.y,plane,projection,name,
+                actions==null?null:actions.clone(),entity.damage,entity.hp,entity.maxHp,tick-state.hitStart));
+    }
+
+    private int[] point(int x,int y,int plane,int size,int elevation) {
+        int px=(x-baseX)*128+size*64,py=(y-baseY)*128+size*64;
+        if(px<0||py<0||px>=103*128||py>=103*128)return null;
+        return project(px,py,groundHeight(px,py,plane)-elevation,viewportWidth,viewportHeight);
+    }
+
+    List<Target> objectsAt(int[] tile) {
+        List<Target> found=new ArrayList<>();
+        synchronized(OriginalScene.class) {
+            if(active!=this || world==null)return found;
+            int plane=tile==null?scenePlane:tile[2];
+            for(int i=0;i<Math.min(Model.anInt1687,Model.anIntArray1688.length);i++){
+                int uid=Model.anIntArray1688[i];
+                if((uid>>29&3)==2)addObject(found,uid,baseX+(uid&127),baseY+(uid>>7&127),plane);
+            }
+            if(tile==null)return found;
+            int x=tile[0]-baseX,y=tile[1]-baseY,p=tile[2];
+            if(active!=this||x<0||y<0||x>=103||y>=103)return found;
+            Ground ground=world.groundArray[p][x][y];
+            if(ground==null)return found;
+            addObject(found,world.method300(p,x,y),tile[0],tile[1],p);
+            addObject(found,world.method301(p,x,y),tile[0],tile[1],p);
+            addObject(found,world.method303(p,x,y),tile[0],tile[1],p);
+            for(int i=0;i<ground.anInt1317;i++) {
+                Object5 object=ground.obj5Array[i];
+                if((object.uid>>29&3)==2)addObject(found,object.uid,baseX+object.anInt523,baseY+object.anInt525,p);
+            }
+        }
+        return found;
+    }
+
+    private void addObject(List<Target> found,int uid,int x,int y,int plane) {
+        if(uid==0)return;
+        int id=uid>>14&32767;
+        ObjectDef def=ObjectDef.forID(id);
+        if(def.childrenIDs!=null)def=def.method580();
+        if(def!=null && def.actions!=null)found.add(new Target(LiveWorld.OBJECT,id,x,y,plane,
+                new int[3],def.name,def.actions.clone(),0,0,0,999));
+    }
+
+    int[] minimap(int x,int y,int plane,int radius) {
+        synchronized(OriginalScene.class) {
+            int width=(radius*2+1)*4;
+            if(active!=this||world==null)return new int[width*width];
+            if(mapDirty||x!=mapX||y!=mapY||plane!=mapPlane||radius!=mapRadius) {
+                int[] full=new int[512*512];
+                for(int tx=1;tx<103;tx++)for(int ty=1;ty<103;ty++) {
+                    int offset=(103-ty)*4*512+tx*4;
+                    if((tileFlags[plane][tx][ty]&0x18)==0)world.method309(full,offset,plane,tx,ty);
+                    if(plane<3&&(tileFlags[plane+1][tx][ty]&8)!=0)world.method309(full,offset,plane+1,tx,ty);
+                }
+                for(int tx=1;tx<103;tx++)for(int ty=1;ty<103;ty++) {
+                    int offset=(103-ty)*4*512+tx*4;
+                    wallOnMap(full,offset,plane,tx,ty);
+                    mapObject(full,world.method302(plane,tx,ty),tx,ty);
+                    mapObject(full,world.method303(plane,tx,ty),tx,ty);
+                }
+                minimap=new int[width*width];
+                for(int row=0;row<width;row++)for(int col=0;col<width;col++) {
+                    int px=(x-baseX-radius)*4+col,py=(103-y+baseY-radius)*4+row;
+                    int color=px<0||py<0||px>=512||py>=512?0:full[py*512+px];
+                    minimap[row*width+col]=0xff000000|(color==0?0x1c221a:color);
+                }
+                mapX=x;mapY=y;mapPlane=plane;mapRadius=radius;mapDirty=false;
+            }
+            return minimap.clone();
+        }
+    }
+
+    private void wallOnMap(int[] map,int offset,int plane,int x,int y) {
+        int wall=world.method300(plane,x,y);
+        if(wall==0||mapObject(map,wall,x,y))return;
+        int info=world.method304(plane,x,y,wall),type=info&31,rotation=info>>6&3;
+        if(type!=0&&type!=2&&type!=3)return;
+        int color=wall>0?0xd1ab75:0xb5aa94;
+        for(int side=0;side<(type==2?2:1);side++) {
+            int r=(rotation+side)&3;
+            int start=(r==2?3:r==3?1536:0);
+            int stride=(r&1)==0?512:1;
+            for(int i=0;i<(type==3?1:4);i++)map[offset+start+i*stride]=color;
+        }
+    }
+
+    private boolean mapObject(int[] pixels,int uid,int x,int y){
+        if(uid==0)return false;
+        ObjectDef definition=ObjectDef.forID(uid>>14&32767);
+        int icon=definition.anInt758;
+        if(icon<0)return false;
+        if(!mapSprites.containsKey(icon)){
+            Background sprite;
+            try{sprite=new Background(minimapArchive,"mapscene",icon);}
+            catch(RuntimeException missing){sprite=null;}
+            mapSprites.put(icon,sprite);
+        }
+        Background sprite=mapSprites.get(icon);
+        if(sprite==null)return false;
+        int left=x*4+(definition.anInt744*4-sprite.anInt1452)/2;
+        int top=(104-y-definition.anInt761)*4+(definition.anInt761*4-sprite.anInt1453)/2;
+        for(int row=0;row<sprite.anInt1453;row++)for(int col=0;col<sprite.anInt1452;col++){
+            int dx=left+col,dy=top+row;
+            int index=sprite.aByteArray1450[row*sprite.anInt1452+col]&255;
+            if(index!=0&&dx>=0&&dx<512&&dy>=0&&dy<512)pixels[dy*512+dx]=sprite.anIntArray1451[index];
+        }
+        return true;
+    }
+
+    private void applyObjects(List<LiveWorld.TileEntity> updates,CollisionMap[] collision) {
+        for(LiveWorld.TileEntity update:updates) {
+            int x=update.x-baseX,y=update.y-baseY,p=update.plane;
+            if(x<1||x>101||y<1||y>101||p<0||p>3)continue;
+            switch(LiveWorld.OBJECT_GROUP[update.type]) {
+                case 0:world.method291(x,p,y,(byte)-119);break;
+                case 1:world.method292(y,p,x);break;
+                case 2:world.method293(p,x,y);break;
+                case 3:world.method294(p,y,x);break;
+            }
+            int heightPlane=p<3&&(tileFlags[1][x][y]&2)!=0?p+1:p;
+            if(update.id>=0)ObjectManager.method188(world,update.rotation,y,update.type,heightPlane,
+                    collision[p],heights,x,update.id,p);
+        }
+    }
+
     int[] render(int x, int y, int plane, int radius, int rotation, float heading,
                  int[] gear, WorldState.Actor actor, int[][] wornParts, int width, int height, int cycle,
                  int pickX, int pickY) throws IOException {
@@ -361,9 +732,16 @@ final class OriginalScene {
                 initialize(data, (int) (modelFile.length() / 6));
                 active = this;
             }
-            if (scenePlane != plane || x < baseX + 24 || x >= baseX + 80 || y < baseY + 24 || y >= baseY + 80) {
+            LiveWorld.Snapshot live=actor==null?null:actor.world;
+            if(live!=null)for(Map.Entry<Integer,Integer> entry:live.settings.entrySet()) {
+                int slot=entry.getKey();
+                if(slot>=0&&slot<settings.length)settings[slot]=entry.getValue();
+            }
+            int revision=live==null?0:live.objectRevision;
+            if (sceneObjectRevision != revision || scenePlane != plane || x < baseX + 24 || x >= baseX + 80 || y < baseY + 24 || y >= baseY + 80) {
                 scenePlane = -1;
-                loadRegion(data, x, y, plane);
+                loadRegion(data, x, y, plane,live);
+                sceneObjectRevision=revision;
             }
             if (width != viewportWidth || height != viewportHeight) {
                 viewportWidth = width;
@@ -382,28 +760,41 @@ final class OriginalScene {
             int playerX = ((x - baseX) << 7) + 64;
             int playerY = ((y - baseY) << 7) + 64;
             int elevation = groundHeight(playerX, playerY, plane);
-            int distance = 500 + radius * 54;
-            int yaw = (rotation * 512 + 256) & 2047;
-            int horizontal = distance * Model.modelIntArray2[PITCH] >> 16;
+            int pitch=cameraPitch;
+            int distance = 500 + Math.round((cameraYaw<0?radius:cameraZoom)*54);
+            int yaw = (cameraYaw<0?rotation*512+256:cameraYaw)&2047;
+            int horizontal = distance * Model.modelIntArray2[pitch] >> 16;
             int cameraX = playerX + (horizontal * Model.modelIntArray1[yaw] >> 16);
             int cameraY = playerY - (horizontal * Model.modelIntArray2[yaw] >> 16);
-            int cameraZ = elevation - 96 - (distance * Model.modelIntArray1[PITCH] >> 16);
+            int cameraZ = elevation - 96 - (distance * Model.modelIntArray1[pitch] >> 16);
             int orientation = Math.round(heading * (1024f / (float) Math.PI)) & 2047;
             Arrays.fill(pixels, 0x101412);
+            Model.anInt1687=0;
+            Model.aBoolean1684=pickX>=0;
             if (pickX >= 0) {
+                Model.anInt1685=pickX;
+                Model.anInt1686=pickY;
                 world.method312(pickY, pickX);
             }
-            world.method285(plane, orientation, elevation, -1, playerY, 60, playerX, player(gear, actor, wornParts), false);
+            world.method285(plane, orientation, elevation, -1, playerY, 60, playerX, new Animable() {
+                @Override public Model getRotatedModel() {return player(gear,actor,wornParts);}
+            }, false);
+            if(actor!=null&&actor.local!=null)
+                placeGraphic(actor.local,motion(actor.local),plane,playerX,playerY,elevation);
+            placeLive(live,plane);
             try {
                 world.method313(cameraX, cameraY, yaw, cameraZ,
-                        visiblePlane(cameraX, cameraY, playerX, playerY, plane), PITCH);
+                        visiblePlane(cameraX, cameraY, playerX, playerY, plane), pitch);
             } finally {
+                Model.aBoolean1684=false;
                 world.clearObj5Cache();
             }
             if (pickX >= 0) {
                 return WorldController.anInt470 < 0 ? null
                         : new int[]{baseX + WorldController.anInt470, baseY + WorldController.anInt471, plane};
             }
+            viewYaw=yaw;viewPitch=pitch;
+            updateTargets(live,actor==null?null:actor.local,plane,x,y);
             int[] framePixels = pixels.clone();
             for (int i = 0; i < framePixels.length; i++) {
                 framePixels[i] |= 0xff000000;
