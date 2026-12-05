@@ -18,7 +18,7 @@ public class MainActivity extends Activity {
  private boolean appearanceOpen;
  private int[] destination;
  private Bitmap minimap; private final java.util.ArrayDeque<String> chatHistory=new java.util.ArrayDeque<>(); private String lastNotice="";
- private void captureChat(){String[] f=status.split(" \\\\| ",-1);for(int i=0;i+2<f.length;i++)if(f[i].startsWith("Chat ")){String msg=f[i+2];if(!msg.isEmpty()&&!msg.equals(lastNotice)){lastNotice=msg;chatHistory.addLast(msg);while(chatHistory.size()>50)chatHistory.removeFirst();}break;}}
+ private void captureChat(){String[] f=status.split(" \\| ",-1);for(int i=0;i+2<f.length;i++)if(f[i].startsWith("Chat ")){String msg=f[i+2];if(!msg.isEmpty()&&!msg.equals(lastNotice)){lastNotice=msg;chatHistory.addLast(msg);while(chatHistory.size()>50)chatHistory.removeFirst();}break;}}
  private void showChat(){new AlertDialog.Builder(this).setTitle("Game messages").setMessage(chatHistory.isEmpty()?"No messages yet":android.text.TextUtils.join("\n",chatHistory)).setPositiveButton("Close",null).show();}
  private long lastStep;
  private int previousStepX=-1,previousStepY=-1,stepRetries;
