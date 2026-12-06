@@ -89,6 +89,7 @@ final class OriginalScene {
         final String name;
         int prayerIcon=-1,skullIcon=-1,hitType;
         String overheadText="";
+        int overheadColor,overheadEffect,overheadAge;
         int[] hitAmounts=new int[4],hitTypes=new int[4];
         long[] hitExpiry=new long[4];
         long healthUntil;
@@ -1057,7 +1058,7 @@ final class OriginalScene {
         target.hitType=entity.hitType;
         target.hitAmounts=entity.hitArray.clone();target.hitTypes=entity.hitMarkTypes.clone();
         target.hitExpiry=entity.hitsLoopCycle.clone();target.healthUntil=entity.healthUntil;
-        if(tick-state.overheadStart<150)target.overheadText=entity.overheadText;
+        if(tick-state.overheadStart<150){target.overheadText=entity.overheadText;target.overheadColor=entity.overheadColor;target.overheadEffect=entity.overheadEffect;target.overheadAge=Math.max(0,tick-state.overheadStart);}
         if(entity.appearance!=null){
             target.prayerIcon=entity.appearance.prayerIcon;
             target.skullIcon=entity.appearance.skullIcon;
