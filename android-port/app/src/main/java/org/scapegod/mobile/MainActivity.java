@@ -652,9 +652,19 @@ public class MainActivity extends Activity {
      worldAction.set(new WorldAction(130,0,0,0,-1,0));
  }
 
+ private java.util.List<OriginalInterface> combatButtons(){
+     if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
+     return OriginalInterface.buttons(actor.widgets.sidebars.getOrDefault(0,-1));
+ }
  private String[] hudOptions(){
  switch(hudTab){
  case COMBAT:
+     java.util.List<OriginalInterface> buttons=combatButtons();
+     if(!buttons.isEmpty()){
+         String[] names=new String[buttons.size()];
+         for(int i=0;i<names.length;i++)names[i]=buttons.get(i).tooltip;
+         return names;
+     }
      int[] special=specialWeapon();
      if(special==null)return WorldInterfaces.STYLE_NAMES;
      String[] controls=java.util.Arrays.copyOf(WorldInterfaces.STYLE_NAMES,5);
@@ -672,6 +682,11 @@ public class MainActivity extends Activity {
  private void interfaceOption(int index){
  switch(hudTab){
  case COMBAT:
+     java.util.List<OriginalInterface> buttons=combatButtons();
+     if(!buttons.isEmpty()){
+         if(index>=0&&index<buttons.size())worldAction.set(WorldAction.button(buttons.get(index).id));
+         break;
+     }
      int[] special=specialWeapon();
      if(index<4)worldAction.set(WorldAction.button(WorldInterfaces.STYLE[index]));
      else if(special!=null)worldAction.set(WorldAction.button(special[1]));
