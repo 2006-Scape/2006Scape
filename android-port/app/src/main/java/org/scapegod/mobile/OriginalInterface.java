@@ -311,6 +311,14 @@ static void unpack(StreamLoader streamLoader) {
         }catch(RuntimeException ex){return null;}
         return null;
     }
+    String resolveText(String label,java.util.function.IntUnaryOperator settings,WorldState.Actor actor){
+        if(label==null||valueIndexArray==null)return label;
+        for(int i=0;i<Math.min(5,valueIndexArray.length);i++){
+            Integer value=configurationValue(valueIndexArray[i],settings,actor);
+            label=label.replace("%"+(i+1),value==null?"?":value>=999999999?"*":Integer.toString(value));
+        }
+        return label;
+    }
     boolean selected(java.util.function.IntUnaryOperator settings,WorldState.Actor actor){
         if(anIntArray245==null||valueIndexArray==null)return false;
         for(int i=0;i<anIntArray245.length;i++){
