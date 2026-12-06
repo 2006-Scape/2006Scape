@@ -444,9 +444,18 @@ public class MainActivity extends Activity {
 
  private void equipmentBonuses(){
      java.util.List<String> bonuses=new java.util.ArrayList<>();
-     if(actor!=null&&actor.world!=null)for(int i=1675;i<=1688;i++){
-         String line=actor.world.labels.get(i);
-         if(line!=null&&!line.isEmpty())bonuses.add(line);
+     if(actor!=null&&actor.world!=null&&actor.widgets!=null){
+         for(OriginalInterface.Positioned node:OriginalInterface.layout(ServerUi.EQUIPMENT_STATS,actor.widgets.offsets,actor.widgets.verticalOffsets)){
+             OriginalInterface w=node.widget;
+             if(w.type!=4)continue;
+             String line=actor.world.labels.getOrDefault(w.id,w.disabledText);
+             if(line!=null&&!line.trim().isEmpty())bonuses.add(line.replaceAll("@[a-zA-Z0-9]{3}@",""));
+         }
+         if(bonuses.isEmpty())for(int i=1675;i<=1688;i++){
+             String line=actor.world.labels.get(i);
+             if(line!=null&&!line.isEmpty())bonuses.add(line);
+         }
+         bonuses.add("Weight: "+actor.widgets.weight+" kg");
      }
      new AlertDialog.Builder(this).setTitle("Equipment bonuses")
          .setMessage(bonuses.isEmpty()?"Waiting for equipment statistics":android.text.TextUtils.join("\n",bonuses))
