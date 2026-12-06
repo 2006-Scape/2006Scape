@@ -491,12 +491,12 @@ public class MainActivity extends Activity {
      String[] choices={"Settings",run,"Friends","Ignore list","Music","Emotes","Equipment bonuses","World atlas"};
      new AlertDialog.Builder(this).setTitle("Game controls").setItems(choices,(window,index)->{
          switch(index){
-             case 0:ackTab(11);showGameSettings();break;
+             case 0:ackTab(11);if(!openAuxiliary(11))showGameSettings();break;
              case 1:worldAction.set(WorldAction.button(74192));break;
              case 2:ackTab(8);showContacts(false);break;
              case 3:ackTab(9);showContacts(true);break;
              case 4:ackTab(13);showMusic();break;
-             case 5:ackTab(12);showEmotes();break;
+             case 5:ackTab(12);if(!openAuxiliary(12))showEmotes();break;
              case 6:equipmentBonuses();break;
              case 7:openAtlas();break;
          }
@@ -889,6 +889,7 @@ public class MainActivity extends Activity {
      if (x >= HudLayout.SIDEBAR_X) {
          HudLayout.Tab selected = HudLayout.tabAt(x, y);
          if (button == 1 && selected != null) {
+             auxiliaryTab=-1;
              hudTab = selected;
              ackTab(selected.serverTab);
              render();
@@ -1017,7 +1018,7 @@ public class MainActivity extends Activity {
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
      if(hudTab==HudLayout.Tab.QUESTS)return OriginalInterface.scrolledLayout(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets,questScroll);
-     return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
+     return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(auxiliaryTab>=0?auxiliaryTab:hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
  }
  private static final float COMBAT_SCALE=0.94f;
  private static final int COMBAT_X=557,COMBAT_Y=42;
@@ -1415,6 +1416,13 @@ public class MainActivity extends Activity {
  }
 
  private HudLayout.Tab hudTab = HudLayout.Tab.MAP;
+ private int auxiliaryTab=-1;
+ private boolean openAuxiliary(int tab){
+     if(!inWorld()||worldBlocked()||dialogueOpen()||actor==null||actor.widgets==null||scene==null)return false;
+     int root=actor.widgets.sidebars.getOrDefault(tab,-1);
+     if(OriginalInterface.layout(root,actor.widgets.offsets,actor.widgets.verticalOffsets).isEmpty())return false;
+     auxiliaryTab=tab;hudTab=HudLayout.Tab.COMBAT;render();return true;
+ }
  private final MobileHud mobileHud = new MobileHud(new MobileHud.Items() {
      @Override public String name(int id) { return itemInfo(id).name; }
      @Override public Bitmap icon(int id) { return itemIcon(id); }
@@ -1438,6 +1446,7 @@ public class MainActivity extends Activity {
  if(instruction.isEmpty()&&android.os.SystemClock.elapsedRealtime()<xpUntil)instruction=xpNotice;
  if(instruction.isEmpty()&&actor!=null&&actor.widgets!=null&&actor.widgets.walkable==197&&actor.world!=null)
      instruction="Wilderness · "+actor.world.labels.getOrDefault(199,"PvP area");
+ mobileHud.setAuxiliaryTitle(auxiliaryTab==11?"Settings":auxiliaryTab==12?"Emotes":null);
  mobileHud.setCameraYaw(cameraYaw);
  mobileHud.setPlayerStatus(actor!=null&&actor.skills.length>5?Integer.toString(actor.skills[5]):"—",
          actor==null||actor.world==null?"—":actor.world.labels.getOrDefault(149,"—"));
