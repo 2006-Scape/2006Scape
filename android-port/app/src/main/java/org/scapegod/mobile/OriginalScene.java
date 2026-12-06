@@ -135,7 +135,7 @@ final class OriginalScene {
         final String name;
         int prayerIcon=-1,skullIcon=-1,hitType;
         String overheadText="";
-        int overheadColor,overheadEffect,overheadAge,speechX,speechY;
+        int overheadColor,overheadEffect,overheadAge,speechX,speechY,headX,headY,hitX,hitY;
         int[] hitAmounts=new int[4],hitTypes=new int[4];
         long[] hitExpiry=new long[4];
         long healthUntil;
@@ -1105,6 +1105,11 @@ final class OriginalScene {
         target.hitAmounts=entity.hitArray.clone();target.hitTypes=entity.hitMarkTypes.clone();
         target.hitExpiry=entity.hitsLoopCycle.clone();target.healthUntil=entity.healthUntil;
         int[] speechPoint=state.modelHeight>0?project(x,y,groundHeight(x,y,plane)-state.modelHeight,viewportWidth,viewportHeight):null;
+        int[] head=state.modelHeight>0?project(x,y,groundHeight(x,y,plane)-state.modelHeight-15,viewportWidth,viewportHeight):null;
+        int[] hit=state.modelHeight>0?project(x,y,groundHeight(x,y,plane)-state.modelHeight/2,viewportWidth,viewportHeight):null;
+        target.headX=head==null?target.screenX:head[0];target.headY=head==null?target.screenY:head[1];
+        target.hitX=hit==null?target.screenX:hit[0];target.hitY=hit==null?target.screenY:hit[1];
+        if(entity.kind==LiveWorld.NPC){EntityDef def=EntityDef.forID(entity.id);if(def!=null&&def.childrenIDs!=null)def=def.method161();if(def!=null)target.prayerIcon=def.anInt75;}
         target.speechX=speechPoint==null?target.screenX:speechPoint[0];target.speechY=speechPoint==null?target.screenY-54:speechPoint[1];
         if(tick-state.overheadStart<(entity.kind==LiveWorld.NPC?100:150)){target.overheadText=entity.overheadText;target.overheadColor=entity.overheadColor;target.overheadEffect=entity.overheadEffect;target.overheadAge=Math.max(0,tick-state.overheadStart);}
         if(entity.appearance!=null){
@@ -1454,7 +1459,7 @@ final class OriginalScene {
             localFacingAngle = localRotation;
             orientation = localRotation;
             world.method285(plane, orientation, elevation, -1, playerY, 60, playerX, new Animable() {
-                @Override public Model getRotatedModel() {return attachGraphic(player(gear,actor,wornParts),actor==null?null:actor.local,actor==null||actor.local==null?null:motion(actor.local));}
+                @Override public Model getRotatedModel() {Model model=player(gear,actor,wornParts);Motion state=actor==null||actor.local==null?null:motion(actor.local);if(model!=null&&state!=null)state.modelHeight=model.modelHeight;return attachGraphic(model,actor==null?null:actor.local,state);}
             }, false);
             placeLive(live,plane,x,y);
             placeProjectiles(live,plane,x,y);
