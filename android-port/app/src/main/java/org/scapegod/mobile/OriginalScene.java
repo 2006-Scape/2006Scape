@@ -541,7 +541,7 @@ final class OriginalScene {
             if(actor.revision!=lastActionRevision){lastActionRevision=actor.revision;actionDelayUntil=tick+actor.delay;actionFinished=false;}
             int movement=actor.motion==0?def.anInt77:def.anInt67;
             int movingFrame=frameAt(movement,tick,true);
-            int action=actionFrameAt(actor.animation,tick-actionDelayUntil);
+            int action=actionFrameAt(actor.animation,tick-actionDelayUntil,actor.local==null?-1:actor.local.repeatResetElapsed);
             if(action!=-1)return def.method164(movement==def.anInt77?-1:movingFrame,action,Animation.anims[actor.animation].anIntArray357);
             return def.method164(-1,movingFrame,null);
         }
@@ -926,7 +926,7 @@ final class OriginalScene {
         state.fromX=state.toX;state.fromY=state.toY;state.moveDuration=0;
         if(state.graphicRevision!=entity.graphicRevision){
             state.graphicRevision=entity.graphicRevision;
-            state.graphicStart=tick+entity.graphicDelay;
+            state.graphicStart=tick+entity.graphicDelay-(int)Math.min(Integer.MAX_VALUE,Math.max(0L,(System.nanoTime()-entity.graphicReceived)/20_000_000L));
         }
         state.lastSeen=tick;
         if(state.animationRevision!=entity.revision) {
