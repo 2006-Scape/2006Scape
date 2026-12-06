@@ -105,7 +105,12 @@ final class MobileAudio {
         }
     }
 
-    private void playEffect(int id,int volume){
+    void areaEffect(int id,int repeats){
+        if(repeats>0)handler.post(()->playEffect(id,100,repeats));
+    }
+
+    private void playEffect(int id,int volume){playEffect(id,volume,1);}
+    private void playEffect(int id,int volume,int repeats){
         if(effectVolume==0||!foreground||id<0||id>=5000)return;
         AudioTrack output=null;
         try{
@@ -118,7 +123,7 @@ final class MobileAudio {
                     }
                     soundsLoaded=true;
                 }
-                Stream wave=Sounds.method241(1,id);
+                Stream wave=Sounds.method241(repeats,id);
                 if(wave==null||wave.currentOffset<=44)return;
                 samples=java.util.Arrays.copyOfRange(wave.buffer,44,wave.currentOffset);
             }
