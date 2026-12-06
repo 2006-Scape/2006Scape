@@ -805,6 +805,12 @@ public class MainActivity extends Activity {
          return;
      }
      if (button == 1 && !chatCollapsed && HudLayout.CHAT.contains(x, y)) {
+         int mode=mobileHud.chatModeAt(x,y);
+         if(mode>=0){
+             chatModes[mode]=(chatModes[mode]+1)%(mode==0?4:3);
+             contactAction.set(ContactAction.chatModes(chatModes[0],chatModes[1],chatModes[2]));
+             mobileHud.setChatModes(chatModes);render();return;
+         }
          if(!dialogueOpen()&&mobileHud.scrollChat(x,y,0,mobileHud.visibleChatCount(chatHistory),true)){render();return;}
          if (dialogueOpen() && interfaceId() == -1) tutorialDialog();
          else showChat();
