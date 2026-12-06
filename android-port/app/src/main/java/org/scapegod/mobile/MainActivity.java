@@ -684,8 +684,11 @@ public class MainActivity extends Activity {
      break;
  case QUESTS:
      java.util.Map<Integer,String> labels=actor==null||actor.world==null?null:actor.world.labels;
-     new AlertDialog.Builder(this).setTitle("Quest journal")
-         .setItems(WorldInterfaces.questNames(labels),(dialog,choice)->worldAction.set(WorldAction.button(WorldInterfaces.QUEST[choice][0])))
+     new AlertDialog.Builder(this).setTitle("Quest journal — "+(labels==null?"QP: unknown":labels.getOrDefault(3985,"QP: unknown")))
+         .setItems(WorldInterfaces.questNames(labels),(dialog,choice)->{
+             if(WorldInterfaces.QUEST_AVAILABLE[choice])worldAction.set(WorldAction.button(WorldInterfaces.QUEST[choice][0]));
+             else new AlertDialog.Builder(this).setTitle(WorldInterfaces.QUEST_NAMES[choice]).setMessage("This quest is not implemented on the server yet.").setPositiveButton("Close",null).show();
+         })
          .setNegativeButton("Close",null).show();
      break;
  default: break;
