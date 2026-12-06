@@ -24,6 +24,19 @@ final class OriginalScene {
     private StreamLoader minimapArchive;
     private TextDrawingArea[] interfaceFonts;
     StreamLoader interfaceMedia(){return minimapArchive;}
+    private final android.graphics.Bitmap[] hintSprites=new android.graphics.Bitmap[2];
+    android.graphics.Bitmap hintSprite(int index){
+        if(index<0||index>=hintSprites.length||minimapArchive==null)return null;
+        if(hintSprites[index]==null)hintSprites[index]=OriginalInterface.decodeSprite(minimapArchive,"headicons_hint,"+index);
+        return hintSprites[index];
+    }
+    int[] groundHint(ServerUi.Snapshot ui){
+        if(ui==null||ui.hintType!=2||scenePlane<0||tick%20>=10)return null;
+        int x=(ui.hintX-baseX)*128+ui.hintOffsetX,y=(ui.hintY-baseY)*128+ui.hintOffsetY;
+        if(x<128||y<128||x>=13056||y>=13056)return null;
+        return project(x,y,groundHeight(x,y,scenePlane)-ui.hintHeight*2,viewportWidth,viewportHeight);
+    }
+
     private final java.util.LinkedHashMap<String,android.graphics.Bitmap> fontImages=new java.util.LinkedHashMap<String,android.graphics.Bitmap>(128,0.75f,true){
         @Override protected boolean removeEldestEntry(java.util.Map.Entry<String,android.graphics.Bitmap> entry){return size()>512;}
     };
