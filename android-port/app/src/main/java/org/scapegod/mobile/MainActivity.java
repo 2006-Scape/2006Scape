@@ -350,6 +350,7 @@ public class MainActivity extends Activity {
  for(OriginalScene.Target target:targets){
  if(!keys.add(target.kind+":"+target.id+":"+target.x+":"+target.y))continue;
  String name=target.kind==LiveWorld.LOOT?itemInfo(target.id).name:target.name;
+ name=(target.kind==LiveWorld.NPC?"@yel@":target.kind==LiveWorld.OBJECT?"@cya@":target.kind==LiveWorld.LOOT?"@lre@":"@whi@")+name;
  if(selectedSpell!=0){int cast=spellTargetOpcode(target);if(cast!=0){labels.add("Cast on "+name);commands.add(()->sendWorld(target,cast));}continue;}
  for(int i=0;i<target.actions.length;i++){
  int opcode=worldOpcode(target,i);
@@ -361,14 +362,14 @@ public class MainActivity extends Activity {
  }
  }
  if(selectedItemSlot>=0)for(OriginalScene.Target target:targets)if(target.kind==LiveWorld.OBJECT){
-     labels.add(0,"Use "+itemInfo(selectedItemId).name+" on "+target.name);
+     labels.add(0,"Use "+itemInfo(selectedItemId).name+" on @cya@"+target.name);
      commands.add(0,()->useSelectedOn(target));
      break;
  }
  if(tile!=null){labels.add("Walk here");commands.add(()->setDestination(tile,x,y));}
  if(labels.isEmpty())return;
  if(MobileHud.MENU_HEADER+(labels.size()+1)*MobileHud.MENU_ROW>GameSurface.WORLD_HEIGHT){
-     new AlertDialog.Builder(this).setTitle("World actions").setItems(labels.toArray(new String[0]),(dialog,index)->{if(inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(index).run();}).setNegativeButton("Cancel",null).show();return;
+     new AlertDialog.Builder(this).setTitle("World actions").setItems(labels.stream().map(label->label.replaceAll("@[a-zA-Z0-9]{3}@","")).toArray(String[]::new),(dialog,index)->{if(inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(index).run();}).setNegativeButton("Cancel",null).show();return;
  }
  labels.add("Cancel");worldMenuCommands=commands;menuLabels=labels.toArray(new String[0]);menuTitle="World actions";
  menuX=Math.max(0,Math.min(sx,765-mobileHud.menuWidth(menuLabels)));
