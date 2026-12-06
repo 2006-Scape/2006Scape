@@ -275,21 +275,25 @@ final class ServerPanels {
     }
     private int bankMenuSlot=-1,bankMenuWidget,bankMenuId;
     private void openBankMenu(int widget,int slot,ServerUi.Stack item){bankMenuWidget=widget;bankMenuSlot=slot;bankMenuId=item.id;}
-    private void drawBankMenu(android.graphics.Canvas c,android.graphics.Paint p){
-        if(bankMenuSlot<0)return;
-        p.setColor(0xff5d5447);c.drawRect(140,55,365,185,p);
-        p.setColor(0xff000000);c.drawRect(142,57,363,77,p);
-        p.setTextAlign(android.graphics.Paint.Align.LEFT);p.setTextSize(13);p.setColor(0xffffff00);c.drawText(itemName.apply(bankMenuId),148,72,p);
+    private MobileHud menuHud;
+    void setMenuHud(MobileHud hud){menuHud=hud;}
+    private String[] bankMenuLabels(){
         String verb=bankMenuWidget==ServerUi.SHOP_ITEMS?"Buy":bankMenuWidget==ServerUi.SHOP_PACK?"Sell":bankMenuWidget==ServerUi.BANK_ITEMS?"Withdraw":bankMenuWidget==ServerUi.TRADE_OFFER?"Remove":bankMenuWidget==ServerUi.TRADE_PACK?"Offer":"Deposit";
-        String[] amounts={"1","5","10","all","X"};
-        if(panel==ServerUi.SHOP){amounts[0]="price";amounts[1]="1";}
-        for(int i=0;i<5;i++){p.setColor(0xffffffff);c.drawText(panel==ServerUi.SHOP&&i==0?"Check price":verb+" "+amounts[i],148,91+i*19,p);}
+        String[] amounts=panel==ServerUi.SHOP?new String[]{"price","1","10","all","X"}:new String[]{"1","5","10","all","X"};
+        String[] labels=new String[6];
+        for(int i=0;i<5;i++)labels[i]=(panel==ServerUi.SHOP&&i==0?"Check price":verb+" "+amounts[i])+" @lre@"+itemName.apply(bankMenuId);
+        labels[5]="Cancel";return labels;
+    }
+    private int bankMenuX(){return Math.max(0,Math.min(140,512-menuHud.menuWidth(bankMenuLabels())));}
+    private void drawBankMenu(android.graphics.Canvas c,android.graphics.Paint p){
+        if(bankMenuSlot<0||menuHud==null)return;
+        menuHud.drawMenu(c,bankMenuX(),55,"Choose Option",bankMenuLabels());
     }
     private boolean bankMenuTap(int x,int y){
         if(bankMenuSlot<0)return false;
         int slot=bankMenuSlot;bankMenuSlot=-1;
-        if(x>=140&&x<365&&y>=77&&y<172){
-            int choice=(y-77)/19;ServerUi.Stack[] items=snapshot.items(bankMenuWidget);
+        if(menuHud!=null&&x>=bankMenuX()&&x<bankMenuX()+menuHud.menuWidth(bankMenuLabels())&&y>=55+MobileHud.MENU_HEADER&&y<55+MobileHud.MENU_HEADER+5*MobileHud.MENU_ROW){
+            int choice=(y-55-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;ServerUi.Stack[] items=snapshot.items(bankMenuWidget);
             if(slot<items.length&&items[slot]!=null&&items[slot].id==bankMenuId)send.accept(PanelAction.item(new int[]{145,117,43,129,135}[choice],panel,bankMenuWidget,slot,bankMenuId));
         }return true;
     }
