@@ -423,8 +423,10 @@ final class OriginalScene {
     }
 
     private void loadRegion(RandomAccessFile data, int x, int y, int plane, LiveWorld.Snapshot live) throws IOException {
-        baseX = (x / 8 - 6) * 8;
-        baseY = (y / 8 - 6) * 8;
+        int nextBaseX = (x / 8 - 6) * 8, nextBaseY = (y / 8 - 6) * 8;
+        if(baseX!=nextBaseX||baseY!=nextBaseY){activeProjectiles.clear();projectileAges.clear();}
+        baseX = nextBaseX;
+        baseY = nextBaseY;
         tileFlags = new byte[4][SCENE_SIZE][SCENE_SIZE];
         heights = new int[4][SCENE_SIZE + 1][SCENE_SIZE + 1];
         world = new WorldController(heights);
