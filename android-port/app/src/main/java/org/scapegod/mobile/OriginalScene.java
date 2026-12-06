@@ -338,7 +338,7 @@ final class OriginalScene {
         }
         if (avatar == null) return null;
 
-        int motion = actor == null ? 0 : actor.motion;
+        int motion = actor == null ? 0 : actor.local == null ? actor.motion : motion(actor.local).state;
         int movement = motion == 2 ? 824 : motion == 1 ? 819 : 808;
         if (appearance != null) {
             int id = directionalSequence(appearance, motion, localMovementAngle, localFacingAngle);
@@ -696,8 +696,9 @@ final class OriginalScene {
             state.animationRevision=entity.revision;
             state.actionStart=tick+entity.delay;
         }
-        if(state.state!=entity.motion) {
-            state.state=entity.motion;
+        int queuedMotion=state.path.isEmpty()?0:(state.path.peekFirst()[2]!=0?2:1);
+        if(state.state!=queuedMotion) {
+            state.state=queuedMotion;
             state.motionStart=tick;
         }
         if(state.overheadRevision!=entity.overheadRevision){state.overheadRevision=entity.overheadRevision;state.overheadStart=tick;}
@@ -845,7 +846,7 @@ final class OriginalScene {
             orientation=facing(entity,live,localX,localY,orientation);
             state.rotation = turnToward(state.rotation, orientation, tick - state.rotationTick, npc == null ? 32 : npc.anInt79);
             state.rotationTick = tick;
-            if (entity.motion == 0) state.movementAngle = orientation;
+            if (state.state == 0) state.movementAngle = orientation;
             state.facingAngle = state.rotation;
             orientation = state.rotation;
             world.method285(plane,orientation,groundHeight(x,y,plane),-1,y,
@@ -1134,6 +1135,11 @@ final class OriginalScene {
 
             int playerX = ((x - baseX) << 7) + 64;
             int playerY = ((y - baseY) << 7) + 64;
+            if(actor!=null&&actor.local!=null){
+                Motion localState=motion(actor.local);
+                int px=localState.toX-baseX*128+64,py=localState.toY-baseY*128+64;
+                if(px>=0&&py>=0&&px<103*128&&py<103*128){playerX=px;playerY=py;}
+            }
             int elevation = groundHeight(playerX, playerY, plane);
             int pitch=cameraPitch;
             int distance = 500 + Math.round((cameraYaw<0?radius:cameraZoom)*54);
