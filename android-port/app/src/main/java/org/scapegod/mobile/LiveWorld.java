@@ -193,6 +193,17 @@ final class LiveWorld {
         return result;
     }
 
+    WorldAction refreshTarget(WorldAction action,int baseX,int baseY){
+        Entity entity;
+        switch(action.opcode){
+            case 155: case 17: case 21: case 72: case 131: entity=npcs.get(action.id);break;
+            case 39: case 73: case 249: case 139: case 128: entity=players.get(action.id);break;
+            default:return action;
+        }
+        if(entity==null)return action;
+        return new WorldAction(action.opcode,action.id,baseX+entity.x,baseY+entity.y,action.plane,action.spell);
+    }
+
     boolean contains(WorldAction action) {
         switch(action.opcode) {
             case 155: case 17: case 21: case 72: case 131:
