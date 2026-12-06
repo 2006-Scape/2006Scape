@@ -520,7 +520,13 @@ final class OriginalScene {
         PlayerAppearance appearance = actor == null ? null : actor.appearance;
         if (appearance != null && appearance.npcId >= 0) {
             EntityDef def = EntityDef.forID(appearance.npcId);
-            return def == null ? null : def.method164(-1, frameAt(actor.motion == 0 ? def.anInt77 : def.anInt67, tick, true), null);
+            if(def==null)return null;
+            if(actor.revision!=lastActionRevision){lastActionRevision=actor.revision;actionDelayUntil=tick+actor.delay;actionFinished=false;}
+            int movement=actor.motion==0?def.anInt77:def.anInt67;
+            int movingFrame=frameAt(movement,tick,true);
+            int action=actionFrameAt(actor.animation,tick-actionDelayUntil);
+            if(action!=-1)return def.method164(movement==def.anInt77?-1:movingFrame,action,Animation.anims[actor.animation].anIntArray357);
+            return def.method164(-1,movingFrame,null);
         }
         if (avatar == null || lastAppearance != appearance || (appearance == null && !Arrays.equals(equipped, gear))) {
             avatar = buildAvatar(appearance,gear,wornParts);
@@ -556,6 +562,10 @@ final class OriginalScene {
             frame = 0;
             actionLoops = 0;
             frameStart = tick;
+        }
+        if(animation<0||animation>=Animation.anims.length||Animation.anims[animation]==null||Animation.anims[animation].anInt352<=0){
+            if(useAction){actionFinished=true;return player(gear,actor,wornParts);}
+            return avatar;
         }
         Animation sequence = Animation.anims[animation];
         if (tick - frameStart > 100 || tick < frameStart) {
