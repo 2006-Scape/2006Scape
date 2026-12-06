@@ -609,7 +609,7 @@ final class OriginalScene {
         int transform = sequence.anIntArray353[frame];
         Model actionBase = useAction ? overrideAvatar(appearance, gear, wornParts, sequence, avatar) : avatar;
         Model pose = Model.aModel_1621;
-        int movementFrame = useAction && motion != 0 ? frameAt(movement, tick, true) : -1;
+        int movementFrame = useAction && (appearance == null ? motion != 0 : movement != appearance.stand) ? frameAt(movement, tick, true) : -1;
         pose.method464(actionBase, Class36.method532(transform) & Class36.method532(movementFrame));
         if (transform != -1 && movementFrame != -1) {
             pose.method471(sequence.anIntArray357, movementFrame, transform);
@@ -782,7 +782,7 @@ final class OriginalScene {
         int elapsed=tick-state.actionStart;
         int action=actionFrameAt(entity.animation,elapsed,entity.repeatResetElapsed);
         if(npc!=null) {
-            int movementSequence = npcMovementSequence(npc, entity.motion, state.movementAngle, state.facingAngle);
+            int movementSequence = npcMovementSequence(npc, state.state, state.movementAngle, state.facingAngle);
             int movement=frameAt(movementSequence,tick-state.motionStart,true);
             // Original NPC.method450: blend movement only when it is not the idle sequence.
             if (action != -1) {
@@ -809,10 +809,10 @@ final class OriginalScene {
             base = overrideAvatar(appearance, new int[0], gear == null ? new int[0][] : gear,
                     Animation.anims[entity.animation], base);
         }
-        int sequence=directionalSequence(appearance, entity.motion, state.movementAngle, state.facingAngle);
+        int sequence=directionalSequence(appearance, state.state, state.movementAngle, state.facingAngle);
         int frame=action==-1?frameAt(sequence,tick-state.motionStart,true):action;
         Model pose=Model.aModel_1621;
-        int movementFrame = action != -1 && entity.motion != 0
+        int movementFrame = action != -1 && sequence != appearance.stand
                 ? frameAt(sequence,tick-state.motionStart,true) : -1;
         pose.method464(base,Class36.method532(frame) & Class36.method532(movementFrame));
         if(frame != -1 && movementFrame != -1) {
