@@ -283,6 +283,7 @@ final class ServerPanels {
             if(drawn)bankContent.setBackground(new android.graphics.drawable.BitmapDrawable(activity.getResources(),background));
         }
 
+        if(panel==ServerUi.BANK&&cachedBank())return;
         if(reward){
             java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets);
             android.widget.FrameLayout page=new android.widget.FrameLayout(activity);
@@ -405,6 +406,86 @@ final class ServerPanels {
             }
             mode.setOnClickListener(v->send.accept(PanelAction.button(panel,button)));bankContent.addView(mode);
         }
+    }
+
+    private boolean cachedBank(){
+        if(media==null||media.get()==null)return false;
+        java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets);
+        OriginalInterface.Positioned bank=null;
+        for(OriginalInterface.Positioned node:nodes)if(node.widget.id==ServerUi.BANK_ITEMS&&node.widget.type==2)bank=node;
+        if(bank==null||bank.widget.width<=0)return false;
+        float scale=Math.min(activity.getResources().getDisplayMetrics().density,(activity.getResources().getDisplayMetrics().widthPixels-64f)/512f);
+        android.widget.FrameLayout page=new android.widget.FrameLayout(activity);
+        page.setMinimumWidth(Math.round(512*scale));page.setMinimumHeight(Math.round(334*scale));
+        for(OriginalInterface.Positioned node:nodes){
+            OriginalInterface w=node.widget;
+            android.view.View view=null;
+            if(w.type==5){
+                android.graphics.Bitmap bitmap=w.cachedSprite(media.get(),false);
+                if(bitmap!=null){android.widget.ImageView image=new android.widget.ImageView(activity);image.setImageBitmap(bitmap);image.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);view=image;}
+            }else if(w.type==4){
+                String label=text(w.id,w.disabledText==null?"":w.disabledText);
+                if(!label.isEmpty()){android.graphics.Bitmap bitmap=fonts==null?null:fonts.draw(w,label,0xff000000|w.textColor);
+                    if(bitmap!=null){android.widget.ImageView image=new android.widget.ImageView(activity);image.setImageBitmap(bitmap);image.setScaleType(w.aBoolean223?android.widget.ImageView.ScaleType.FIT_CENTER:android.widget.ImageView.ScaleType.FIT_START);view=image;}
+                    else view=cachedLabel(w.id,label);
+                }
+            }else if(w.type==3){
+                view=new android.view.View(activity);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+                if(w.aBoolean227)bg.setColor(0xff000000|w.textColor);else bg.setStroke(1,0xff000000|w.textColor);view.setBackground(bg);
+            }
+            if(view==null)continue;
+            android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(Math.max(1,Math.round(w.width*scale)),Math.max(1,Math.round(w.height*scale)));
+            lp.leftMargin=Math.round(node.x*scale);lp.topMargin=Math.round(node.y*scale);page.addView(view,lp);
+            if(w.atActionType==1||w.atActionType==4||w.atActionType==5){
+                String tip=w.tooltip==null?"":w.tooltip.toLowerCase(java.util.Locale.ROOT);
+                if(tip.contains("close"))view.setOnClickListener(v->close.run());
+                else if(tip.contains("insert")||tip.contains("swap"))view.setOnClickListener(v->{bankInsert=tip.contains("insert");v.setAlpha(0.7f);});
+                else if(tip.contains("note")||tip.contains("item"))view.setOnClickListener(v->send.accept(PanelAction.button(panel,tip.contains("note")?21010:21011)));
+            }
+        }
+        OriginalInterface def=bank.widget;
+        int height=Math.max(32,250-bank.y);
+        for(OriginalInterface.Positioned node:nodes)if(node.widget.type==0&&node.widget.scrollMax>node.widget.height&&node.widget.children!=null){
+            for(int child:node.widget.children)if(child==def.id)height=node.widget.height;
+        }
+        android.widget.ScrollView scroll=new android.widget.ScrollView(activity);
+        android.widget.GridLayout grid=bankGrid(ServerUi.BANK_ITEMS,def,scale);
+        scroll.addView(grid);
+        android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(Math.round((def.width*(32+def.invSpritePadX)+16)*scale),Math.round(height*scale));
+        lp.leftMargin=Math.round(bank.x*scale);lp.topMargin=Math.round(bank.y*scale);page.addView(scroll,lp);
+        bankContent.setBackground(null);bankContent.addView(page);
+        OriginalInterface[] cache=OriginalInterface.interfaceCache;
+        OriginalInterface pack=ServerUi.BANK_PACK<cache.length?cache[ServerUi.BANK_PACK]:null;
+        if(pack!=null&&pack.width>0){bankContent.addView(bankGrid(ServerUi.BANK_PACK,pack,scale));}
+        android.widget.Switch insert=new android.widget.Switch(activity);insert.setText("Insert mode");insert.setChecked(bankInsert);insert.setOnCheckedChangeListener((v,checked)->bankInsert=checked);bankContent.addView(insert);
+        for(int i=0;i<2;i++){final int button=i==0?21011:21010;android.widget.Button mode=new android.widget.Button(activity);mode.setText(i==0?"Withdraw as items":"Withdraw as notes");mode.setOnClickListener(v->send.accept(PanelAction.button(panel,button)));bankContent.addView(mode);}
+        return true;
+    }
+    private android.widget.GridLayout bankGrid(int widget,OriginalInterface def,float scale){
+        android.widget.GridLayout grid=new android.widget.GridLayout(activity);grid.setColumnCount(def.width);
+        ServerUi.Stack[] stock=snapshot.items(widget);
+        int count=Math.max(stock.length,def.width*def.height);
+        for(int i=0;i<count;i++){
+            final int slot=i;final ServerUi.Stack item=i<stock.length?stock[i]:null;
+            android.widget.FrameLayout cell=new android.widget.FrameLayout(activity);
+            android.widget.GridLayout.LayoutParams lp=new android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(i/def.width),android.widget.GridLayout.spec(i%def.width));
+            lp.width=lp.height=Math.max(1,Math.round(32*scale));lp.rightMargin=Math.round(def.invSpritePadX*scale);lp.bottomMargin=Math.round(def.invSpritePadY*scale);grid.addView(cell,lp);
+            if(widget==ServerUi.BANK_ITEMS){
+                cell.setOnDragListener((v,event)->{
+                    if(!(event.getLocalState() instanceof BankDrag))return false;
+                    if(event.getAction()==android.view.DragEvent.ACTION_DROP){
+                        BankDrag drag=(BankDrag)event.getLocalState();if(panel!=ServerUi.BANK||snapshot==null)return false;
+                        ServerUi.Stack[] current=snapshot.items(widget);
+                        if(drag.slot>=0&&drag.slot<current.length&&current[drag.slot]!=null&&current[drag.slot].id==drag.id&&drag.slot!=slot)send.accept(PanelAction.rearrange(drag.slot,drag.id,slot,bankInsert&&slot<current.length&&current[slot]!=null));
+                    }return true;
+                });
+                if(item!=null)cell.setOnLongClickListener(v->v.startDragAndDrop(android.content.ClipData.newPlainText("bank",""),new android.view.View.DragShadowBuilder(v),new BankDrag(slot,item.id),0));
+            }
+            if(item==null)continue;
+            android.widget.ImageView image=new android.widget.ImageView(activity);if(itemIcon!=null)image.setImageBitmap(itemIcon.apply(item.id));cell.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            if(item.quantity!=1){android.widget.TextView amount=new android.widget.TextView(activity);amount.setTextColor(item.quantity<100000?0xffffff00:item.quantity<10000000?0xffffffff:0xff00ff80);amount.setTextSize(10);amount.setShadowLayer(1,1,1,0xff000000);amount.setText(item.quantity<100000?Integer.toString(item.quantity):item.quantity<10000000?item.quantity/1000+"K":item.quantity/1000000+"M");cell.addView(amount);}
+            cell.setContentDescription(itemName.apply(item.id));cell.setOnClickListener(v->itemMenu(widget,slot,item));
+        }return grid;
     }
 
     private void smithing(List<String> rows,int column){
