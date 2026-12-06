@@ -19,6 +19,9 @@ final class LiveWorld {
         int overheadRevision;
         int graphic=-1,graphicHeight,graphicDelay,graphicRevision;
         PlayerAppearance appearance;
+        final int[] smallX = new int[10], smallY = new int[10];
+        final boolean[] runningSteps = new boolean[10];
+        int smallXYIndex, movementRevision;
 
         Entity(int kind, int index) {
             this.kind = kind;
@@ -28,6 +31,11 @@ final class LiveWorld {
         Entity copy() {
             Entity copy = new Entity(kind, index);
             copy.id=id; copy.x=x; copy.y=y; copy.direction=direction; copy.motion=motion;
+            System.arraycopy(smallX,0,copy.smallX,0,10);
+            System.arraycopy(smallY,0,copy.smallY,0,10);
+            System.arraycopy(runningSteps,0,copy.runningSteps,0,10);
+            copy.smallXYIndex=smallXYIndex; copy.movementRevision=movementRevision;
+            copy.sequenceReceived=sequenceReceived;
             copy.repeatResetElapsed=repeatResetElapsed; copy.repeatRevision=repeatRevision;
             copy.animation=animation; copy.delay=delay; copy.revision=revision; copy.appearance=appearance;
             copy.hitType=hitType;copy.target=target;copy.overheadText=overheadText;copy.overheadRevision=overheadRevision;
@@ -48,8 +56,15 @@ final class LiveWorld {
         void move(int direction) {
             cancelMovementInterruptibleSequence();
             this.direction = direction;
+            if (smallXYIndex == 0) { smallX[0]=x; smallY[0]=y; }
             x += WorldState.DX[direction];
             y += WorldState.DY[direction];
+            if (smallXYIndex < 9) smallXYIndex++;
+            for (int i=smallXYIndex;i>0;i--) {
+                smallX[i]=smallX[i-1]; smallY[i]=smallY[i-1]; runningSteps[i]=runningSteps[i-1];
+            }
+            smallX[0]=x; smallY[0]=y; runningSteps[0]=motion==2;
+            movementRevision++;
         }
 
         private long sequenceReceived;
@@ -235,6 +250,7 @@ final class LiveWorld {
         entity.x=x+(dx>=16 ? dx-32 : dx);
         entity.y=y+(dy>=16 ? dy-32 : dy);
         entity.motion=0;
+        entity.smallXYIndex=0; entity.smallX[0]=entity.x; entity.smallY[0]=entity.y; entity.movementRevision++;
         return entity;
     }
 
