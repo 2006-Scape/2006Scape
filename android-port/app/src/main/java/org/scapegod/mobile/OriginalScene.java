@@ -150,6 +150,9 @@ final class OriginalScene {
             }
             StreamLoader config = archive(index, 2);
             Flo.unpackConfig(config);
+            ItemDef.unpackConfig(config);
+            ItemDef.mruNodes1.unlinkAll();
+            ItemDef.mruNodes2.unlinkAll();
             EntityDef.unpackConfig(config);
             EntityDef.mruNodes.unlinkAll();
             Animation.unpackConfig(config);
@@ -343,9 +346,10 @@ final class OriginalScene {
             }
         }
         int transform = sequence.anIntArray353[frame];
+        Model actionBase = useAction ? overrideAvatar(appearance, gear, wornParts, sequence, avatar) : avatar;
         Model pose = Model.aModel_1621;
         int movementFrame = useAction && motion != 0 ? frameAt(movement, tick, true) : -1;
-        pose.method464(avatar, Class36.method532(transform) & Class36.method532(movementFrame));
+        pose.method464(actionBase, Class36.method532(transform) & Class36.method532(movementFrame));
         if (transform != -1 && movementFrame != -1) {
             pose.method471(sequence.anIntArray357, movementFrame, transform);
         } else if (transform != -1) {
@@ -357,11 +361,38 @@ final class OriginalScene {
         return pose;
     }
 
+    private Model overrideAvatar(PlayerAppearance appearance, int[] gear, int[][] wornParts, Animation sequence, Model fallback) {
+        if (appearance == null || (sequence.anInt360 < 0 && sequence.anInt361 < 0)) return fallback;
+        Model model = buildAvatar(appearance, gear, wornParts, sequence);
+        return model == null ? fallback : model;
+    }
+
     private Model buildAvatar(PlayerAppearance appearance,int[] gear,int[][] wornParts) {
+        return buildAvatar(appearance, gear, wornParts, null);
+    }
+
+    private Model buildAvatar(PlayerAppearance appearance,int[] gear,int[][] wornParts, Animation override) {
         List<Model> parts = new ArrayList<>();
         if (appearance != null && appearance.parts[0] != 65535) {
             for (int i = 0; i < appearance.parts.length; i++) {
                 int id = appearance.parts[i];
+                int replacement = override == null ? -1 : i == 3 ? override.anInt361 : i == 5 ? override.anInt360 : -1;
+                if (replacement >= 0) {
+                    if (replacement >= 512) {
+                        int itemId = replacement - 512;
+                        if (itemId >= ItemDef.totalItems) return null;
+                        ItemDef item = ItemDef.forID(itemId);
+                        if (!item.method195(appearance.gender)) return null;
+                        Model part = item.method196(appearance.gender);
+                        if (part != null) parts.add(part);
+                    } else if (replacement >= 256 && replacement - 256 < IDK.cache.length) {
+                        IDK kit = IDK.cache[replacement - 256];
+                        if (!kit.method537()) return null;
+                        Model part = kit.method538();
+                        if (part != null) parts.add(part);
+                    }
+                    continue;
+                }
                 if (id >= 256 && id < 512 && id - 256 < IDK.cache.length) {
                     IDK kit = IDK.cache[id - 256];
                     if (kit.method537()) {
@@ -467,6 +498,11 @@ final class OriginalScene {
             base=buildAvatar(appearance,new int[0],gear==null?new int[0][]:gear);
             if(base==null)return null;
             remoteModels.put(appearance,base);
+        }
+        if (action != -1) {
+            int[][] gear = remoteGear.get(appearance);
+            base = overrideAvatar(appearance, new int[0], gear == null ? new int[0][] : gear,
+                    Animation.anims[entity.animation], base);
         }
         int sequence=entity.motion==2?appearance.run:entity.motion==1?appearance.walk:appearance.stand;
         int frame=action==-1?frameAt(sequence,tick-state.motionStart,true):action;
