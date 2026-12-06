@@ -362,7 +362,10 @@ final class ServerPanels {
                         if(!(event.getLocalState() instanceof BankDrag))return false;
                         if(event.getAction()==android.view.DragEvent.ACTION_DROP){
                             BankDrag drag=(BankDrag)event.getLocalState();
-                            if(drag.slot!=slot)send.accept(PanelAction.rearrange(drag.slot,drag.id,slot,bankInsert&&item!=null));
+                            if(panel!=ServerUi.BANK||snapshot==null)return false;
+                            ServerUi.Stack[] current=snapshot.items(ServerUi.BANK_ITEMS);
+                            if(drag.slot>=0&&drag.slot<current.length&&current[drag.slot]!=null&&current[drag.slot].id==drag.id&&drag.slot!=slot)
+                                send.accept(PanelAction.rearrange(drag.slot,drag.id,slot,bankInsert&&slot<current.length&&current[slot]!=null));
                         }
                         return true;
                     });
@@ -373,7 +376,7 @@ final class ServerPanels {
                 if(itemIcon!=null)image.setImageBitmap(itemIcon.apply(item.id));
                 cell.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-1));
                 if(item.quantity!=1){
-                    android.widget.TextView amount=new android.widget.TextView(activity);amount.setTextColor(0xffffff00);amount.setTextSize(10);amount.setShadowLayer(1,1,1,0xff000000);
+                    android.widget.TextView amount=new android.widget.TextView(activity);amount.setTextColor(item.quantity<100000?0xffffff00:item.quantity<10000000?0xffffffff:0xff00ff80);amount.setTextSize(10);amount.setShadowLayer(1,1,1,0xff000000);
                     amount.setText(item.quantity<100000?Integer.toString(item.quantity):item.quantity<10000000?item.quantity/1000+"K":item.quantity/1000000+"M");
                     cell.addView(amount);
                 }
