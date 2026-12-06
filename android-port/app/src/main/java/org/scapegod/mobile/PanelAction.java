@@ -18,6 +18,9 @@ final class PanelAction {
     static PanelAction tab(int index){
         return new PanelAction(120,-1,0,0,0,index,0,0);
     }
+    static PanelAction castOnItem(int slot,int item,int spell){
+        return new PanelAction(237,-1,3214,slot,item,spell,0,0);
+    }
     static PanelAction useOnItem(int sourceSlot,int sourceId,int targetSlot,int targetId){
         return new PanelAction(53,-1,3214,sourceSlot,sourceId,targetSlot,targetId,0);
     }
@@ -30,13 +33,14 @@ final class PanelAction {
         if(panel!=current)return false;
         if(opcode==208)return amountPending&&value>0;
         if(opcode==185)return value>=0&&value/1000<=255&&value%1000<=255;
+        if(opcode==237)return value>=0&&value<=65535&&state.contains(widget,slot,item);
         if(opcode==53||opcode==192)
             return state.contains(widget,slot,item)&&(opcode!=53||state.contains(widget,value,x));
         return ServerUi.available(panel,widget)&&state.contains(widget,slot,item);
     }
 
     byte[] encode(int key){
-        int length=opcode==120?2:opcode==185?3:opcode==208?5:opcode==192||opcode==53?13:7;
+        int length=opcode==120?2:opcode==185?3:opcode==208?5:opcode==192||opcode==53?13:opcode==237?9:7;
         Stream out=new Stream(new byte[length]);
         out.writeWordBigEndian(opcode+key);
         switch(opcode){
@@ -48,6 +52,7 @@ final class PanelAction {
             case 43:out.method431(widget);out.method432(item);out.method432(slot);break;
             case 129:out.method432(slot);out.writeWord(widget);out.method432(item);break;
             case 135:out.method431(slot);out.method432(widget);out.method431(item);break;
+            case 237:out.writeWord(slot);out.method432(item);out.writeWord(widget);out.method432(value);break;
             case 53:
                 out.writeWord(value);out.method432(slot);out.method433(x);
                 out.writeWord(3214);out.method431(item);out.writeWord(3214);break;
