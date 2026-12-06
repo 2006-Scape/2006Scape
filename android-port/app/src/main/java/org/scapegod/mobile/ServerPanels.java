@@ -68,14 +68,14 @@ final class ServerPanels {
             if(panel!=id){
                 dismiss();
                 panel=id;
-                if(!(id==ServerUi.BANK&&viewportBank())&&!(id==ServerUi.SHOP&&viewportShop()))open();
+                if(!(id==ServerUi.BANK&&viewportBank())&&!(id==ServerUi.SHOP&&viewportShop())&&!viewportTrade(id))open();
             }
             if(adapter!=null)rows();
             if(bankContent!=null)bankRows();
         }
         if(incoming.amountRevision!=amountRevision){
             amountRevision=incoming.amountRevision;
-            if(ServerUi.panel(id)&&((dialog!=null&&dialog.isShowing())||(id==ServerUi.BANK&&viewportBank())||(id==ServerUi.SHOP&&viewportShop())))promptAmount(id);
+            if(ServerUi.panel(id)&&((dialog!=null&&dialog.isShowing())||(id==ServerUi.BANK&&viewportBank())||(id==ServerUi.SHOP&&viewportShop())||viewportTrade(id)))promptAmount(id);
         }
     }
 
@@ -134,6 +134,51 @@ final class ServerPanels {
         if(OriginalInterface.interfaceCache==null||media==null||media.get()==null)return false;
         for(OriginalInterface.Positioned n:OriginalInterface.layout(ServerUi.BANK,java.util.Collections.emptyMap(),java.util.Collections.emptyMap()))if(n.widget.id==ServerUi.BANK_ITEMS&&n.widget.type==2)return true;
         return false;
+    }
+    boolean viewportTrade(int id){
+        if(id!=ServerUi.TRADE&&id!=ServerUi.TRADE_CONFIRM)return false;
+        if(OriginalInterface.interfaceCache==null||media==null||media.get()==null)return false;
+        int accept=id==ServerUi.TRADE?13092:13218;
+        for(OriginalInterface.Positioned n:OriginalInterface.layout(id,java.util.Collections.emptyMap(),java.util.Collections.emptyMap()))if(n.widget.id==accept)return true;
+        return false;
+    }
+    void drawTrade(android.graphics.Canvas c,android.graphics.Paint p){
+        if(snapshot==null||dialog!=null||!viewportTrade(panel))return;
+        c.save();c.translate(19,4);p.setColor(0xff30291e);c.drawRect(0,0,512,334,p);
+        for(OriginalInterface.Positioned n:OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets)){
+            OriginalInterface w=n.widget;android.graphics.Bitmap bitmap=null;
+            if(w.type==5)bitmap=w.cachedSprite(media.get(),false);
+            else if(w.type==4&&fonts!=null)bitmap=fonts.draw(w,text(w.id,w.disabledText==null?"":w.disabledText),0xff000000|w.textColor);
+            else if(w.type==3){p.setColor(0xff000000|w.textColor);p.setStyle(w.aBoolean227?android.graphics.Paint.Style.FILL:android.graphics.Paint.Style.STROKE);c.drawRect(n.x,n.y,n.x+w.width,n.y+w.height,p);p.setStyle(android.graphics.Paint.Style.FILL);}
+            if(bitmap!=null){p.setColor(0xffffffff);c.drawBitmap(bitmap,n.x+(w.type==4&&w.aBoolean223?(w.width-bitmap.getWidth())/2f:0),n.y,p);}
+            if(w.type==2&&w.width>0&&(w.id==ServerUi.TRADE_OFFER||w.id==ServerUi.TRADE_OTHER)){
+                ServerUi.Stack[] items=snapshot.items(w.id);
+                for(int j=0;j<Math.min(items.length,w.width*w.height);j++){ServerUi.Stack item=items[j];if(item==null)continue;
+                    int x=n.x+j%w.width*(32+w.invSpritePadX),y=n.y+j/w.width*(32+w.invSpritePadY);
+                    android.graphics.Bitmap icon=itemIcon==null?null:itemIcon.apply(item.id);if(icon!=null){p.setColor(0xffffffff);c.drawBitmap(icon,x,y,p);}
+                    if(item.quantity!=1){p.setTextAlign(android.graphics.Paint.Align.LEFT);p.setTextSize(11);p.setColor(0xffffff00);c.drawText(Integer.toString(item.quantity),x,y+10,p);}
+                }
+            }
+        }if(panel==ServerUi.TRADE)drawBankMenu(c,p);c.restore();
+    }
+    boolean tradeTap(int x,int y){
+        if(snapshot==null||dialog!=null||!viewportTrade(panel))return false;
+        x-=19;y-=4;if(panel==ServerUi.TRADE&&bankMenuTap(x,y))return true;
+        for(OriginalInterface.Positioned n:OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets)){
+            OriginalInterface w=n.widget;
+            if(panel==ServerUi.TRADE&&w.type==2&&w.id==ServerUi.TRADE_OFFER&&w.width>0&&x>=n.x&&y>=n.y&&x<n.x+w.width*(32+w.invSpritePadX)&&y<n.y+w.height*(32+w.invSpritePadY)){
+                int slot=(y-n.y)/(32+w.invSpritePadY)*w.width+(x-n.x)/(32+w.invSpritePadX);ServerUi.Stack[] items=snapshot.items(w.id);
+                if(slot<items.length&&items[slot]!=null)openBankMenu(w.id,slot,items[slot]);return true;
+            }
+            if(x>=n.x&&y>=n.y&&x<n.x+w.width&&y<n.y+w.height){
+                if(w.id==(panel==ServerUi.TRADE?13092:13218)){send.accept(PanelAction.button(panel,w.id));return true;}
+                if(w.atActionType!=0&&w.tooltip!=null){String tip=w.tooltip.toLowerCase(java.util.Locale.ROOT);if(tip.contains("decline")||tip.contains("close")){close.run();return true;}}
+            }
+        }return true;
+    }
+    boolean tradeOffer(int slot){
+        if(panel!=ServerUi.TRADE||snapshot==null||dialog!=null||!viewportTrade(panel))return false;
+        ServerUi.Stack[] items=snapshot.items(ServerUi.TRADE_PACK);if(slot>=0&&slot<items.length&&items[slot]!=null)openBankMenu(ServerUi.TRADE_PACK,slot,items[slot]);return true;
     }
     boolean viewportShop(){
         if(OriginalInterface.interfaceCache==null||media==null||media.get()==null)return false;
@@ -207,7 +252,7 @@ final class ServerPanels {
         p.setColor(0xff5d5447);c.drawRect(140,55,365,185,p);
         p.setColor(0xff000000);c.drawRect(142,57,363,77,p);
         p.setTextAlign(android.graphics.Paint.Align.LEFT);p.setTextSize(13);p.setColor(0xffffff00);c.drawText(itemName.apply(bankMenuId),148,72,p);
-        String verb=bankMenuWidget==ServerUi.SHOP_ITEMS?"Buy":bankMenuWidget==ServerUi.SHOP_PACK?"Sell":bankMenuWidget==ServerUi.BANK_ITEMS?"Withdraw":"Deposit";
+        String verb=bankMenuWidget==ServerUi.SHOP_ITEMS?"Buy":bankMenuWidget==ServerUi.SHOP_PACK?"Sell":bankMenuWidget==ServerUi.BANK_ITEMS?"Withdraw":bankMenuWidget==ServerUi.TRADE_OFFER?"Remove":bankMenuWidget==ServerUi.TRADE_PACK?"Offer":"Deposit";
         String[] amounts={"1","5","10","all","X"};
         if(panel==ServerUi.SHOP){amounts[0]="price";amounts[1]="1";}
         for(int i=0;i<5;i++){p.setColor(0xffffffff);c.drawText(panel==ServerUi.SHOP&&i==0?"Check price":verb+" "+amounts[i],148,91+i*19,p);}
