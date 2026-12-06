@@ -643,7 +643,7 @@ public class MainActivity extends Activity {
                  break;
              }
          } else {
-             int slot = HudLayout.itemAt(hudTab, x, y);
+             int slot = inventorySlot(x,y);
              if (slot >= 0 && !worldBlocked()) {
                  itemMenu(slot, y, hudTab == HudLayout.Tab.EQUIPMENT);
              }
@@ -694,6 +694,23 @@ public class MainActivity extends Activity {
          .setMessage(description.toString().trim())
          .setNegativeButton("Cancel",null)
          .setPositiveButton("Select",(dialog,which)->selectedSpell=spell.id).show();
+ }
+ private OriginalInterface.Positioned inventoryLayout(){
+     if(hudTab!=HudLayout.Tab.INVENTORY)return null;
+     for(OriginalInterface.Positioned node:combatLayout())if(node.widget.type==2&&node.widget.id==3214)return node;
+     return null;
+ }
+ private int inventorySlot(int x,int y){
+     OriginalInterface.Positioned node=inventoryLayout();
+     if(node==null)return HudLayout.itemAt(hudTab,x,y);
+     OriginalInterface w=node.widget;
+     for(int i=0;i<w.width*w.height;i++){
+         int sx=node.x+(i%w.width)*(32+w.invSpritePadX)+(i<20&&w.spritesX!=null?w.spritesX[i]:0);
+         int sy=node.y+(i/w.width)*(32+w.invSpritePadY)+(i<20&&w.spritesY!=null?w.spritesY[i]:0);
+         float left=COMBAT_X+sx*COMBAT_SCALE,top=COMBAT_Y+sy*COMBAT_SCALE;
+         if(x>=left&&x<left+32*COMBAT_SCALE&&y>=top&&y<top+32*COMBAT_SCALE)return i;
+     }
+     return -1;
  }
  private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER||hudTab==HudLayout.Tab.MAGIC;}
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
@@ -1015,7 +1032,20 @@ public class MainActivity extends Activity {
      instruction="Wilderness · "+actor.world.labels.getOrDefault(199,"PvP area");
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
-         instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, originalSidebar()&&!combatLayout().isEmpty()?new String[0]:hudOptions());
+         instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, inventoryLayout()!=null?null:originalSidebar()&&!combatLayout().isEmpty()?new String[0]:hudOptions());
+ OriginalInterface.Positioned inventoryNode=inventoryLayout();
+ if(inventoryNode!=null){
+     c.save();c.clipRect(550,42,759,295);c.translate(COMBAT_X,COMBAT_Y);c.scale(COMBAT_SCALE,COMBAT_SCALE);
+     OriginalInterface w=inventoryNode.widget;
+     String[] slots=MobileHud.field(status,"Inventory ").split(",");
+     for(int i=0;i<w.width*w.height;i++){
+         int sx=inventoryNode.x+(i%w.width)*(32+w.invSpritePadX)+(i<20&&w.spritesX!=null?w.spritesX[i]:0);
+         int sy=inventoryNode.y+(i/w.width)*(32+w.invSpritePadY)+(i<20&&w.spritesY!=null?w.spritesY[i]:0);
+         MobileHud.Item item=MobileHud.slot(slots,i);if(item==null)continue;
+         Bitmap icon=itemIcon(item.id);if(icon!=null){p.setColor(Color.WHITE);c.drawBitmap(icon,null,new android.graphics.Rect(sx,sy,sx+32,sy+32),p);}
+     }
+     c.restore();
+ }
  if(originalSidebar()&&scene!=null){
      c.save();c.clipRect(550,42,759,295);
      c.translate(COMBAT_X,COMBAT_Y);c.scale(COMBAT_SCALE,COMBAT_SCALE);
