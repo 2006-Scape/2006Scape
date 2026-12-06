@@ -1317,6 +1317,41 @@ final class OriginalScene {
     int[] npcPortrait(int id,int size)throws IOException {return npcPortrait(id,size,-1,0);}
     int[] npcPortrait(int id,int size,int sequence,int elapsed)throws IOException {return dialoguePortrait(id,null,size,sequence,elapsed);}
     int[] playerPortrait(PlayerAppearance appearance,int size,int sequence,int elapsed)throws IOException {return dialoguePortrait(-1,appearance,size,sequence,elapsed);}
+    int[] creationPreview(int[] values,int size,int yaw)throws IOException {
+        synchronized(OriginalScene.class) {
+            if(active!=this||pixels==null)return null;
+            try(RandomAccessFile data=open("dat");RandomAccessFile index=open("idx1")){
+                models=new Decompressor(data,index,2);
+                java.util.List<Model> parts=new java.util.ArrayList<>();
+                for(int i=1;i<=7;i++){
+                    int id=values[i];if(id<0)continue;
+                    if(id>=IDK.cache.length)return null;
+                    IDK kit=IDK.cache[id];if(!kit.method537())return null;
+                    Model part=kit.method538();if(part!=null)parts.add(part);
+                }
+                if(parts.isEmpty())return null;
+                Model model=new Model(parts.size(),parts.toArray(new Model[0]));
+                for(int i=0;i<5;i++){
+                    int color=values[8+i];
+                    if(color>0&&color<BODY_COLORS[i].length){
+                        model.method476(BODY_COLORS[i][0],BODY_COLORS[i][color]);
+                        if(i==1)model.method476(HAIR_COLORS[0],HAIR_COLORS[color]);
+                    }
+                }
+                int minY=Integer.MAX_VALUE,maxY=Integer.MIN_VALUE;
+                for(int i=0;i<model.anInt1626;i++){minY=Math.min(minY,model.anIntArray1628[i]);maxY=Math.max(maxY,model.anIntArray1628[i]);}
+                if(model.anInt1626==0)return null;
+                int[] image=new int[size*size];
+                DrawingArea.initDrawingArea(size,size,image);Texture.method365(size,size);
+                model.method479(64,850,-30,-50,-30,true);
+                model.method482(0,yaw,0,0,-(minY+maxY)/2,Math.max(100,(maxY-minY)*640/size));
+                for(int i=0;i<image.length;i++)if(image[i]!=0)image[i]|=0xff000000;
+                return image;
+            }catch(ModelReadException error){throw (IOException)error.getCause();}
+            finally{models=null;DrawingArea.initDrawingArea(viewportHeight,viewportWidth,pixels);Texture.method365(viewportWidth,viewportHeight);}
+        }
+    }
+
     private int[] dialoguePortrait(int id,PlayerAppearance appearance,int size,int sequence,int elapsed)throws IOException {
         synchronized(OriginalScene.class) {
             if(active!=this||pixels==null)return null;
