@@ -352,7 +352,7 @@ public class MainActivity extends Activity {
      if(option==2)return 39;
      String action=actor==null||actor.widgets==null?"":actor.widgets.playerOptions.getOrDefault(3,"");
      return action.equalsIgnoreCase("Attack")?(selectedSpell==0?73:249):action.equalsIgnoreCase("Challenge")?128:0;
- case LiveWorld.LOOT:return 236;
+ case LiveWorld.LOOT:return option==2?236:0;
  default:return 0;
  }
  }
