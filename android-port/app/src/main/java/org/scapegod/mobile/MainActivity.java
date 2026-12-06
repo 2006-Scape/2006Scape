@@ -368,6 +368,8 @@ public class MainActivity extends Activity {
  java.util.List<String> labels=new java.util.ArrayList<>();
  java.util.List<Runnable> commands=new java.util.ArrayList<>();
  java.util.Set<String> keys=new java.util.HashSet<>();
+ java.util.List<String> examineLabels=new java.util.ArrayList<>();
+ java.util.List<Runnable> examineCommands=new java.util.ArrayList<>();
  java.util.List<String> deferredLabels=new java.util.ArrayList<>();
  java.util.List<Runnable> deferredCommands=new java.util.ArrayList<>();
  for(OriginalScene.Target target:targets){
@@ -379,6 +381,9 @@ public class MainActivity extends Activity {
  }
  name=(target.kind==LiveWorld.NPC?"@yel@":target.kind==LiveWorld.OBJECT?"@cya@":target.kind==LiveWorld.LOOT?"@lre@":"@whi@")+name;
  if(selectedSpell!=0){int cast=spellTargetOpcode(target);if(cast!=0){labels.add("Cast on "+name);commands.add(()->sendWorld(target,cast));}continue;}
+ if(selectedItemSlot<0&&target.description!=null&&!target.description.isEmpty()){
+     examineLabels.add("Examine "+name);examineCommands.add(()->{chatHistory.addLast(target.description);while(chatHistory.size()>100)chatHistory.removeFirst();render();});
+ }
  java.util.List<Integer> options=orderedWorldOptions(target);
  for(int i=0;i<target.actions.length;i++)if(deferredAttack(target,i))options.add(i);
  for(int i:options){
@@ -397,6 +402,7 @@ public class MainActivity extends Activity {
  }
  if(tile!=null){labels.add("Walk here");commands.add(()->setDestination(tile,x,y));}
  labels.addAll(deferredLabels);commands.addAll(deferredCommands);
+ labels.addAll(examineLabels);commands.addAll(examineCommands);
  if(labels.isEmpty())return;
  if(MobileHud.MENU_HEADER+(labels.size()+1)*MobileHud.MENU_ROW>GameSurface.WORLD_HEIGHT){
      new AlertDialog.Builder(this).setTitle("World actions").setItems(labels.stream().map(label->label.replaceAll("@[a-zA-Z0-9]{3}@","")).toArray(String[]::new),(dialog,index)->{if(inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(index).run();}).setNegativeButton("Cancel",null).show();return;
