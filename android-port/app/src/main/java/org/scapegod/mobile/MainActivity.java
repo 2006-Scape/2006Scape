@@ -203,7 +203,16 @@ public class MainActivity extends Activity {
  }catch(Exception error){android.util.Log.w("Scapegod","Scene picking failed",error);}
  });
  }
+ private int spellTargetOpcode(OriginalScene.Target target){
+     OriginalInterface[] cache=OriginalInterface.interfaceCache;
+     if(selectedSpell<=0||cache==null||selectedSpell>=cache.length||cache[selectedSpell]==null)return 0;
+     int mask=cache[selectedSpell].spellUsableOn;
+     if(target.kind==LiveWorld.NPC&&(mask&2)!=0)return 131;
+     if(target.kind==LiveWorld.PLAYER&&(mask&8)!=0)return 249;
+     return 0;
+ }
  private boolean chooseWorldAction(OriginalScene.Target target){
+ if(selectedSpell!=0){int opcode=spellTargetOpcode(target);if(opcode!=0){sendWorld(target,opcode);return true;}return false;}
  for(int i=0;i<target.actions.length;i++){
  String label=target.actions[i];
  int opcode=worldOpcode(target,i);
@@ -212,6 +221,7 @@ public class MainActivity extends Activity {
  return false;
  }
  private int worldOpcode(OriginalScene.Target target,int option){
+ if(selectedSpell!=0)return 0;
  switch(target.kind){
  case LiveWorld.OBJECT:return option<WorldAction.OBJECT_OPTIONS.length?WorldAction.OBJECT_OPTIONS[option]:0;
  case LiveWorld.NPC:
@@ -239,6 +249,7 @@ public class MainActivity extends Activity {
  for(OriginalScene.Target target:targets){
  if(!keys.add(target.kind+":"+target.id+":"+target.x+":"+target.y))continue;
  String name=target.kind==LiveWorld.LOOT?itemInfo(target.id).name:target.name;
+ if(selectedSpell!=0){int cast=spellTargetOpcode(target);if(cast!=0){labels.add("Cast on "+name);commands.add(()->sendWorld(target,cast));}continue;}
  for(int i=0;i<target.actions.length;i++){
  int opcode=worldOpcode(target,i);
  if(target.actions[i]!=null&&opcode!=0){
