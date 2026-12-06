@@ -235,5 +235,5 @@ public final class Background extends DrawingArea {
 	public int anInt1454;
 	public int anInt1455;
 	public int anInt1456;
-	private int anInt1457;
+	int anInt1457;
 }
