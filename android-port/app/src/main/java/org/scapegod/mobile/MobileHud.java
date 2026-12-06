@@ -60,7 +60,7 @@ final class MobileHud {
                 map(canvas, minimap, overhead, field(status, "HP "), movement);
                 break;
             case SKILLS:
-                skills(canvas, field(status, "Levels ").split(","), assets);
+                if(options==null||options.length>0)skills(canvas, field(status, "Levels ").split(","), assets);
                 break;
             case INVENTORY:
                 if(options!=null)inventory(canvas, field(status, "Inventory ").split(","));
