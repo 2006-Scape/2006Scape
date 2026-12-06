@@ -111,6 +111,8 @@ final class MobileHud {
     private StreamLoader sidebarArchive;
     private Bitmap sidebarBackground, tabHighlight, tabTop, tabBottom, compass, mapBackground;
     private int cameraYaw;
+    private String auxiliaryTitle;
+    void setAuxiliaryTitle(String title){auxiliaryTitle=title;}
     private String prayerPoints="—", runEnergy="—";
     void setPlayerStatus(String prayer,String energy){prayerPoints=prayer;runEnergy=energy;}
     void setCameraYaw(int yaw){cameraYaw=yaw&2047;}
@@ -141,7 +143,7 @@ final class MobileHud {
             paint.setColor(0xffffffff);
             canvas.drawBitmap(sidebarBackground,null,new android.graphics.Rect(550,42,759,295),paint);
         }
-        text(canvas,TITLES[tab.ordinal()],628,29,19,TEXT,Paint.Align.CENTER,true);
+        text(canvas,auxiliaryTitle==null?TITLES[tab.ordinal()]:auxiliaryTitle,628,29,19,TEXT,Paint.Align.CENTER,true);
         HudLayout.Box more=HudLayout.MORE;
         panel(canvas,more.x,more.y,more.width,more.height,7,0xff44392b,DARK,BRONZE);
         text(canvas,"More",735,27,13,TEXT,Paint.Align.CENTER,true);
@@ -168,7 +170,7 @@ final class MobileHud {
         }
         for (int i = 0; i < TABS.length; i++) {
             HudLayout.Box box = HudLayout.tab(i);
-            boolean active = i == tab.ordinal();
+            boolean active = auxiliaryTitle==null && i == tab.ordinal();
             Bitmap tabBackground=i<4?tabTop:tabBottom;
             if(tabBackground!=null){
                 paint.setColor(0xffffffff);
