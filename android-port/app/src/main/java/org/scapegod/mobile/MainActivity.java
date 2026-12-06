@@ -618,9 +618,9 @@ public class MainActivity extends Activity {
                  java.util.List<OriginalInterface.Positioned> layout=combatLayout();
                  for(int i=layout.size()-1;i>=0;i--){
                      OriginalInterface.Positioned node=layout.get(i);OriginalInterface w=node.widget;
-                     if(w.atActionType!=1&&w.atActionType!=4&&w.atActionType!=5)continue;
+                     if(w.atActionType!=1&&w.atActionType!=2&&w.atActionType!=4&&w.atActionType!=5)continue;
                      float left=COMBAT_X+node.x*COMBAT_SCALE,top=COMBAT_Y+node.y*COMBAT_SCALE;
-                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){worldAction.set(WorldAction.button(w.id));break;}
+                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){if(w.atActionType==2){selectedSpell=w.id;}else worldAction.set(WorldAction.button(w.id));break;}
                  }
                  return;
              }
@@ -662,7 +662,7 @@ public class MainActivity extends Activity {
      worldAction.set(new WorldAction(130,0,0,0,-1,0));
  }
 
- private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER;}
+ private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER||hudTab==HudLayout.Tab.MAGIC;}
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
      return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
