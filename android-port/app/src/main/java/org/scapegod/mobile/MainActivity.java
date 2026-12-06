@@ -778,10 +778,28 @@ public class MainActivity extends Activity {
  }
 
  private void spellDetails(Spellbook.Spell spell){
-     StringBuilder text=new StringBuilder("Magic level "+spell.level);
-     for(int i=0;i<spell.ingredients.length;i+=2)
-         text.append('\n').append(spell.ingredients[i+1]).append(" × ").append(itemInfo(spell.ingredients[i]).name);
-     new AlertDialog.Builder(this).setTitle(spell.name).setMessage(text)
+     android.widget.LinearLayout panel=new android.widget.LinearLayout(this);
+     panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+     panel.setPadding(24,12,24,12);
+     android.widget.TextView level=new android.widget.TextView(this);
+     level.setText("Magic level "+spell.level+(actor!=null&&actor.skills.length>6?" (current: "+actor.skills[6]+")":""));
+     panel.addView(level);
+     boolean known=actor!=null&&actor.widgets!=null&&actor.widgets.containers.containsKey(ServerUi.INVENTORY);
+     for(int i=0;i<spell.ingredients.length;i+=2){
+         int id=spell.ingredients[i],required=spell.ingredients[i+1],available=0;
+         if(known)for(ServerUi.Stack stack:actor.widgets.items(ServerUi.INVENTORY))if(stack!=null&&stack.id==id)available+=stack.quantity;
+         android.widget.LinearLayout row=new android.widget.LinearLayout(this);
+         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+         android.widget.ImageView image=new android.widget.ImageView(this);
+         Bitmap bitmap=itemIcon(id);
+         if(bitmap!=null)image.setImageBitmap(bitmap);
+         row.addView(image,new android.widget.LinearLayout.LayoutParams(48,48));
+         android.widget.TextView count=new android.widget.TextView(this);
+         count.setText(itemInfo(id).name+"  "+(known?available:"?")+" / "+required);
+         if(known)count.setTextColor(available>=required?0xff339933:0xffcc4444);
+         row.addView(count);panel.addView(row);
+     }
+     new AlertDialog.Builder(this).setTitle(spell.name).setView(panel)
          .setNegativeButton("Cancel",null).setPositiveButton(spell.teleport?"Teleport":"Select",(dialog,which)->{
              if(spell.teleport)worldAction.set(WorldAction.button(spell.id));
              else selectedSpell=spell.id;
