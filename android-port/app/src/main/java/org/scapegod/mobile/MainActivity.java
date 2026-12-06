@@ -937,15 +937,33 @@ public class MainActivity extends Activity {
          for(int i=0;i<values.length;i++)c.drawText(values[i]==null?"Awaiting server update":values[i],22,91+i*19,p);
      }
  }
+ // Fight Caves uses the server's own wave announcement and exact arena bounds.
+ java.util.regex.Matcher cavePosition=java.util.regex.Pattern.compile("Player (\\d+),(\\d+)").matcher(status);
+ if(cavePosition.find()){
+     int cx=Integer.parseInt(cavePosition.group(1)),cy=Integer.parseInt(cavePosition.group(2));
+     if(cx>=2360&&cx<=2445&&cy>=5045&&cy<=5125){
+         String wave="Awaiting wave announcement";
+         java.util.Iterator<String> history=chatHistory.descendingIterator();
+         while(history.hasNext()){
+             String msg=history.next().replaceAll("@[a-zA-Z0-9]{3}@","");
+             if(msg.startsWith("You are now on wave ")){wave=msg;break;}
+         }
+         p.setColor(0xe6221b12);c.drawRoundRect(12,52,280,104,7,7,p);
+         p.setTextAlign(Paint.Align.LEFT);p.setTypeface(Typeface.DEFAULT_BOLD);
+         p.setTextSize(15);p.setColor(0xffefca76);c.drawText("Fight Caves",22,72,p);
+         p.setTypeface(Typeface.DEFAULT);p.setTextSize(12);p.setColor(0xfff5ead4);
+         c.drawText(wave,22,91,p);
+     }
+ }
  // Castle Wars uses server-owned walkable interfaces, not a blocking dialog.
  if(actor!=null&&actor.widgets!=null&&actor.world!=null){
-     int overlay=interfaceId()==5596?5596:actor.widgets.walkable;
-     int[] ids=overlay==6673?new int[]{6570,6572,6664}:overlay==11146?new int[]{11147,11148,11155}:overlay==5596?new int[]{11935,11937,11938}:null;
+     int overlay=interfaceId()==5596||actor.widgets.walkable==11908?5596:actor.widgets.walkable;
+     int[] ids=overlay==6673?new int[]{6570,6572,6664}:overlay==11146?new int[]{11147,11148,11155}:overlay==5596?new int[]{11935,11937,11938}:overlay==4535?new int[]{4536}:null;
      if(ids!=null){
          p.setColor(0xe6221b12);c.drawRoundRect(12,52,280,143,7,7,p);
          p.setTextAlign(Paint.Align.LEFT);p.setTypeface(Typeface.DEFAULT_BOLD);
          p.setTextSize(15);p.setColor(0xffefca76);
-         c.drawText(overlay==6673?"Castle Wars - Waiting room":overlay==5596?"Fishing Trawler":"Castle Wars - Match",22,72,p);
+         c.drawText(overlay==6673?"Castle Wars - Waiting room":overlay==5596?"Fishing Trawler":overlay==4535?"Barrows":"Castle Wars - Match",22,72,p);
          p.setTypeface(Typeface.DEFAULT);p.setTextSize(12);p.setColor(0xfff5ead4);
          for(int i=0;i<ids.length;i++){
              String line=actor.world.labels.getOrDefault(ids[i],"");
