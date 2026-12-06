@@ -620,7 +620,7 @@ public class MainActivity extends Activity {
                      OriginalInterface.Positioned node=layout.get(i);OriginalInterface w=node.widget;
                      if(w.atActionType!=1&&w.atActionType!=2&&w.atActionType!=4&&w.atActionType!=5)continue;
                      float left=COMBAT_X+node.x*COMBAT_SCALE,top=COMBAT_Y+node.y*COMBAT_SCALE;
-                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){if(w.atActionType==2){selectedSpell=w.id;}else worldAction.set(WorldAction.button(w.id));break;}
+                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){if(w.atActionType==2){inspectOriginalSpell(w);}else worldAction.set(WorldAction.button(w.id));break;}
                  }
                  return;
              }
@@ -662,6 +662,26 @@ public class MainActivity extends Activity {
      worldAction.set(new WorldAction(130,0,0,0,-1,0));
  }
 
+ private void inspectOriginalSpell(OriginalInterface spell){
+     StringBuilder description=new StringBuilder();
+     if(spell.anInt230>=0){
+         for(OriginalInterface.Positioned node:OriginalInterface.layout(spell.anInt230,java.util.Collections.emptyMap(),java.util.Collections.emptyMap())){
+             OriginalInterface w=node.widget;
+             if(w.type!=4)continue;
+             String line=w.selected(this::setting,actor)&&w.enabledText!=null&&!w.enabledText.isEmpty()?w.enabledText:w.disabledText;
+             if(actor!=null&&actor.world!=null)line=actor.world.labels.getOrDefault(w.id,line);
+             if(line!=null&&!line.isEmpty())description.append(line.replaceAll("@[a-zA-Z0-9]{3}@","")).append('\n');
+         }
+     }
+     for(Spellbook.Spell entry:Spellbook.SPELLS)if(entry.id==spell.id){
+         spellDetails(entry);return;
+     }
+     String name=spell.spellName==null||spell.spellName.isEmpty()?spell.selectedActionName:spell.spellName;
+     new AlertDialog.Builder(this).setTitle(name==null?"Spell":name)
+         .setMessage(description.toString().trim())
+         .setNegativeButton("Cancel",null)
+         .setPositiveButton("Select",(dialog,which)->selectedSpell=spell.id).show();
+ }
  private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER||hudTab==HudLayout.Tab.MAGIC;}
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
