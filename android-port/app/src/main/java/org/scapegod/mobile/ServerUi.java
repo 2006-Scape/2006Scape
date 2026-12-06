@@ -149,6 +149,10 @@ final class ServerUi {
         snapshot=null;
     }
 
+    boolean validSlot(int widget,int slot){
+        Stack[] items=containers.get(widget);
+        return items!=null&&slot>=0&&slot<items.length;
+    }
     boolean contains(int widget,int slot,int id){
         Stack[] items=containers.get(widget);
         return items!=null&&slot>=0&&slot<items.length&&items[slot]!=null&&items[slot].id==id;
