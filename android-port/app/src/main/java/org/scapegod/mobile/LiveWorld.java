@@ -77,6 +77,7 @@ final class LiveWorld {
         final Map<Integer,Integer> settings;
         final Map<Integer,String> labels;
         final int objectRevision;
+        int localPlayerIndex=-1;
         Snapshot(List<Entity> entities, List<TileEntity> objects, List<TileEntity> items,
                  Map<Integer,Integer> settings, Map<Integer,String> labels, int objectRevision) {
             this.entities=entities; this.objects=objects; this.items=items;
@@ -97,8 +98,10 @@ final class LiveWorld {
         List<Entity> entities = new ArrayList<>(npcs.size() + players.size());
         entities.addAll(npcs.values());
         entities.addAll(players.values());
-        return new Snapshot(entities, new ArrayList<>(objects.values()), new ArrayList<>(items),
+        Snapshot result=new Snapshot(entities, new ArrayList<>(objects.values()), new ArrayList<>(items),
                 new LinkedHashMap<>(settings), new LinkedHashMap<>(labels), objectRevision);
+        result.localPlayerIndex=localIndex;
+        return result;
     }
 
     boolean contains(WorldAction action) {
