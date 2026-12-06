@@ -7,6 +7,7 @@ int[] anIntArray245,anIntArray212,children,childX,childY,inv,invStackSizes,sprit
 int[][] valueIndexArray;
 byte aByte254;
 String[] actions;
+String spriteDisabled,spriteEnabled;
 String disabledText,enabledText,selectedActionName,spellName,tooltip;
 static void unpack(StreamLoader streamLoader) {
 
@@ -136,11 +137,9 @@ static void unpack(StreamLoader streamLoader) {
 				rsInterface.anInt239 = stream.readDWord();
 			}
 			if (rsInterface.type == 5) {
-				String s = stream.readString();
-				
-				s = stream.readString();
-				
-			}
+                rsInterface.spriteDisabled=stream.readString();
+                rsInterface.spriteEnabled=stream.readString();
+            }
 			if (rsInterface.type == 6) {
 				int l = stream.readUnsignedByte();
 				if (l != 0) {
@@ -230,5 +229,21 @@ static void unpack(StreamLoader streamLoader) {
         if(w==null)return;
         if((w.atActionType==1||w.atActionType==4||w.atActionType==5)&&w.tooltip!=null&&!w.tooltip.isEmpty())result.add(w);
         if(w.children!=null)for(int child:w.children)collect(child,result,seen);
+    }
+    android.graphics.Bitmap sprite(StreamLoader media,boolean enabled){
+        String ref=enabled?spriteEnabled:spriteDisabled;
+        if(ref==null||ref.isEmpty()||media==null)return null;
+        int comma=ref.lastIndexOf(',');
+        if(comma<1)return null;
+        try{
+            Background bg=new Background(media,ref.substring(0,comma),Integer.parseInt(ref.substring(comma+1)));
+            bg.method357();
+            int[] pixels=new int[bg.anInt1452*bg.anInt1453];
+            for(int i=0;i<pixels.length;i++){
+                int index=bg.aByteArray1450[i]&255;
+                if(index!=0)pixels[i]=0xff000000|bg.anIntArray1451[index];
+            }
+            return android.graphics.Bitmap.createBitmap(pixels,bg.anInt1452,bg.anInt1453,android.graphics.Bitmap.Config.ARGB_8888);
+        }catch(RuntimeException ex){return null;}
     }
 }
