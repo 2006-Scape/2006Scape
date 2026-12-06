@@ -108,6 +108,7 @@ final class OriginalScene {
     private int localMovementAngle, localFacingAngle;
     private int localRotation = -1, localRotationTick;
     private int actionLoops;
+    private int lastRepeatRevision;
     private PlayerAppearance lastAppearance;
     private int lastActionRevision = -1;
     private int actionDelayUntil;
@@ -326,6 +327,10 @@ final class OriginalScene {
                 actionFinished = false;
                 sequenceId = -1;
             }
+            if (actor.local != null && actor.local.repeatRevision != lastRepeatRevision) {
+                lastRepeatRevision = actor.local.repeatRevision;
+                actionLoops = 0;
+            }
             useAction = !actionFinished && tick >= actionDelayUntil && actor.animation >= 0
                     && actor.animation < Animation.anims.length;
         }
@@ -474,8 +479,13 @@ final class OriginalScene {
 
     // Original Game.method101 action frame advancement and loop-back, evaluated from elapsed ticks.
     static int actionFrameAt(int animation, int elapsed) {
-        if (animation < 0 || animation >= Animation.anims.length || elapsed < 0) return -1;
+        return actionFrameAt(animation, elapsed, -1);
+    }
+
+    static int actionFrameAt(int animation, int elapsed, int resetElapsed) {
+        if (Animation.anims == null || animation < 0 || animation >= Animation.anims.length || elapsed < 0) return -1;
         Animation sequence = Animation.anims[animation];
+        if (sequence == null || sequence.anInt352 <= 0) return -1;
         int frame = 0, loops = 0;
         long cycle = (long) elapsed + 1;
         while (cycle > Math.max(1, sequence.method258(frame))) {
@@ -483,7 +493,7 @@ final class OriginalScene {
             frame++;
             if (frame >= sequence.anInt352) {
                 frame -= sequence.anInt356;
-                loops++;
+                if ((long) elapsed + 1 - cycle > resetElapsed) loops++;
                 if (loops >= sequence.anInt362 || frame < 0 || frame >= sequence.anInt352) return -1;
             }
         }
@@ -505,7 +515,7 @@ final class OriginalScene {
 
     private Model remoteModel(LiveWorld.Entity entity,EntityDef npc,Motion state) {
         int elapsed=tick-state.actionStart;
-        int action=actionFrameAt(entity.animation,elapsed);
+        int action=actionFrameAt(entity.animation,elapsed,entity.repeatResetElapsed);
         if(npc!=null) {
             int movement=frameAt(entity.motion==0? npc.anInt77:npc.anInt67,tick-state.motionStart,true);
             // Original NPC.method450: blend movement only when it is not the idle sequence.
