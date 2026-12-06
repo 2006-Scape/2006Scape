@@ -135,7 +135,7 @@ final class OriginalScene {
         final String name;
         int prayerIcon=-1,skullIcon=-1,hitType;
         String overheadText="";
-        int overheadColor,overheadEffect,overheadAge;
+        int overheadColor,overheadEffect,overheadAge,speechX,speechY;
         int[] hitAmounts=new int[4],hitTypes=new int[4];
         long[] hitExpiry=new long[4];
         long healthUntil;
@@ -151,7 +151,7 @@ final class OriginalScene {
     private static final class Motion {
         int animationRevision=-1,hitRevision,actionStart,hitStart=-10000,motionStart,state,lastSeen;
         int graphicRevision,graphicStart;
-        int overheadRevision,overheadStart=-10000;
+        int overheadRevision,overheadStart=-10000,modelHeight;
         int fromX,fromY,toX,toY,moveStart,moveDuration;
         final java.util.ArrayDeque<int[]> path=new java.util.ArrayDeque<>();
         int pathRevision,pathTick,actionPathSteps,movementBacklog;
@@ -1047,7 +1047,7 @@ final class OriginalScene {
             orientation = state.rotation;
             world.method285(plane,orientation,groundHeight(x,y,plane),-1,y,
                     (size-1)*64+60,x,new Animable() {
-                        @Override public Model getRotatedModel() {return attachGraphic(remoteModel(entity,npc,state),entity,state);}
+                        @Override public Model getRotatedModel() {Model model=remoteModel(entity,npc,state);if(model!=null)state.modelHeight=model.modelHeight;return attachGraphic(model,entity,state);}
                     },false);
         }
         java.util.HashSet<Long> occupied=new java.util.HashSet<>();
@@ -1104,7 +1104,9 @@ final class OriginalScene {
         target.hitType=entity.hitType;
         target.hitAmounts=entity.hitArray.clone();target.hitTypes=entity.hitMarkTypes.clone();
         target.hitExpiry=entity.hitsLoopCycle.clone();target.healthUntil=entity.healthUntil;
-        if(tick-state.overheadStart<150){target.overheadText=entity.overheadText;target.overheadColor=entity.overheadColor;target.overheadEffect=entity.overheadEffect;target.overheadAge=Math.max(0,tick-state.overheadStart);}
+        int[] speechPoint=state.modelHeight>0?project(x,y,groundHeight(x,y,plane)-state.modelHeight,viewportWidth,viewportHeight):null;
+        target.speechX=speechPoint==null?target.screenX:speechPoint[0];target.speechY=speechPoint==null?target.screenY-54:speechPoint[1];
+        if(tick-state.overheadStart<(entity.kind==LiveWorld.NPC?100:150)){target.overheadText=entity.overheadText;target.overheadColor=entity.overheadColor;target.overheadEffect=entity.overheadEffect;target.overheadAge=Math.max(0,tick-state.overheadStart);}
         if(entity.appearance!=null){
             target.prayerIcon=entity.appearance.prayerIcon;
             target.skullIcon=entity.appearance.skullIcon;
