@@ -192,6 +192,27 @@ final class ServerPanels {
         for(int widget:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK})for(ServerUi.Stack item:snapshot.items(widget))signature.append(item==null?"-":item.id+":"+item.quantity).append(';');
         if(signature.toString().equals(bankSignature))return;
         bankSignature=signature.toString();bankContent.removeAllViews();
+        if(media!=null&&media.get()!=null){
+            java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(ServerUi.BANK,java.util.Collections.emptyMap(),java.util.Collections.emptyMap());
+            android.graphics.Bitmap background=android.graphics.Bitmap.createBitmap(512,334,android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas=new android.graphics.Canvas(background);
+            android.graphics.Paint paint=new android.graphics.Paint();
+            boolean drawn=false;
+            for(OriginalInterface.Positioned node:nodes){
+                OriginalInterface w=node.widget;
+                if(w.type==5&&w.atActionType==0){
+                    android.graphics.Bitmap sprite=w.cachedSprite(media.get(),false);
+                    if(sprite!=null){canvas.drawBitmap(sprite,node.x,node.y,paint);drawn=true;}
+                }else if(w.type==3&&w.atActionType==0){
+                    paint.setColor(0xff000000|w.textColor);
+                    paint.setStyle(w.aBoolean227?android.graphics.Paint.Style.FILL:android.graphics.Paint.Style.STROKE);
+                    canvas.drawRect(node.x,node.y,node.x+w.width,node.y+w.height,paint);
+                    paint.setStyle(android.graphics.Paint.Style.FILL);drawn=true;
+                }
+            }
+            if(drawn)bankContent.setBackground(new android.graphics.drawable.BitmapDrawable(activity.getResources(),background));
+        }
+
         for(int widget:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK}){
             android.widget.TextView heading=new android.widget.TextView(activity);
             heading.setText(widget==ServerUi.BANK_ITEMS?"Bank":"Inventory");bankContent.addView(heading);
@@ -246,6 +267,15 @@ final class ServerPanels {
         for(int i=0;i<2;i++){
             final int button=i==0?21011:21010;
             android.widget.Button mode=new android.widget.Button(activity);mode.setText(i==0?"Withdraw as items":"Withdraw as notes");
+            if(media!=null&&media.get()!=null){
+                int raw=(button/1000)*256+button%1000;
+                OriginalInterface[] cache=OriginalInterface.interfaceCache;
+                OriginalInterface w=raw<cache.length?cache[raw]:null;
+                if(w!=null){
+                    android.graphics.Bitmap sprite=w.cachedSprite(media.get(),false);
+                    if(sprite!=null)mode.setBackground(new android.graphics.drawable.BitmapDrawable(activity.getResources(),sprite));
+                }
+            }
             mode.setOnClickListener(v->send.accept(PanelAction.button(panel,button)));bankContent.addView(mode);
         }
     }
