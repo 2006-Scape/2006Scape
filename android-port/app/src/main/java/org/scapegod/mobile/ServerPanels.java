@@ -294,7 +294,7 @@ final class ServerPanels {
         int slot=bankMenuSlot;bankMenuSlot=-1;
         if(menuHud!=null&&x>=bankMenuX()&&x<bankMenuX()+menuHud.menuWidth(bankMenuLabels())&&y>=55+MobileHud.MENU_HEADER&&y<55+MobileHud.MENU_HEADER+5*MobileHud.MENU_ROW){
             int choice=(y-55-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;ServerUi.Stack[] items=snapshot.items(bankMenuWidget);
-            if(slot<items.length&&items[slot]!=null&&items[slot].id==bankMenuId)send.accept(PanelAction.item(new int[]{145,117,43,129,135}[choice],panel,bankMenuWidget,slot,bankMenuId));
+            if(ServerUi.available(panel,bankMenuWidget)&&slot>=0&&slot<items.length&&items[slot]!=null&&items[slot].id==bankMenuId)send.accept(PanelAction.item(new int[]{145,117,43,129,135}[choice],panel,bankMenuWidget,slot,bankMenuId));
         }return true;
     }
     private int bankDragSlot=-1,bankDragId;
@@ -319,8 +319,8 @@ final class ServerPanels {
         int from=bankDragSlot;bankDragSlot=-1;int to=bankSlotAt(x,y);
         if(from<0||to<0||from==to)return;
         ServerUi.Stack[] items=snapshot.items(ServerUi.BANK_ITEMS);
-        if(from>=items.length||to>=items.length||items[from]==null||items[from].id!=bankDragId)return;
-        send.accept(PanelAction.rearrange(from,bankDragId,to,bankInsert&&items[to]!=null));
+        if(from>=items.length||items[from]==null||items[from].id!=bankDragId)return;
+        send.accept(PanelAction.rearrange(from,bankDragId,to,bankInsert&&to<items.length&&items[to]!=null));
     }
     boolean bankTap(int x,int y){
         if(panel!=ServerUi.BANK||snapshot==null||!viewportBank()||dialog!=null)return false;
@@ -366,7 +366,7 @@ final class ServerPanels {
         if(dialog!=null)dialog.dismiss();
         dialog=null;
         adapter=null;
-        bankContent=null;bankSignature="";bankMenuSlot=-1;bankScroll=0;
+        bankContent=null;bankSignature="";bankMenuSlot=-1;bankDragSlot=-1;bankScroll=0;
         previous=new ArrayList<>();
     }
 
