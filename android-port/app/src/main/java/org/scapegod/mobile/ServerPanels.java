@@ -17,6 +17,10 @@ final class ServerPanels {
     private final IntFunction<String> itemName;
     private final Consumer<PanelAction> send;
     private final Runnable close;
+    private java.util.function.IntFunction<android.graphics.Bitmap> itemIcon;
+    void setItemIcon(java.util.function.IntFunction<android.graphics.Bitmap> icons){itemIcon=icons;}
+    private android.widget.LinearLayout bankContent;
+    private String bankSignature="";
     private AlertDialog dialog;
     private int panel=-1,amountRevision;
     private ServerUi.Snapshot snapshot;
@@ -43,6 +47,7 @@ final class ServerPanels {
                 open();
             }
             if(adapter!=null)rows();
+            if(bankContent!=null)bankRows();
         }
         if(incoming.amountRevision!=amountRevision){
             amountRevision=incoming.amountRevision;
@@ -57,6 +62,12 @@ final class ServerPanels {
     }
 
     private void open(){
+        if(panel==ServerUi.BANK&&OriginalInterface.interfaceCache!=null){
+            bankContent=new android.widget.LinearLayout(activity);bankContent.setOrientation(1);
+            android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(bankContent);
+            dialog=new AlertDialog.Builder(activity).setTitle(title()).setView(scroll).setNegativeButton("Close",(w,i)->close.run()).setOnCancelListener(w->close.run()).create();
+            bankSignature="";bankRows();dialog.show();return;
+        }
         adapter=new ArrayAdapter<>(activity,android.R.layout.simple_list_item_1,new ArrayList<>());
         dialog=new AlertDialog.Builder(activity).setTitle(title())
                 .setSingleChoiceItems(adapter,-1,(window,index)->{
@@ -71,6 +82,7 @@ final class ServerPanels {
         if(dialog!=null)dialog.dismiss();
         dialog=null;
         adapter=null;
+        bankContent=null;bankSignature="";
         previous=new ArrayList<>();
     }
 
@@ -168,6 +180,45 @@ final class ServerPanels {
             adapter.clear();
             adapter.addAll(current);
             adapter.notifyDataSetChanged();
+        }
+    }
+
+    private void bankRows(){
+        StringBuilder signature=new StringBuilder();
+        for(int widget:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK})for(ServerUi.Stack item:snapshot.items(widget))signature.append(item==null?"-":item.id+":"+item.quantity).append(';');
+        if(signature.toString().equals(bankSignature))return;
+        bankSignature=signature.toString();bankContent.removeAllViews();
+        for(int widget:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK}){
+            android.widget.TextView heading=new android.widget.TextView(activity);
+            heading.setText(widget==ServerUi.BANK_ITEMS?"Bank":"Inventory");bankContent.addView(heading);
+            OriginalInterface[] cache=OriginalInterface.interfaceCache;
+            OriginalInterface def=widget<cache.length?cache[widget]:null;
+            int columns=def!=null&&def.width>0?def.width:4;
+            android.widget.GridLayout grid=new android.widget.GridLayout(activity);grid.setColumnCount(columns);
+            ServerUi.Stack[] stock=snapshot.items(widget);
+            int count=def!=null?Math.max(stock.length,def.width*def.height):stock.length;
+            for(int i=0;i<count;i++){
+                final int slot=i;final ServerUi.Stack item=i<stock.length?stock[i]:null;
+                android.widget.FrameLayout cell=new android.widget.FrameLayout(activity);
+                int size=(int)(36*activity.getResources().getDisplayMetrics().density);
+                grid.addView(cell,new android.view.ViewGroup.LayoutParams(size,size));
+                if(item==null)continue;
+                android.widget.ImageView image=new android.widget.ImageView(activity);
+                if(itemIcon!=null)image.setImageBitmap(itemIcon.apply(item.id));
+                cell.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-1));
+                if(item.quantity!=1){
+                    android.widget.TextView amount=new android.widget.TextView(activity);amount.setTextColor(0xffffff00);amount.setTextSize(10);
+                    amount.setText(item.quantity<100000?Integer.toString(item.quantity):item.quantity<10000000?item.quantity/1000+"K":item.quantity/1000000+"M");
+                    cell.addView(amount);
+                }
+                cell.setContentDescription(itemName.apply(item.id));cell.setOnClickListener(v->itemMenu(widget,slot,item));
+            }
+            bankContent.addView(grid);
+        }
+        for(int i=0;i<2;i++){
+            final int button=i==0?21011:21010;
+            android.widget.Button mode=new android.widget.Button(activity);mode.setText(i==0?"Withdraw as items":"Withdraw as notes");
+            mode.setOnClickListener(v->send.accept(PanelAction.button(panel,button)));bankContent.addView(mode);
         }
     }
 
