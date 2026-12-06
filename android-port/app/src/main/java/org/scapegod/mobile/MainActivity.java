@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
  private void tutorialDialog(){
      int id=chatId();
      String[] lines=chatLines();
+     if(actor!=null&&actor.widgets!=null&&OriginalInterface.interfaceCache!=null&&id>=0&&id<OriginalInterface.interfaceCache.length&&OriginalInterface.interfaceCache[id]!=null&&scene!=null&&scene.interfaceMedia()!=null&&showCachedDialogue(id,lines))return;
      if(DialogueProtocol.hasOptions(id)){
          int[] fields=DialogueProtocol.textFields(id);
          if(lines.length==fields.length)new AlertDialog.Builder(this).setTitle("Choose a response")
@@ -117,6 +118,49 @@ public class MainActivity extends Activity {
              .setPositiveButton("Continue",(dialog,choice)->action.set(new int[]{id,0}))
              .setNegativeButton("Close",null).show();
      }
+ }
+
+ private boolean showCachedDialogue(int id,String[] lines){
+     java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(id,actor.widgets.offsets,actor.widgets.verticalOffsets);
+     int[] fields=DialogueProtocol.textFields(id);
+     if(nodes.isEmpty()||fields.length!=lines.length)return false;
+     OriginalInterface root=OriginalInterface.interfaceCache[id];
+     int width=Math.max(1,root.width),height=Math.max(1,root.height);
+     if(width>1000||height>500)return false;
+     android.widget.FrameLayout panel=new android.widget.FrameLayout(this);
+     float scale=Math.min(getResources().getDisplayMetrics().density,(getResources().getDisplayMetrics().widthPixels-48f)/width);
+     panel.setMinimumWidth(Math.round(width*scale));panel.setMinimumHeight(Math.round(height*scale));
+     AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Close",null).create();
+     boolean options=DialogueProtocol.hasOptions(id);
+     int choices=0;
+     for(OriginalInterface.Positioned node:nodes){
+         OriginalInterface w=node.widget;
+         int index=-1;for(int j=0;j<fields.length;j++)if(fields[j]==w.id)index=j;
+         android.view.View view=null;
+         if(w.type==5){
+             Bitmap sprite=w.cachedSprite(scene.interfaceMedia(),false);
+             if(sprite!=null){ImageView image=new ImageView(this);image.setImageBitmap(sprite);image.setScaleType(ImageView.ScaleType.FIT_XY);view=image;}
+         }else if(w.type==4){
+             TextView text=new TextView(this);
+             String label=index>=0?lines[index]:w.disabledText;
+             if(label==null||label.isEmpty())continue;
+             text.setText(label.replaceAll("@[a-zA-Z0-9]{3}@",""));text.setTextColor(0xff000000|w.textColor);
+             text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,12*scale);text.setIncludeFontPadding(false);
+             if(w.aBoolean223)text.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+             view=text;
+             if(options&&index>=0){final int component=fields[index];text.setOnClickListener(v->{action.set(new int[]{id,component});dialog.dismiss();});choices++;}
+         }else if(w.type==6&&portraitNpc()>=0){
+             ImageView head=new ImageView(this);view=head;final int npc=portraitNpc();
+             rendering.execute(()->{try{int[] pixels=scene.npcPortrait(npc,80);if(pixels!=null){Bitmap portrait=Bitmap.createBitmap(pixels,80,80,Bitmap.Config.ARGB_8888);runOnUiThread(()->head.setImageBitmap(portrait));}}catch(Exception error){android.util.Log.d("Scapegod","Dialogue portrait unavailable",error);}});
+         }
+         if(view!=null){
+             android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(Math.max(1,Math.round(w.width*scale)),Math.max(1,Math.round(w.height*scale)));
+             lp.leftMargin=Math.round(node.x*scale);lp.topMargin=Math.round(node.y*scale);panel.addView(view,lp);
+         }
+     }
+     if(options&&choices!=fields.length)return false;
+     if(!options)dialog.setButton(AlertDialog.BUTTON_POSITIVE,"Continue",(d,which)->action.set(new int[]{id,0}));
+     dialog.show();return true;
  }
 
  private void appearanceDialog(){
