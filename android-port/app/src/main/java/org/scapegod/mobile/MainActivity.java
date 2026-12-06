@@ -664,7 +664,7 @@ public class MainActivity extends Activity {
 
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
-     return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(0,-1));
+     return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(0,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
  }
  private static final float COMBAT_SCALE=0.94f;
  private static final int COMBAT_X=557,COMBAT_Y=42;
