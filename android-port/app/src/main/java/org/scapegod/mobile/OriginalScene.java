@@ -23,6 +23,8 @@ final class OriginalScene {
     private final Map<Integer,Background> mapSprites=new HashMap<>();
     private StreamLoader minimapArchive;
     private Background destinationFlag;
+    private final Background[] clickCrosses=new Background[8];
+    private int crossX,crossY,crossTick=-10000,crossType;
     private int destinationX,destinationY,destinationPlane=-1;
     static void markDestination(int x,int y,int plane){
         synchronized(OriginalScene.class){
@@ -247,6 +249,8 @@ final class OriginalScene {
             minimapArchive=archive(index,4);
             try{destinationFlag=new Background(minimapArchive,"mapmarker",0);}catch(RuntimeException unavailable){destinationFlag=null;}
             destinationPlane=-1;
+            for(int i=0;i<8;i++){try{clickCrosses[i]=new Background(minimapArchive,"cross",i);}catch(RuntimeException unavailable){clickCrosses[i]=null;}}
+            crossType=0;
             mapSprites.clear();
             ObjectDef.unpackConfig(config);
             IDK.unpackConfig(config);
@@ -1303,6 +1307,7 @@ final class OriginalScene {
             // Keep overlay projection aligned with the actual rendered camera, including picking passes.
             viewYaw=yaw;viewPitch=pitch;
             if (pickX >= 0) {
+                if(WorldController.anInt470>=0){crossX=pickX;crossY=pickY;crossTick=tick;crossType=1;}
                 return WorldController.anInt470 < 0 ? null
                         : new int[]{baseX + WorldController.anInt470, baseY + WorldController.anInt471, plane};
             }
@@ -1311,6 +1316,17 @@ final class OriginalScene {
             for (int i = 0; i < framePixels.length; i++) {
                 framePixels[i] |= 0xff000000;
             }
+            int age=tick-crossTick;
+            if(crossType!=0&&age>=0&&age<20){
+                Background cross=clickCrosses[(crossType-1)*4+age/5];
+                if(cross!=null){
+                    int left=crossX-8+cross.anInt1454,top=crossY-8+cross.anInt1455;
+                    for(int row=0;row<cross.anInt1453;row++)for(int col=0;col<cross.anInt1452;col++){
+                        int px=left+col,py=top+row,index=cross.aByteArray1450[row*cross.anInt1452+col]&255;
+                        if(index!=0&&px>=0&&py>=0&&px<width&&py<height)framePixels[py*width+px]=0xff000000|cross.anIntArray1451[index];
+                    }
+                }
+            }else crossType=0;
             return framePixels;
         } catch (ModelReadException error) {
             throw (IOException) error.getCause();
