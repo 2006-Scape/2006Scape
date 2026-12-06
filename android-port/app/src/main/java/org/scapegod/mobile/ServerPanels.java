@@ -772,7 +772,11 @@ final class ServerPanels {
                 .setNegativeButton("Cancel",null).show();
     }
 
+    private java.util.function.IntConsumer amountEntry;
+    void setAmountEntry(java.util.function.IntConsumer entry){amountEntry=entry;}
+    boolean submitAmount(int id,int number){if(panel!=id||number<=0)return false;send.accept(PanelAction.amount(id,number));return true;}
     private void promptAmount(int id){
+        if(dialog==null&&amountEntry!=null){amountEntry.accept(id);return;}
         EditText amount=new EditText(activity);
         amount.setInputType(InputType.TYPE_CLASS_NUMBER);
         amount.setSingleLine();
