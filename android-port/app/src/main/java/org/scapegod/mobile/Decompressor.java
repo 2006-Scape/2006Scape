@@ -17,7 +17,8 @@ final class Decompressor {
 
 	public synchronized byte[] decompress(int i) {
 		try {
-			seekTo(indexFile, i * 6);
+			if (i < 0 || i > 65535 || i * 6L + 6 > indexFile.length()) return null;
+			seekTo(indexFile, i * 6L);
 			int l;
 			for (int j = 0; j < 6; j += l) {
 				l = indexFile.read(buffer, j, 6 - j);
@@ -39,7 +40,7 @@ final class Decompressor {
 				if (j1 == 0) {
 					return null;
 				}
-				seekTo(dataFile, j1 * 520);
+				seekTo(dataFile, j1 * 520L);
 				int k = 0;
 				int i2 = i1 - k1;
 				if (i2 > 512) {
@@ -76,16 +77,9 @@ final class Decompressor {
 		}
 	}
 
-	private synchronized void seekTo(RandomAccessFile randomaccessfile, int j) throws IOException {
-		if (j < 0 || j > 0x3c00000) {
-			System.out.println("Badseek - pos:" + j + " len:" + randomaccessfile.length());
-			j = 0x3c00000;
-			try {
-				Thread.sleep(1000L);
-			} catch (Exception _ex) {
-			}
-		}
-		randomaccessfile.seek(j);
+	private synchronized void seekTo(RandomAccessFile file, long position) throws IOException {
+		if (position < 0 || position > file.length()) throw new IOException("Invalid cache offset: " + position);
+		file.seek(position);
 	}
 
 	private final byte[] buffer = new byte[520];
