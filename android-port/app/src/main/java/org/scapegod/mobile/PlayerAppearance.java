@@ -8,6 +8,7 @@ final class PlayerAppearance {
     final int[] parts = new int[12];
     final int[] colors = new int[5];
     final int stand;
+    final int standTurn, turnAround, turnRight, turnLeft;
     final int walk;
     final int run;
 
@@ -31,11 +32,11 @@ final class PlayerAppearance {
             colors[i] = stream.readUnsignedByte();
         }
         stand = stream.readUnsignedWord();
-        stream.readUnsignedWord(); // Standing turn.
+        standTurn = stream.readUnsignedWord();
         walk = stream.readUnsignedWord();
-        stream.readUnsignedWord(); // Turn around.
-        stream.readUnsignedWord(); // Turn right.
-        stream.readUnsignedWord(); // Turn left.
+        turnAround = stream.readUnsignedWord();
+        turnRight = stream.readUnsignedWord();
+        turnLeft = stream.readUnsignedWord();
         run = stream.readUnsignedWord();
         npcId = morph;
         long encoded = data.length - stream.currentOffset >= 8 ? stream.readQWord() : 0;
