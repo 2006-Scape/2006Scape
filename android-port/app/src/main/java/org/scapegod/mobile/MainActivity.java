@@ -484,6 +484,13 @@ public class MainActivity extends Activity {
          return false;
      }
 
+     @Override public void sidebarDrop(int x,int y,int toX,int toY){
+         if(!inWorld()||worldBlocked()||dialogueOpen()||menuLabels!=null||hudTab!=HudLayout.Tab.INVENTORY||selectedItemSlot>=0||selectedSpell!=0)return;
+         int from=inventorySlot(x,y),to=inventorySlot(toX,toY);
+         if(from<0||to<0||from==to)return;
+         MobileHud.Item item=MobileHud.slot(MobileHud.field(status,"Inventory ").split(","),from);
+         if(item!=null)panelAction.set(PanelAction.inventorySwap(from,item.id,to));
+     }
      @Override public void drag(float dx,float dy) {
          if(inWorld()&&!overhead&&menuLabels==null){
              cameraYaw=(cameraYaw+Math.round(dx*1024*sensitivity))&2047;
