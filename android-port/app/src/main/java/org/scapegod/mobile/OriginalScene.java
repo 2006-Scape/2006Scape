@@ -146,7 +146,7 @@ final class OriginalScene {
     static final class Target {
         final int kind,id,x,y,plane,screenX,screenY,depth,damage,hp,maxHp,hitAge;
         final String name;
-        int prayerIcon=-1,skullIcon=-1,hitType;
+        int prayerIcon=-1,skullIcon=-1,hitType,combatLevel=-1;
         String overheadText="";
         int overheadColor,overheadEffect,overheadAge,speechX,speechY,headX,headY,hitX,hitY;
         int[] hitAmounts=new int[4],hitTypes=new int[4];
@@ -1122,7 +1122,7 @@ final class OriginalScene {
         int[] hit=state.modelHeight>0?project(x,y,groundHeight(x,y,plane)-state.modelHeight/2,viewportWidth,viewportHeight):null;
         target.headX=head==null?target.screenX:head[0];target.headY=head==null?target.screenY:head[1];
         target.hitX=hit==null?target.screenX:hit[0];target.hitY=hit==null?target.screenY:hit[1];
-        if(entity.kind==LiveWorld.NPC){EntityDef def=EntityDef.forID(entity.id);if(def!=null&&def.childrenIDs!=null)def=def.method161();if(def!=null)target.prayerIcon=def.anInt75;}
+        if(entity.kind==LiveWorld.NPC){EntityDef def=EntityDef.forID(entity.id);if(def!=null&&def.childrenIDs!=null)def=def.method161();if(def!=null){target.prayerIcon=def.anInt75;target.combatLevel=def.combatLevel;}}
         target.speechX=speechPoint==null?target.screenX:speechPoint[0];target.speechY=speechPoint==null?target.screenY-54:speechPoint[1];
         if(tick-state.overheadStart<(entity.kind==LiveWorld.NPC?100:150)){target.overheadText=entity.overheadText;target.overheadColor=entity.overheadColor;target.overheadEffect=entity.overheadEffect;target.overheadAge=Math.max(0,tick-state.overheadStart);}
         if(entity.appearance!=null){
