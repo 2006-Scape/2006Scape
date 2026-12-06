@@ -839,7 +839,7 @@ public class MainActivity extends Activity {
      }
      return -1;
  }
- private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER||hudTab==HudLayout.Tab.MAGIC||hudTab==HudLayout.Tab.QUESTS;}
+ private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER||hudTab==HudLayout.Tab.MAGIC||hudTab==HudLayout.Tab.QUESTS||hudTab==HudLayout.Tab.SKILLS;}
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
      return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
@@ -1225,6 +1225,7 @@ public class MainActivity extends Activity {
          }else if(widget.type==4){
              String label=selected&&widget.enabledText!=null&&!widget.enabledText.isEmpty()?widget.enabledText:widget.disabledText;
              if(actor!=null&&actor.world!=null)label=actor.world.labels.getOrDefault(widget.id,label);
+             label=widget.resolveText(label,this::setting,actor);
              if(label==null)continue;
              p.setColor(0xff000000|(selected?widget.anInt219:widget.textColor));p.setTextSize(12);
              p.setTextAlign(widget.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);
