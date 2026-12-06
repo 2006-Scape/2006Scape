@@ -2054,6 +2054,21 @@ public final class ItemDef {
 		stackable = true;
 	}
 
+    int[] inventoryPixels(int quantity,int outline){
+        ItemDef def=this;
+        if(stackIDs!=null&&quantity>1){int variant=-1;for(int i=0;i<10;i++)if(stackAmounts[i]!=0&&quantity>=stackAmounts[i])variant=stackIDs[i];if(variant!=-1)def=forID(variant);}
+        Model model=def.method201(1);if(model==null)return null;
+        int[] image=new int[1024];
+        DrawingArea.initDrawingArea(32,32,image);Texture.method364();Texture.aBoolean1464=false;
+        int zoom=def.modelZoom;if(outline>0)zoom=(int)(zoom*1.04D);
+        int y=Texture.anIntArray1470[def.modelRotation1]*zoom>>16,z=Texture.anIntArray1471[def.modelRotation1]*zoom>>16;
+        model.method482(def.modelRotation2,def.anInt204,def.modelRotation1,def.modelOffset1,y+model.modelHeight/2+def.modelOffset2,z+def.modelOffset2);
+        for(int x=31;x>=0;x--)for(int row=31;row>=0;row--){int p=x+row*32;if(image[p]==0&&((x>0&&image[p-1]>1)||(row>0&&image[p-32]>1)||(x<31&&image[p+1]>1)||(row<31&&image[p+32]>1)))image[p]=1;}
+        for(int x=31;x>=0;x--)for(int row=31;row>=0;row--){int p=x+row*32;if(image[p]!=0)continue;if(outline>0){if((x>0&&image[p-1]==1)||(row>0&&image[p-32]==1)||(x<31&&image[p+1]==1)||(row<31&&image[p+32]==1))image[p]=outline;}else if(x>0&&row>0&&image[p-33]>0)image[p]=0x302020;}
+        for(int i=0;i<image.length;i++)if(image[i]!=0)image[i]|=0xff000000;
+        return image;
+    }
+
 	public Model method201(int i) {
 		if (stackIDs != null && i > 1) {
 			int j = -1;
