@@ -17,6 +17,7 @@ public final class GameSurface extends View {
         void pointer(int action, int x, int y, int button);
         void zoom(float factor);
         default void drag(float dx,float dy) {}
+        default void sidebarDrop(int x,int y,int toX,int toY) {}
         default boolean scrollSidebar(float x,float y,float dy){return false;}
         void rotate(int direction);
         void viewportChanged();
@@ -39,6 +40,7 @@ public final class GameSurface extends View {
     private Input input;
     private boolean fullscreenWorld, overhead, multiTouch, chatCollapsed;
     private float startX, startY;
+    private boolean sidebarDragged;
 
     public GameSurface(Context context) {
         super(context);
@@ -60,6 +62,7 @@ public final class GameSurface extends View {
                 if(!multiTouch&&fullscreenWorld&&input!=null&&sidebar.contains(startX,startY)){
                     float x=SIDEBAR.left+(startX-sidebar.left)*SIDEBAR.width()/sidebar.width();
                     float y=SIDEBAR.top+(startY-sidebar.top)*SIDEBAR.height()/sidebar.height();
+                    sidebarDragged=true;
                     return input.scrollSidebar(x,y,dy*SIDEBAR.height()/sidebar.height());
                 }
                 if(!multiTouch&&fullscreenWorld&&input!=null&&footer.contains(startX,startY)){
@@ -210,7 +213,7 @@ public final class GameSurface extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) multiTouch = false;
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {multiTouch = false;sidebarDragged=false;}
         if (event.getPointerCount() > 1 && !multiTouch) {
             multiTouch = true;
             MotionEvent cancel = MotionEvent.obtain(event);
@@ -220,6 +223,9 @@ public final class GameSurface extends View {
         }
         scale.onTouchEvent(event);
         if (!multiTouch) gestures.onTouchEvent(event);
+        if(event.getActionMasked()==MotionEvent.ACTION_UP&&!multiTouch&&sidebarDragged&&input!=null&&sidebar.contains(startX,startY)&&sidebar.contains(event.getX(),event.getY())){
+            input.sidebarDrop(SIDEBAR.left+(int)((startX-sidebar.left)*SIDEBAR.width()/sidebar.width()),(int)((startY-sidebar.top)*SIDEBAR.height()/sidebar.height()),SIDEBAR.left+(int)((event.getX()-sidebar.left)*SIDEBAR.width()/sidebar.width()),(int)((event.getY()-sidebar.top)*SIDEBAR.height()/sidebar.height()));
+        }
         return true;
     }
 }
