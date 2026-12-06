@@ -25,6 +25,15 @@ final class OriginalScene {
     private Background destinationFlag;
     private final Background[] clickCrosses=new Background[8];
     private int crossX,crossY,crossTick=-10000,crossType;
+    static void markInteraction(){
+        synchronized(OriginalScene.class){
+            if(active!=null&&active.crossTick!=-10000){
+                active.crossType=2;
+                active.crossTick=tick;
+            }
+        }
+    }
+
     private int destinationX,destinationY,destinationPlane=-1;
     static void markDestination(int x,int y,int plane){
         synchronized(OriginalScene.class){
