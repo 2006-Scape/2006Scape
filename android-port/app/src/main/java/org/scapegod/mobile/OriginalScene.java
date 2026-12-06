@@ -112,6 +112,32 @@ final class OriginalScene {
             CollisionMap map=scene.sceneCollision[action.plane];
             int[][] result;
             switch(action.opcode){
+                case 132:case 252:case 70:case 234:case 228:
+                    // Original Game.method66: resolve the scene object's type and rotation.
+                    if(scene.world==null||tx<0||ty<0||tx>=104||ty>=104)return null;
+                    int[] hashes={scene.world.method300(action.plane,tx,ty),
+                        scene.world.method301(action.plane,tx,ty),
+                        scene.world.method302(action.plane,tx,ty),
+                        scene.world.method303(action.plane,tx,ty)};
+                    int info=-1;
+                    for(int hash:hashes){
+                        if(hash!=0&&((hash>>14)&0x7fff)==action.id){
+                            info=scene.world.method304(action.plane,tx,ty,hash);
+                            if(info!=-1)break;
+                        }
+                    }
+                    if(info==-1)return null;
+                    int type=info&31,rotation=(info>>6)&3;
+                    if(type==10||type==11||type==22){
+                        ObjectDef def=ObjectDef.forID(action.id);
+                        if(def==null)return null;
+                        int width=(rotation&1)==0?def.anInt744:def.anInt761;
+                        int height=(rotation&1)==0?def.anInt761:def.anInt744;
+                        int mask=def.anInt768;
+                        if(rotation!=0)mask=((mask<<rotation)&15)+(mask>>(4-rotation));
+                        result=OriginalRoute.find(map,x,y,tx,ty,0,0,height,width,mask,false);
+                    }else result=OriginalRoute.find(map,x,y,tx,ty,type+1,rotation,0,0,0,false);
+                    break;
                 case 236:
                     result=OriginalRoute.find(map,x,y,tx,ty,0,0,0,0,0,false);
                     if(result==null)result=OriginalRoute.find(map,x,y,tx,ty,0,0,1,1,0,false);
