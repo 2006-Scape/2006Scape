@@ -917,6 +917,26 @@ public class MainActivity extends Activity {
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
          instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudOptions());
+ // Read the existing Pest Control server messages without changing game rules.
+ java.util.regex.Matcher pcPosition=java.util.regex.Pattern.compile("Player (\\d+),(\\d+)").matcher(status);
+ if(pcPosition.find()){
+     int px=Integer.parseInt(pcPosition.group(1)),py=Integer.parseInt(pcPosition.group(2));
+     if(px>=2620&&px<=2690&&py>=2560&&py<=2635){
+         String[] stats={"Time remaining:","The knights current health is","Your current pc damage is"};
+         String[] values=new String[3];
+         java.util.Iterator<String> messages=chatHistory.descendingIterator();
+         while(messages.hasNext()){
+             String msg=messages.next();
+             if(msg.contains("The Pest Control game has begun!"))break;
+             for(int i=0;i<stats.length;i++)if(values[i]==null&&msg.startsWith(stats[i]))values[i]=msg;
+         }
+         p.setColor(0xe6221b12);c.drawRoundRect(12,52,280,143,7,7,p);
+         p.setTextAlign(Paint.Align.LEFT);p.setTypeface(Typeface.DEFAULT_BOLD);
+         p.setTextSize(15);p.setColor(0xffefca76);c.drawText("Pest Control",22,72,p);
+         p.setTypeface(Typeface.DEFAULT);p.setTextSize(12);p.setColor(0xfff5ead4);
+         for(int i=0;i<values.length;i++)c.drawText(values[i]==null?"Awaiting server update":values[i],22,91+i*19,p);
+     }
+ }
  // Castle Wars uses server-owned walkable interfaces, not a blocking dialog.
  if(actor!=null&&actor.widgets!=null&&actor.world!=null){
      int overlay=interfaceId()==5596?5596:actor.widgets.walkable;
