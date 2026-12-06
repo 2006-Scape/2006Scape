@@ -448,7 +448,12 @@ final class OriginalScene {
         int action=frameAt(entity.animation,elapsed,false);
         if(npc!=null) {
             int movement=frameAt(entity.motion==0? npc.anInt77:npc.anInt67,tick-state.motionStart,true);
-            return npc.method164(-1,action==-1?movement:action,null);
+            // Original NPC.method450: blend movement only when it is not the idle sequence.
+            if (action != -1) {
+                return npc.method164(entity.motion == 0 ? -1 : movement, action,
+                        Animation.anims[entity.animation].anIntArray357);
+            }
+            return npc.method164(-1, movement, null);
         }
         PlayerAppearance appearance=entity.appearance;
         if(appearance==null)return null;
