@@ -56,7 +56,25 @@ public class MainActivity extends Activity {
  private int[] destination;
  private Bitmap minimap; private final java.util.ArrayDeque<String> chatHistory=new java.util.ArrayDeque<>(); private String lastNotice="";
  private void captureChat(){String[] f=status.split(" \\| ",-1);for(int i=0;i+2<f.length;i++)if(f[i].startsWith("Chat ")){String msg=f[i+2];if(!msg.isEmpty()&&!msg.equals(lastNotice)){lastNotice=msg;chatHistory.addLast(msg);while(chatHistory.size()>100)chatHistory.removeFirst();}break;}}
- private void showChat(){new AlertDialog.Builder(this).setTitle("Game messages").setMessage(chatHistory.isEmpty()?"No messages yet":android.text.TextUtils.join("\n",chatHistory)).setPositiveButton("Close",null).show();}
+ private final int[] chatModes=new int[3];
+ private void showChatModes(){
+     String[] modes={"On","Friends","Off","Hide"};
+     String[] labels={"Public chat","Private chat","Trade"};
+     String[] choices=new String[3];
+     for(int i=0;i<3;i++)choices[i]=labels[i]+": "+modes[chatModes[i]];
+     new AlertDialog.Builder(this).setTitle("Chat modes").setItems(choices,(d,index)->{
+         chatModes[index]=(chatModes[index]+1)%(index==0?4:3);
+         contactAction.set(ContactAction.chatModes(chatModes[0],chatModes[1],chatModes[2]));
+         mobileHud.setChatModes(chatModes);
+         render();showChatModes();
+     }).setNegativeButton("Close",null).show();
+ }
+ private void showChat(){
+     new AlertDialog.Builder(this).setTitle("Game messages")
+         .setMessage(chatHistory.isEmpty()?"No messages yet":android.text.TextUtils.join("\n",chatHistory))
+         .setNeutralButton("Chat modes",(d,w)->showChatModes()).setPositiveButton("Close",null).show();
+ }
+
  private long lastStep;
  private String movementNotice="Ready";
  private int interfaceId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("UI (-?\\d+)$").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-2;}
