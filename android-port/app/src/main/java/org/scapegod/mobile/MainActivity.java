@@ -361,6 +361,7 @@ public class MainActivity extends Activity {
  panels=new ServerPanels(this,id->itemInfo(id).name,panelAction::set,this::dismissWorldInterface);
  panels.setItemIcon(this::itemIcon);
  panels.setMedia(()->scene==null?null:scene.interfaceMedia());
+ panels.setFonts((widget,label,color)->scene==null?null:scene.interfaceText(widget,label,color));
  loadSettings();
  view.setInput(new GameSurface.Input() {
      @Override public void pointer(int action, int x, int y, int button) {
