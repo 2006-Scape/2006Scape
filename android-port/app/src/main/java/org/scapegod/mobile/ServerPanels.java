@@ -21,6 +21,26 @@ final class ServerPanels {
     void setItemIcon(java.util.function.IntFunction<android.graphics.Bitmap> icons){itemIcon=icons;}
     private java.util.function.Supplier<StreamLoader> media;
     void setMedia(java.util.function.Supplier<StreamLoader> source){media=source;}
+    interface FontRenderer {android.graphics.Bitmap draw(OriginalInterface widget,String label,int color);}
+    private FontRenderer fonts;
+    void setFonts(FontRenderer renderer){fonts=renderer;}
+    private android.view.View cachedLabel(int id,String label){
+        OriginalInterface[] cache=OriginalInterface.interfaceCache;
+        OriginalInterface w=cache!=null&&id>=0&&id<cache.length?cache[id]:null;
+        android.widget.LinearLayout lines=new android.widget.LinearLayout(activity);lines.setOrientation(1);
+        for(String part:label.replace("\\n","\n").split("\n",-1)){
+            android.graphics.Bitmap bitmap=w==null||fonts==null?null:fonts.draw(w,part,0xff000000|w.textColor);
+            if(bitmap!=null){
+                android.widget.ImageView image=new android.widget.ImageView(activity);image.setImageBitmap(bitmap);image.setContentDescription(part);
+                image.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
+                float density=activity.getResources().getDisplayMetrics().density;
+                lines.addView(image,new android.widget.LinearLayout.LayoutParams(Math.round(bitmap.getWidth()*density),Math.round(bitmap.getHeight()*density)));
+            }else{
+                android.widget.TextView text=new android.widget.TextView(activity);text.setText(part);lines.addView(text);
+            }
+        }
+        return lines;
+    }
     private android.widget.LinearLayout bankContent;
     private String bankSignature="";
     private boolean bankInsert;
@@ -230,13 +250,10 @@ final class ServerPanels {
                 if(w.type==4){
                     String label=text(w.id,w.disabledText==null?"":w.disabledText);
                     if(label.isEmpty())continue;
-                    android.widget.TextView line=new android.widget.TextView(activity);
-                    line.setText(label.replaceAll("@[a-zA-Z0-9]{3}@",""));
-                    line.setTextColor(0xff000000|w.textColor);
-                    line.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,12*scale);
-                    line.setIncludeFontPadding(false);
-                    if(w.aBoolean223)line.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-                    view=line;
+                    android.graphics.Bitmap glyphs=fonts==null?null:fonts.draw(w,label,0xff000000|w.textColor);
+                    if(glyphs!=null){
+                        android.widget.ImageView image=new android.widget.ImageView(activity);image.setImageBitmap(glyphs);image.setScaleType(w.aBoolean223?android.widget.ImageView.ScaleType.FIT_CENTER:android.widget.ImageView.ScaleType.FIT_START);image.setContentDescription(label);view=image;
+                    }else view=cachedLabel(w.id,label);
                 }else if(w.type==5&&media!=null&&media.get()!=null){
                     android.graphics.Bitmap sprite=w.cachedSprite(media.get(),false);
                     if(sprite!=null){android.widget.ImageView image=new android.widget.ImageView(activity);image.setImageBitmap(sprite);image.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);view=image;}
@@ -254,13 +271,11 @@ final class ServerPanels {
             return;
         }
         if(confirm){
-            android.widget.TextView status=new android.widget.TextView(activity);
-            status.setText(text(3535,"Review the final offer."));bankContent.addView(status);
+            bankContent.addView(cachedLabel(3535,text(3535,"Review the final offer.")));
             android.widget.LinearLayout offers=new android.widget.LinearLayout(activity);
             offers.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             for(int id:new int[]{3557,3558}){
-                android.widget.TextView offer=new android.widget.TextView(activity);
-                offer.setText((id==3557?"You give":"You receive")+"\n\n"+text(id,"Nothing").replace("\\n","\n"));
+                android.view.View offer=cachedLabel(id,(id==3557?"You give":"You receive")+"\n\n"+text(id,"Nothing"));
                 offer.setPadding(8,8,8,8);
                 offers.addView(offer,new android.widget.LinearLayout.LayoutParams(0,-2,1));
             }
@@ -269,9 +284,9 @@ final class ServerPanels {
             accept.setOnClickListener(v->send.accept(PanelAction.button(panel,13218)));bankContent.addView(accept);
             return;
         }
+        if(!trade&&!confirm&&!reward){int titleId=shop?3901:5383;bankContent.addView(cachedLabel(titleId,text(titleId,shop?"Shop":"Bank")));}
         if(trade){
-            android.widget.TextView status=new android.widget.TextView(activity);
-            status.setText(text(3417,"Trading")+"\n"+text(3431,""));bankContent.addView(status);
+            bankContent.addView(cachedLabel(3417,text(3417,"Trading")));bankContent.addView(cachedLabel(3431,text(3431,"")));
         }
         for(int widget:widgets){
             android.widget.TextView heading=new android.widget.TextView(activity);
