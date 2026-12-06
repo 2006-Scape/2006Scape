@@ -17,6 +17,7 @@ public final class GameSurface extends View {
         void pointer(int action, int x, int y, int button);
         void zoom(float factor);
         default void drag(float dx,float dy) {}
+        default Bitmap sidebarDragIcon(int x,int y){return null;}
         default void sidebarDrop(int x,int y,int toX,int toY) {}
         default boolean scrollSidebar(float x,float y,float dy){return false;}
         void rotate(int direction);
@@ -41,6 +42,8 @@ public final class GameSurface extends View {
     private boolean fullscreenWorld, overhead, multiTouch, chatCollapsed;
     private float startX, startY;
     private boolean sidebarDragged;
+    private Bitmap dragIcon;
+    private float dragX,dragY;
 
     public GameSurface(Context context) {
         super(context);
@@ -62,7 +65,9 @@ public final class GameSurface extends View {
                 if(!multiTouch&&fullscreenWorld&&input!=null&&sidebar.contains(startX,startY)){
                     float x=SIDEBAR.left+(startX-sidebar.left)*SIDEBAR.width()/sidebar.width();
                     float y=SIDEBAR.top+(startY-sidebar.top)*SIDEBAR.height()/sidebar.height();
+                    if(!sidebarDragged)dragIcon=input.sidebarDragIcon((int)x,(int)y);
                     sidebarDragged=true;
+                    dragX=last.getX();dragY=last.getY();invalidate();
                     return input.scrollSidebar(x,y,dy*SIDEBAR.height()/sidebar.height());
                 }
                 if(!multiTouch&&fullscreenWorld&&input!=null&&footer.contains(startX,startY)){
@@ -181,6 +186,7 @@ public final class GameSurface extends View {
         canvas.clipRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
         canvas.drawBitmap(frame, 0, 0, paint);
         canvas.restore();
+        if(dragIcon!=null){float size=32*overlayScale;paint.setAlpha(128);canvas.drawBitmap(dragIcon,null,new RectF(dragX-size/2,dragY-size/2,dragX+size/2,dragY+size/2),paint);paint.setAlpha(255);}
     }
 
     private void send(MotionEvent event, int button) {
@@ -226,6 +232,7 @@ public final class GameSurface extends View {
         if(event.getActionMasked()==MotionEvent.ACTION_UP&&!multiTouch&&sidebarDragged&&input!=null&&sidebar.contains(startX,startY)&&sidebar.contains(event.getX(),event.getY())){
             input.sidebarDrop(SIDEBAR.left+(int)((startX-sidebar.left)*SIDEBAR.width()/sidebar.width()),(int)((startY-sidebar.top)*SIDEBAR.height()/sidebar.height()),SIDEBAR.left+(int)((event.getX()-sidebar.left)*SIDEBAR.width()/sidebar.width()),(int)((event.getY()-sidebar.top)*SIDEBAR.height()/sidebar.height()));
         }
+        if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL||multiTouch){dragIcon=null;invalidate();}
         return true;
     }
 }
