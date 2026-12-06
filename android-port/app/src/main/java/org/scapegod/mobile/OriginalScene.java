@@ -22,6 +22,7 @@ final class OriginalScene {
     private int sceneObjectRevision = -1;
     private final Map<Integer,Background> mapSprites=new HashMap<>();
     private StreamLoader minimapArchive;
+    StreamLoader interfaceMedia(){return minimapArchive;}
     private Background destinationFlag;
     private final Background[] clickCrosses=new Background[8];
     private int crossX,crossY,crossTick=-10000,crossType;
