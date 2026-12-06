@@ -491,6 +491,25 @@ public class MainActivity extends Activity {
      });
  }
 
+ private boolean cachedSkillTap(int x,int y){
+     java.util.List<OriginalInterface.Positioned> nodes=combatLayout();
+     if(nodes.isEmpty())return false;
+     for(int i=nodes.size()-1;i>=0;i--){
+         OriginalInterface.Positioned node=nodes.get(i);OriginalInterface w=node.widget;
+         float left=COMBAT_X+node.x*COMBAT_SCALE,top=COMBAT_Y+node.y*COMBAT_SCALE;
+         if(x<left||x>=left+w.width*COMBAT_SCALE||y<top||y>=top+w.height*COMBAT_SCALE)continue;
+         if(w.atActionType==1||w.atActionType==4||w.atActionType==5){
+             worldAction.set(WorldAction.widgetButton(w.id));return true;
+         }
+         if(w.valueIndexArray!=null)for(int[] code:w.valueIndexArray){
+             if(code!=null&&code.length>=3&&(code[0]==1||code[0]==2||code[0]==3||code[0]==6)&&code[1]>=0&&actor!=null&&code[1]<actor.skills.length){
+                 showSkill(code[1]);return true;
+             }
+         }
+     }
+     return true;
+ }
+
  private void showSkill(int skill){
      int experience=actor==null||actor.widgets==null?-1:actor.widgets.experience(skill);
      if(experience<0)return;
@@ -749,8 +768,10 @@ public class MainActivity extends Activity {
              rotateCamera(1);
          } else if(button==1 && HudLayout.MORE.contains(x,y)){
              more();
-         } else if(button==1 && hudTab==HudLayout.Tab.SKILLS && HudLayout.skillAt(x,y)>=0){
-             showSkill(HudLayout.skillAt(x,y));
+         } else if(button==1 && hudTab==HudLayout.Tab.SKILLS){
+             if(!cachedSkillTap(x,y)){
+                 int skill=HudLayout.skillAt(x,y);if(skill>=0)showSkill(skill);
+             }
          } else if(button==1 && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
                  && !worldBlocked()){
              if(originalSidebar()&&!combatLayout().isEmpty()){
