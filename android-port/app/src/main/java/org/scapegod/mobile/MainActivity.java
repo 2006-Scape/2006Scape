@@ -945,11 +945,13 @@ public class MainActivity extends Activity {
      return OriginalInterface.scrollContainers(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
  }
  private boolean questScrollTap(int x,int y){
+     if(dialogueOpen()||worldBlocked())return false;
      float px=(x-COMBAT_X)/COMBAT_SCALE,py=(y-COMBAT_Y)/COMBAT_SCALE;
      for(OriginalInterface.Positioned node:questContainers()){
          OriginalInterface w=node.widget;int left=node.x+w.width;
          if(px<left||px>=left+16||py<node.y||py>=node.y+w.height)continue;
          int current=questScroll.getOrDefault(w.id,0),max=w.scrollMax-w.height;
+         if(max<=0||w.height<=32)return true;
          if(py<node.y+16)current-=4;
          else if(py>=node.y+w.height-16)current+=4;
          else {int thumb=Math.min(w.height-32,Math.max(8,(w.height-32)*w.height/w.scrollMax));int track=w.height-32-thumb;if(track>0)current=Math.round((py-node.y-16-thumb/2f)*max/track);}
@@ -1150,7 +1152,7 @@ public class MainActivity extends Activity {
  }));dialog.show();
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
- panels.reset();audio.resetSession();panelAction.set(null);contactAction.set(null);lastXpRevision=0;xpUntil=0;flashAcknowledged=-1;selectedItemSlot=-1;
+ questScroll.clear();panels.reset();audio.resetSession();panelAction.set(null);contactAction.set(null);lastXpRevision=0;xpUntil=0;flashAcknowledged=-1;selectedItemSlot=-1;
  cancelWalk("Ready");lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;actor=null;chatHistory.clear();mobileHud.resetChatScroll();lastNotice="";walk.set(null);action.set(null);worldAction.set(null);rendering.execute(()->scene=null);sceneTargets=java.util.Collections.emptyList();stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
  new Thread(()->{try{AccountLogin.session(host,username,password,(message,pose)->runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&stop==token){status=message;actor=pose;mobileHud.setChatContacts(actor==null?null:actor.widgets,username);sessionUi();captureChat();reconcileMovement();advanceWalk();refreshMap();render();}}),token,walk,action,worldAction,panelAction,contactAction,audio);}catch(Exception e){runOnUiThread(()->{if(isFinishing()||isDestroyed()||stop!=token)return;status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{if(isFinishing()||isDestroyed()||stop!=token)return;checking=false;walk.set(null);action.set(null);worldAction.set(null);panelAction.set(null);contactAction.set(null);destination=null;panels.reset();audio.resetSession();if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
  @Override protected void onResume(){super.onResume();foreground=true;if(audio!=null)audio.foreground(true);if(view!=null)refreshMap();}
