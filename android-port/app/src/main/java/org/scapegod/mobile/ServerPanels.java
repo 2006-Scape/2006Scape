@@ -21,6 +21,8 @@ final class ServerPanels {
     void setItemIcon(java.util.function.IntFunction<android.graphics.Bitmap> icons){itemIcon=icons;}
     private android.widget.LinearLayout bankContent;
     private String bankSignature="";
+    private boolean bankInsert;
+    private static final class BankDrag {final int slot,id;BankDrag(int slot,int id){this.slot=slot;this.id=id;}}
     private AlertDialog dialog;
     private int panel=-1,amountRevision;
     private ServerUi.Snapshot snapshot;
@@ -202,6 +204,17 @@ final class ServerPanels {
                 android.widget.FrameLayout cell=new android.widget.FrameLayout(activity);
                 int size=(int)(36*activity.getResources().getDisplayMetrics().density);
                 grid.addView(cell,new android.view.ViewGroup.LayoutParams(size,size));
+                if(widget==ServerUi.BANK_ITEMS){
+                    cell.setOnDragListener((v,event)->{
+                        if(!(event.getLocalState() instanceof BankDrag))return false;
+                        if(event.getAction()==android.view.DragEvent.ACTION_DROP){
+                            BankDrag drag=(BankDrag)event.getLocalState();
+                            if(drag.slot!=slot)send.accept(PanelAction.rearrange(drag.slot,drag.id,slot,bankInsert&&item!=null));
+                        }
+                        return true;
+                    });
+                    if(item!=null)cell.setOnLongClickListener(v->v.startDragAndDrop(android.content.ClipData.newPlainText("bank",""),new android.view.View.DragShadowBuilder(v),new BankDrag(slot,item.id),0));
+                }
                 if(item==null)continue;
                 android.widget.ImageView image=new android.widget.ImageView(activity);
                 if(itemIcon!=null)image.setImageBitmap(itemIcon.apply(item.id));
@@ -215,6 +228,9 @@ final class ServerPanels {
             }
             bankContent.addView(grid);
         }
+        android.widget.Switch insert=new android.widget.Switch(activity);
+        insert.setText("Insert mode");insert.setChecked(bankInsert);
+        insert.setOnCheckedChangeListener((v,checked)->bankInsert=checked);bankContent.addView(insert);
         for(int i=0;i<2;i++){
             final int button=i==0?21011:21010;
             android.widget.Button mode=new android.widget.Button(activity);mode.setText(i==0?"Withdraw as items":"Withdraw as notes");
