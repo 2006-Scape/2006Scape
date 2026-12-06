@@ -63,7 +63,7 @@ final class MobileHud {
                 skills(canvas, field(status, "Levels ").split(","), assets);
                 break;
             case INVENTORY:
-                inventory(canvas, field(status, "Inventory ").split(","));
+                if(options!=null)inventory(canvas, field(status, "Inventory ").split(","));
                 break;
             case EQUIPMENT:
                 equipment(canvas, field(status, "Equipment ").split(","));
