@@ -28,7 +28,16 @@ public class MainActivity extends Activity {
  private int[] wearableModels(){java.util.ArrayList<Integer> out=new java.util.ArrayList<>();for(String part:status.split(" \\| "))if(part.startsWith("Equipment ")){String[] slots=part.substring(10).split(",");for(String slot:slots){String[] v=slot.split(":");try{if(v.length==2&&Integer.parseInt(v[0])>=0&&Integer.parseInt(v[1])>0)for(int m:itemInfo(Integer.parseInt(v[0])).wearable[0])if(m>=0&&m!=65535)out.add(m);}catch(NumberFormatException ignored){}}}int[] result=new int[out.size()];for(int i=0;i<result.length;i++)result[i]=out.get(i);return result;}
  private String[] menuLabels;private int[] menuOps;private int menuX,menuY,menuSlot,menuId;private boolean menuGear;private String menuTitle;private java.util.List<Runnable> worldMenuCommands;private long menuContact;private boolean menuContactIgnore;
 
- private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;java.util.List<Runnable> commands=worldMenuCommands;worldMenuCommands=null;menuLabels=null;if(x>=menuX&&x<menuX+mobileHud.menuWidth(labels)&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){if(commands!=null){if(row<commands.size()&&inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(row).run();render();return;}int op=menuOps[row];if(op==-10||op==-11){if(inWorld()&&!worldBlocked()&&!dialogueOpen()){if(op==-10)contactField(menuContact,false);else contactAction.set(new ContactAction(menuContactIgnore?59:215,menuContact,""));}}else if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
+ private void examineItem(int id){
+     if(!inWorld()||worldBlocked()||dialogueOpen())return;
+     ItemInfo info=itemInfo(id);
+     if(info.description!=null&&!info.description.isEmpty()){
+         chatHistory.addLast(info.description);
+         while(chatHistory.size()>100)chatHistory.removeFirst();
+         render();
+     }
+ }
+ private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;java.util.List<Runnable> commands=worldMenuCommands;worldMenuCommands=null;menuLabels=null;if(x>=menuX&&x<menuX+mobileHud.menuWidth(labels)&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){if(commands!=null){if(row<commands.size()&&inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(row).run();render();return;}int op=menuOps[row];if(op==-10||op==-11){if(inWorld()&&!worldBlocked()&&!dialogueOpen()){if(op==-10)contactField(menuContact,false);else contactAction.set(new ContactAction(menuContactIgnore?59:215,menuContact,""));}}else if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){examineItem(menuId);}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
  private WorldState.Actor actor;
  private int[][] appearanceGear(PlayerAppearance appearance){
  if(appearance==null)return new int[0][];
@@ -381,6 +390,9 @@ public class MainActivity extends Activity {
  }
  name=(target.kind==LiveWorld.NPC?"@yel@":target.kind==LiveWorld.OBJECT?"@cya@":target.kind==LiveWorld.LOOT?"@lre@":"@whi@")+name;
  if(selectedSpell!=0){int cast=spellTargetOpcode(target);if(cast!=0){labels.add("Cast on "+name);commands.add(()->sendWorld(target,cast));}continue;}
+ if(selectedItemSlot<0&&target.kind==LiveWorld.LOOT){
+     examineLabels.add("Examine "+name);examineCommands.add(()->examineItem(target.id));
+ }
  if(selectedItemSlot<0&&target.description!=null&&!target.description.isEmpty()){
      examineLabels.add("Examine "+name);examineCommands.add(()->{chatHistory.addLast(target.description);while(chatHistory.size()>100)chatHistory.removeFirst();render();});
  }
