@@ -37,7 +37,16 @@ final class LiveWorld {
             return copy;
         }
 
+        void cancelMovementInterruptibleSequence() {
+            Animation[] sequences = Animation.anims;
+            if (sequences != null && animation >= 0 && animation < sequences.length
+                    && sequences[animation] != null && sequences[animation].anInt364 == 1) {
+                sequence(65535, 0);
+            }
+        }
+
         void move(int direction) {
+            cancelMovementInterruptibleSequence();
             this.direction = direction;
             x += WorldState.DX[direction];
             y += WorldState.DY[direction];
@@ -222,6 +231,7 @@ final class LiveWorld {
         Entity old=previous.get(index);
         Entity entity=old==null ? new Entity(kind,index) : old.copy();
         int dy=bits.read(5), dx=bits.read(5);
+        entity.cancelMovementInterruptibleSequence();
         entity.x=x+(dx>=16 ? dx-32 : dx);
         entity.y=y+(dy>=16 ? dy-32 : dy);
         entity.motion=0;
