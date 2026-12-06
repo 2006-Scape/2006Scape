@@ -35,7 +35,7 @@ final class OriginalScene {
     static final class Target {
         final int kind,id,x,y,plane,screenX,screenY,depth,damage,hp,maxHp,hitAge;
         final String name;
-        int prayerIcon=-1,skullIcon=-1;
+        int prayerIcon=-1,skullIcon=-1,hitType;
         final String[] actions;
         Target(int kind,int id,int x,int y,int plane,int[] point,String name,String[] actions,
                int damage,int hp,int maxHp,int hitAge) {
@@ -595,6 +595,7 @@ final class OriginalScene {
         if(projection==null)return;
         Target target=new Target(entity.kind,entity.index,entity.x,entity.y,plane,projection,name,
                 actions==null?null:actions.clone(),entity.damage,entity.hp,entity.maxHp,tick-state.hitStart);
+        target.hitType=entity.hitType;
         if(entity.appearance!=null){
             target.prayerIcon=entity.appearance.prayerIcon;
             target.skullIcon=entity.appearance.skullIcon;
