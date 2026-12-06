@@ -110,6 +110,8 @@ final class MobileHud {
 
     private StreamLoader sidebarArchive;
     private Bitmap sidebarBackground, tabHighlight, tabTop, tabBottom, compass;
+    private int cameraYaw;
+    void setCameraYaw(int yaw){cameraYaw=yaw&2047;}
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -217,7 +219,13 @@ final class MobileHud {
         paint.setColor(0xffffffff);
         canvas.drawRect(cx-1,cy-1,cx+2,cy+2,paint);
         if(compass!=null){
+            canvas.save();
+            float centerX=box.x+16.5f,centerY=box.y+16.5f;
+            path.rewind();path.addCircle(centerX,centerY,16.5f,Path.Direction.CW);
+            canvas.clipPath(path);
+            canvas.rotate(-cameraYaw*360f/2048f,centerX,centerY);
             canvas.drawBitmap(compass,null,new android.graphics.Rect(box.x,box.y,box.x+33,box.y+33),paint);
+            canvas.restore();
         }else text(canvas, "N", cx, box.y + 19, 13, TEXT, Paint.Align.CENTER, true);
         text(canvas, hp.isEmpty() || hp.equals("0") ? "HP —" : "HP " + hp,
                 558, 221, 13, TEXT, Paint.Align.LEFT, true);
