@@ -410,14 +410,16 @@ public class MainActivity extends Activity {
 
      @Override public boolean scrollSidebar(float x,float y,float dy){
          if(inWorld()&&!chatCollapsed&&!dialogueOpen()&&mobileHud.scrollChat(x,y,dy,mobileHud.visibleChatCount(chatHistory),false)){render();return true;}
-         if(!inWorld()||menuLabels!=null||hudTab!=HudLayout.Tab.QUESTS)return false;
+         if(!inWorld()||menuLabels!=null||dialogueOpen()||hudTab!=HudLayout.Tab.QUESTS)return false;
          float px=(x-COMBAT_X)/COMBAT_SCALE,py=(y-COMBAT_Y)/COMBAT_SCALE;
          for(OriginalInterface.Positioned node:questContainers()){
              OriginalInterface w=node.widget;
              if(px<node.x||px>=node.x+w.width+16||py<node.y||py>=node.y+w.height)continue;
              int max=w.scrollMax-w.height;
+             if(max<=0||w.height<=0)continue;
              float delta=dy/COMBAT_SCALE;
              if(px>=node.x+w.width){
+                 if(w.height<=32)return true;
                  int thumb=Math.min(w.height-32,Math.max(8,(w.height-32)*w.height/w.scrollMax));
                  int track=w.height-32-thumb;
                  if(track>0)delta=-delta*max/track;else delta=0;
