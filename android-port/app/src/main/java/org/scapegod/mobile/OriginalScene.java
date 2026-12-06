@@ -267,6 +267,21 @@ final class OriginalScene {
         }
     }
 
+    static int playerTeam(PlayerAppearance appearance){
+        synchronized(OriginalScene.class){
+            if(active==null||appearance==null||appearance.npcId>=0)return 0;
+            int team=0;
+            for(int part:appearance.parts){
+                if(part<512)continue;
+                try{
+                    ItemDef item=ItemDef.forID(part-512);
+                    if(item!=null&&item.team!=0)team=item.team;
+                }catch(RuntimeException unavailable){continue;}
+            }
+            return team;
+        }
+    }
+
     static int[][] activeRoute(int sx,int sy,int tx,int ty,int plane) {
         synchronized(OriginalScene.class) {
             return active==null?null:active.route(sx,sy,tx,ty,plane,true);
