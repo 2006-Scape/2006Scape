@@ -76,6 +76,16 @@ final class AccountLogin {
  }
  WorldAction interaction=worldAction.getAndSet(null);
  if(loggedIn&&interaction!=null&&(((interfaces.main==-1||interfaces.main==5596)&&!DialogueProtocol.blocksWorld(interfaces.chat)&&world.accepts(interaction))||interaction.opcode==130)){
+ int sx=world.baseX+world.x,sy=world.baseY+world.y;
+ int[][] approach=OriginalScene.interactionRoute(sx,sy,interaction);
+ if(approach!=null&&approach.length>0&&!(approach.length==1&&approach[0][0]==sx&&approach[0][1]==sy)){
+ int n=Math.min(25,approach.length),fx=approach[0][0],fy=approach[0][1];
+ byte[] move=new byte[2*n+5];move[0]=(byte)(98+outgoing.getNextKey());move[1]=(byte)(2*n+3);
+ move[2]=(byte)(fx+128);move[3]=(byte)(fx>>8);int offset=4;
+ for(int i=1;i<n;i++){move[offset++]=(byte)(approach[i][0]-fx);move[offset++]=(byte)(approach[i][1]-fy);}
+ move[offset++]=(byte)fy;move[offset++]=(byte)(fy>>8);move[offset]=(byte)(world.running()?-1:0);
+ if(!w.send(ByteString.of(move)))throw new IOException("Interaction walk send failed");
+ }
  if(!w.send(ByteString.of(interaction.encode(outgoing.getNextKey()))))throw new IOException("World action send failed");
  if(interaction.opcode==130){interfaces.clear();amountPending=false;report("WORLD:"+world.summary()+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);}
  }
