@@ -79,7 +79,26 @@ final class AccountLogin {
  if(!w.send(ByteString.of(interaction.encode(outgoing.getNextKey()))))throw new IOException("World action send failed");
  if(interaction.opcode==130){interfaces.clear();amountPending=false;report("WORLD:"+world.summary()+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);}
  }
- int[] target=walk.getAndSet(null);if(loggedIn&&target!=null&&world.x>=0&&world.baseX>=0&&world.plane==target[2]){int tx=target[0],ty=target[1];int dx=tx-(world.baseX+world.x),dy=ty-(world.baseY+world.y);if(Math.max(Math.abs(dx),Math.abs(dy))==1){byte[] move={(byte)(164+outgoing.getNextKey()),5,(byte)(tx+128),(byte)(tx>>8),(byte)ty,(byte)(ty>>8),(byte)(world.running()?-1:0)};if(!w.send(ByteString.of(move)))throw new IOException("Walk send failed");walkInfo="Walks "+(++walks)+" to "+tx+","+ty;report("WORLD:"+world.summary()+" | Packets "+count+" | "+walkInfo+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);}}
+ int[] target=walk.getAndSet(null);
+ if(loggedIn&&target!=null&&target.length>=3&&world.x>=0&&world.baseX>=0&&world.plane==target[2]){
+ int tx=target[0],ty=target[1],sx=world.baseX+world.x,sy=world.baseY+world.y;
+ if(tx!=sx||ty!=sy){
+ int[][] route=OriginalScene.activeRoute(sx,sy,tx,ty,world.plane);
+ if(route!=null&&route.length>0&&!(route.length==1&&route[0][0]==sx&&route[0][1]==sy)){
+ int n=Math.min(25,route.length),firstX=route[0][0],firstY=route[0][1];
+ byte[] move=new byte[2*n+5];
+ move[0]=(byte)(164+outgoing.getNextKey());move[1]=(byte)(2*n+3);
+ move[2]=(byte)(firstX+128);move[3]=(byte)(firstX>>8);
+ int posMove=4;
+ for(int i=1;i<n;i++){move[posMove++]=(byte)(route[i][0]-firstX);move[posMove++]=(byte)(route[i][1]-firstY);}
+ move[posMove++]=(byte)firstY;move[posMove++]=(byte)(firstY>>8);move[posMove]=(byte)(world.running()?-1:0);
+ if(!w.send(ByteString.of(move)))throw new IOException("Walk send failed");
+ walkInfo="Walks "+(++walks)+" to "+route[n-1][0]+","+route[n-1][1];
+ report("WORLD:"+world.summary()+" | Packets "+count+" | "+walkInfo+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);
+ }
+ }
+ }
+
  }catch(Exception e){result.completeExceptionally(e);report("Packet error: "+e.getMessage());stop.set(true);}}
  @Override public void onFailure(WebSocket w,Throwable e,Response response){result.completeExceptionally(e);if(accepted.get())report("Connection lost");stop.set(true);}
  @Override public void onClosed(WebSocket w,int code,String reason){result.completeExceptionally(new IOException("Server closed connection"));if(accepted.get())report("Server closed session");stop.set(true);}
