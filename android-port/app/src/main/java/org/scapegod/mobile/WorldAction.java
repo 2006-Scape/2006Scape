@@ -16,7 +16,7 @@ final class WorldAction {
     }
 
     byte[] encode(int key) {
-        int size=opcode==130?1:(opcode==131||opcode==249)?5:opcode==132||opcode==252||opcode==70||opcode==234||opcode==228||opcode==236?7:3;
+        int size=opcode==181||opcode==35?9:opcode==130?1:(opcode==131||opcode==249)?5:opcode==132||opcode==252||opcode==70||opcode==234||opcode==228||opcode==236?7:3;
         Stream stream=new Stream(new byte[size]);
         stream.writeWordBigEndian(opcode+key);
         switch(opcode) {
@@ -49,6 +49,8 @@ final class WorldAction {
                 stream.method433(x);stream.method432(id);stream.method433(y);break;
             case 228:
                 stream.method432(id);stream.method432(y);stream.writeWord(x);break;
+            case 181:stream.method431(y);stream.writeWord(id);stream.method431(x);stream.method432(spell);break;
+            case 35:stream.method431(x);stream.method432(spell);stream.method432(y);stream.method431(id);break;
             case 236:
                 stream.method431(y);stream.writeWord(id);stream.method431(x);break;
             default:
