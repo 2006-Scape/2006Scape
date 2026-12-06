@@ -103,6 +103,19 @@ final class OriginalScene {
     private byte[][][] tileFlags;
     private int[][][] heights;
     private int baseX, baseY, scenePlane = -1;
+    private CollisionMap[] sceneCollision;
+
+    // World-coordinate adapter for the original route search.
+    int[][] route(int startX,int startY,int targetX,int targetY,int plane,boolean fallback) {
+        synchronized(OriginalScene.class) {
+            if(sceneCollision==null||scenePlane!=plane||plane<0||plane>=sceneCollision.length)return null;
+            int[][] result=OriginalRoute.find(sceneCollision[plane],startX-baseX,startY-baseY,
+                    targetX-baseX,targetY-baseY,0,0,0,0,0,fallback);
+            if(result!=null)for(int[] point:result){point[0]+=baseX;point[1]+=baseY;}
+            return result;
+        }
+    }
+
     private int viewportWidth, viewportHeight;
     private int[] pixels;
     private Model avatar;
@@ -266,6 +279,7 @@ final class OriginalScene {
         builder.method171(collision, world);
         mapDirty=true;
         world.method275(0);
+        sceneCollision = collision;
         scenePlane = plane;
     }
 
