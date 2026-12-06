@@ -1,0 +1,220 @@
+package org.scapegod.mobile;
+final class OriginalInterface {
+static OriginalInterface[] interfaceCache;
+int id,parentID,type,atActionType,anInt214,width,height,anInt230,scrollMax,invSpritePadX,invSpritePadY,textColor,anInt219,anInt216,anInt239,anInt233,mediaID,anInt255,anInt256,anInt257,anInt258,anInt269,anInt270,anInt271,spellUsableOn;
+boolean aBoolean266,aBoolean259,isInventoryInterface,usableItemInterface,aBoolean235,aBoolean227,aBoolean223,aBoolean268;
+int[] anIntArray245,anIntArray212,children,childX,childY,inv,invStackSizes,spritesX,spritesY;
+int[][] valueIndexArray;
+byte aByte254;
+String[] actions;
+String disabledText,enabledText,selectedActionName,spellName,tooltip;
+static void unpack(StreamLoader streamLoader) {
+
+		Stream stream = new Stream(streamLoader.getDataForName("data"));
+		int i = -1;
+		int j = stream.readUnsignedWord();
+		interfaceCache = new OriginalInterface[j];
+		while (stream.currentOffset < stream.buffer.length) {
+			int k = stream.readUnsignedWord();
+			if (k == 65535) {
+				i = stream.readUnsignedWord();
+				k = stream.readUnsignedWord();
+			}
+			OriginalInterface rsInterface = interfaceCache[k] = new OriginalInterface();
+			rsInterface.id = k;
+			rsInterface.parentID = i;
+			rsInterface.type = stream.readUnsignedByte();
+			rsInterface.atActionType = stream.readUnsignedByte();
+			rsInterface.anInt214 = stream.readUnsignedWord();
+			rsInterface.width = stream.readUnsignedWord();
+			rsInterface.height = stream.readUnsignedWord();
+			rsInterface.aByte254 = (byte) stream.readUnsignedByte();
+			rsInterface.anInt230 = stream.readUnsignedByte();
+			if (rsInterface.anInt230 != 0) {
+				rsInterface.anInt230 = (rsInterface.anInt230 - 1 << 8) + stream.readUnsignedByte();
+			} else {
+				rsInterface.anInt230 = -1;
+			}
+			int i1 = stream.readUnsignedByte();
+			if (i1 > 0) {
+				rsInterface.anIntArray245 = new int[i1];
+				rsInterface.anIntArray212 = new int[i1];
+				for (int j1 = 0; j1 < i1; j1++) {
+					rsInterface.anIntArray245[j1] = stream.readUnsignedByte();
+					rsInterface.anIntArray212[j1] = stream.readUnsignedWord();
+				}
+
+			}
+			int k1 = stream.readUnsignedByte();
+			if (k1 > 0) {
+				rsInterface.valueIndexArray = new int[k1][];
+				for (int l1 = 0; l1 < k1; l1++) {
+					int i3 = stream.readUnsignedWord();
+					rsInterface.valueIndexArray[l1] = new int[i3];
+					for (int l4 = 0; l4 < i3; l4++) {
+						rsInterface.valueIndexArray[l1][l4] = stream.readUnsignedWord();
+					}
+
+				}
+
+			}
+			if (rsInterface.type == 0) {
+				rsInterface.scrollMax = stream.readUnsignedWord();
+				rsInterface.aBoolean266 = stream.readUnsignedByte() == 1;
+				int i2 = stream.readUnsignedWord();
+				rsInterface.children = new int[i2];
+				rsInterface.childX = new int[i2];
+				rsInterface.childY = new int[i2];
+				for (int j3 = 0; j3 < i2; j3++) {
+					rsInterface.children[j3] = stream.readUnsignedWord();
+					rsInterface.childX[j3] = stream.readSignedWord();
+					rsInterface.childY[j3] = stream.readSignedWord();
+				}
+
+			}
+			if (rsInterface.type == 1) {
+				stream.readUnsignedWord();
+				stream.readUnsignedByte();
+			}
+			if (rsInterface.type == 2) {
+				rsInterface.inv = new int[rsInterface.width * rsInterface.height];
+				rsInterface.invStackSizes = new int[rsInterface.width * rsInterface.height];
+				rsInterface.aBoolean259 = stream.readUnsignedByte() == 1;
+				rsInterface.isInventoryInterface = stream.readUnsignedByte() == 1;
+				rsInterface.usableItemInterface = stream.readUnsignedByte() == 1;
+				rsInterface.aBoolean235 = stream.readUnsignedByte() == 1;
+				rsInterface.invSpritePadX = stream.readUnsignedByte();
+				rsInterface.invSpritePadY = stream.readUnsignedByte();
+				rsInterface.spritesX = new int[20];
+				rsInterface.spritesY = new int[20];
+
+				for (int j2 = 0; j2 < 20; j2++) {
+					int k3 = stream.readUnsignedByte();
+					if (k3 == 1) {
+						rsInterface.spritesX[j2] = stream.readSignedWord();
+						rsInterface.spritesY[j2] = stream.readSignedWord();
+						String s1 = stream.readString();
+						
+					}
+				}
+
+				rsInterface.actions = new String[5];
+				for (int l3 = 0; l3 < 5; l3++) {
+					rsInterface.actions[l3] = stream.readString();
+					if (rsInterface.actions[l3].length() == 0) {
+						rsInterface.actions[l3] = null;
+					}
+				}
+				if(rsInterface.parentID == 3822) {
+					rsInterface.actions[2] = "Sell 10";
+					rsInterface.actions[3] = "Sell X";
+				}
+				if(rsInterface.id == 3900) {
+					rsInterface.actions[2] = "Buy 10";
+					rsInterface.actions[3] = "Buy X";
+				}
+			}
+			if (rsInterface.type == 3) {
+				rsInterface.aBoolean227 = stream.readUnsignedByte() == 1;
+			}
+			if (rsInterface.type == 4 || rsInterface.type == 1) {
+				rsInterface.aBoolean223 = stream.readUnsignedByte() == 1;
+				int k2 = stream.readUnsignedByte();
+				
+				rsInterface.aBoolean268 = stream.readUnsignedByte() == 1;
+			}
+			if (rsInterface.type == 4) {
+				rsInterface.disabledText = stream.readString();
+				rsInterface.enabledText = stream.readString();
+			}
+			if (rsInterface.type == 1 || rsInterface.type == 3 || rsInterface.type == 4) {
+				rsInterface.textColor = stream.readDWord();
+			}
+			if (rsInterface.type == 3 || rsInterface.type == 4) {
+				rsInterface.anInt219 = stream.readDWord();
+				rsInterface.anInt216 = stream.readDWord();
+				rsInterface.anInt239 = stream.readDWord();
+			}
+			if (rsInterface.type == 5) {
+				String s = stream.readString();
+				
+				s = stream.readString();
+				
+			}
+			if (rsInterface.type == 6) {
+				int l = stream.readUnsignedByte();
+				if (l != 0) {
+					rsInterface.anInt233 = 1;
+					rsInterface.mediaID = (l - 1 << 8) + stream.readUnsignedByte();
+				}
+				l = stream.readUnsignedByte();
+				if (l != 0) {
+					rsInterface.anInt255 = 1;
+					rsInterface.anInt256 = (l - 1 << 8) + stream.readUnsignedByte();
+				}
+				l = stream.readUnsignedByte();
+				if (l != 0) {
+					rsInterface.anInt257 = (l - 1 << 8) + stream.readUnsignedByte();
+				} else {
+					rsInterface.anInt257 = -1;
+				}
+				l = stream.readUnsignedByte();
+				if (l != 0) {
+					rsInterface.anInt258 = (l - 1 << 8) + stream.readUnsignedByte();
+				} else {
+					rsInterface.anInt258 = -1;
+				}
+				rsInterface.anInt269 = stream.readUnsignedWord();
+				rsInterface.anInt270 = stream.readUnsignedWord();
+				rsInterface.anInt271 = stream.readUnsignedWord();
+			}
+			if (rsInterface.type == 7) {
+				rsInterface.inv = new int[rsInterface.width * rsInterface.height];
+				rsInterface.invStackSizes = new int[rsInterface.width * rsInterface.height];
+				rsInterface.aBoolean223 = stream.readUnsignedByte() == 1;
+				int l2 = stream.readUnsignedByte();
+				
+				rsInterface.aBoolean268 = stream.readUnsignedByte() == 1;
+				rsInterface.textColor = stream.readDWord();
+				rsInterface.invSpritePadX = stream.readSignedWord();
+				rsInterface.invSpritePadY = stream.readSignedWord();
+				rsInterface.isInventoryInterface = stream.readUnsignedByte() == 1;
+				rsInterface.actions = new String[5];
+				for (int k4 = 0; k4 < 5; k4++) {
+					rsInterface.actions[k4] = stream.readString();
+					if (rsInterface.actions[k4].length() == 0) {
+						rsInterface.actions[k4] = null;
+					}
+				}
+
+			}
+			if (rsInterface.atActionType == 2 || rsInterface.type == 2) {
+				rsInterface.selectedActionName = stream.readString();
+				rsInterface.spellName = stream.readString();
+				rsInterface.spellUsableOn = stream.readUnsignedWord();
+			}
+			if (rsInterface.type == 8) {
+				rsInterface.disabledText = stream.readString();
+			}
+			if (rsInterface.atActionType == 1 || rsInterface.atActionType == 4 || rsInterface.atActionType == 5 || rsInterface.atActionType == 6) {
+				rsInterface.tooltip = stream.readString();
+				if (rsInterface.tooltip.length() == 0) {
+					if (rsInterface.atActionType == 1) {
+						rsInterface.tooltip = "Ok";
+					}
+					if (rsInterface.atActionType == 4) {
+						rsInterface.tooltip = "Select";
+					}
+					if (rsInterface.atActionType == 5) {
+						rsInterface.tooltip = "Select";
+					}
+					if (rsInterface.atActionType == 6) {
+						rsInterface.tooltip = "Continue";
+					}
+				}
+			}
+		}
+
+	}
+
+}
