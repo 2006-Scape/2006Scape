@@ -262,4 +262,22 @@ static void unpack(StreamLoader streamLoader) {
         }
         return true;
     }
+    static final class Positioned {
+        final OriginalInterface widget;
+        final int x,y;
+        Positioned(OriginalInterface widget,int x,int y){this.widget=widget;this.x=x;this.y=y;}
+    }
+    static java.util.List<Positioned> layout(int root){
+        java.util.List<Positioned> result=new java.util.ArrayList<>();
+        layout(root,0,0,result,new java.util.HashSet<Integer>());
+        return result;
+    }
+    private static void layout(int id,int x,int y,java.util.List<Positioned> result,java.util.Set<Integer> path){
+        OriginalInterface[] cache=interfaceCache;
+        if(cache==null||id<0||id>=cache.length||cache[id]==null||!path.add(id))return;
+        OriginalInterface w=cache[id];
+        if(w.type!=0)result.add(new Positioned(w,x,y));
+        if(w.children!=null)for(int i=0;i<w.children.length;i++)layout(w.children[i],x+w.childX[i],y+w.childY[i],result,path);
+        path.remove(id);
+    }
 }
