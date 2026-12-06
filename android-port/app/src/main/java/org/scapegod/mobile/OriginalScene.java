@@ -1101,8 +1101,12 @@ final class OriginalScene {
         for(LiveWorld.TileEntity item:live.items) {
             if(item.plane!=plane)continue;
             int[] projection=point(item.x,item.y,plane,1,0);
-            if(projection!=null) targets.add(new Target(LiveWorld.LOOT,item.id,item.x,item.y,plane,projection,
-                    "",new String[]{"Take"},0,0,0,999));
+            if(projection!=null){
+                ItemDef def=ItemDef.forID(item.id);
+                String[] actions=def!=null&&def.groundActions!=null?def.groundActions.clone():new String[5];
+                if(actions[2]==null)actions[2]="Take";
+                targets.add(new Target(LiveWorld.LOOT,item.id,item.x,item.y,plane,projection,"",actions,0,0,0,999));
+            }
         }
     }
 
