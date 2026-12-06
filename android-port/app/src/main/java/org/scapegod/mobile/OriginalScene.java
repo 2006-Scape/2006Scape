@@ -539,6 +539,24 @@ final class OriginalScene {
         return dx==0&&dy==0?fallback:(int)Math.round(Math.atan2(-dx,-dy)*1024/Math.PI)&2047;
     }
 
+    private void placeProjectiles(LiveWorld.Snapshot live,int plane){
+        if(live==null||SpotAnim.cache==null)return;
+        for(LiveWorld.Projectile p:live.projectiles){
+            int age=(int)((System.nanoTime()-p.received)/20_000_000L);
+            if(p.plane!=plane||age<p.delay||age>p.duration||p.id<0||p.id>=SpotAnim.cache.length||SpotAnim.cache[p.id]==null)continue;
+            int sx=(p.x-baseX)*128+64,sy=(p.y-baseY)*128+64;
+            int ex=(p.endX-baseX)*128+64,ey=(p.endY-baseY)*128+64;
+            if(sx<0||sy<0||ex<0||ey<0||sx>=103*128||sy>=103*128||ex>=103*128||ey>=103*128||(sx==ex&&sy==ey))continue;
+            Animable_Sub4 projectile=new Animable_Sub4(p.slope,p.endHeight,p.delay,p.duration,p.offset,plane,
+                    groundHeight(sx,sy,plane)-p.startHeight,sy,sx,p.target,p.id);
+            projectile.method455(p.delay,ey,groundHeight(ex,ey,plane)-p.endHeight,ex);
+            projectile.method456(age-p.delay+1);
+            int px=(int)projectile.aDouble1585,py=(int)projectile.aDouble1586;
+            if(px<0||py<0||px>=103*128||py>=103*128)continue;
+            world.method285(plane,projectile.anInt1595,(int)projectile.aDouble1587,-1,py,60,px,projectile,false);
+        }
+    }
+
     private void placeLive(LiveWorld.Snapshot live,int plane,int localX,int localY) {
         if(live==null)return;
         for(LiveWorld.Entity entity:live.entities) {
@@ -866,6 +884,7 @@ final class OriginalScene {
             if(actor!=null&&actor.local!=null)
                 placeGraphic(actor.local,motion(actor.local),plane,playerX,playerY,elevation);
             placeLive(live,plane,x,y);
+            placeProjectiles(live,plane);
             try {
                 world.method313(cameraX, cameraY, yaw, cameraZ,
                         visiblePlane(cameraX, cameraY, playerX, playerY, plane), pitch);
