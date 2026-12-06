@@ -174,7 +174,10 @@ final class MobileHud {
             Bitmap tabBackground=i<4?tabTop:tabBottom;
             if(tabBackground!=null){
                 paint.setColor(0xffffffff);
-                canvas.drawBitmap(tabBackground,null,new android.graphics.Rect(box.x,box.y,box.x+box.width,box.y+box.height),paint);
+                // The cached backhmid sprites are full strips, not individual buttons.
+                int left=tabBackground.getWidth()*(i%4)/4;
+                int right=tabBackground.getWidth()*(i%4+1)/4;
+                canvas.drawBitmap(tabBackground,new android.graphics.Rect(left,0,right,tabBackground.getHeight()),new android.graphics.Rect(box.x,box.y,box.x+box.width,box.y+box.height),paint);
             }else panel(canvas, box.x, box.y, box.width, box.height, 8,
                     active ? 0xff765336 : 0xff403429, active ? 0xff46301e : DARK,
                     active ? GOLD : BRONZE);
