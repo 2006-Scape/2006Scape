@@ -235,14 +235,14 @@ final class LiveWorld {
         int mask=s.readUnsignedByte();
         if ((mask&0x10)!=0) npc.sequence(s.method434(),s.readUnsignedByte());
         if ((mask&8)!=0) {
-            int damage=s.readUnsignedByteA(); s.method427();
+            int damage=s.readUnsignedByteA(); npc.hitType=s.method427();
             npc.hit(damage,s.readUnsignedByteA(),s.readUnsignedByte());
         }
         if ((mask&0x80)!=0) npc.graphic(s.readUnsignedWord(),s.readDWord());
-        if ((mask&0x20)!=0) s.currentOffset+=2;
-        if ((mask&1)!=0) s.readString();
+        if ((mask&0x20)!=0) {int target=s.readUnsignedWord();npc.target=target==65535?-1:target;}
+        if ((mask&1)!=0) {npc.overheadText=s.readString();npc.overheadRevision++;}
         if ((mask&0x40)!=0) {
-            int damage=s.method427(); s.method428();
+            int damage=s.method427(); npc.hitType=s.method428();
             npc.hit(damage,s.method428(),s.method427());
         }
         if ((mask&2)!=0) npc.id=s.method436();
