@@ -28,6 +28,7 @@ final class MobileAudio {
             .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
     private MediaPlayer player;
     private int track=-1;
+    private int musicRevision;
     private float musicVolume=.5f,effectVolume=.7f;
     private boolean foreground=true;
 
@@ -42,13 +43,14 @@ final class MobileAudio {
         Stream input=new Stream(payload);
         if(opcode==74&&payload.length==2){
             int song=input.method434();
-            handler.post(()->{track=song==65535?-1:song;playMusic(track);});
+            handler.post(()->{musicRevision++;track=song==65535?-1:song;playMusic(track);});
         }else if(opcode==121&&payload.length==4){
             // The server sends both quick-song fields little-endian.
             int song=input.method434(),delay=input.method434();
             handler.post(()->{
+                int revision=++musicRevision;
                 playMusic(song);
-                handler.postDelayed(()->playMusic(track),Math.max(600,delay*20L));
+                handler.postDelayed(()->{if(revision==musicRevision)playMusic(track);},Math.max(600,delay*20L));
             });
         }else if(opcode==174&&payload.length==5){
             int id=input.readUnsignedWord(),delay=input.readUnsignedWord(),volume=input.readUnsignedByte();
@@ -59,6 +61,7 @@ final class MobileAudio {
     void volume(float music,float effects){
         handler.post(()->{
             musicVolume=music;effectVolume=effects;
+            for(AudioTrack sound:sounds)if(effects==0)sound.setVolume(0);
             if(player!=null)player.setVolume(music,music);
             else if(music>0)playMusic(track);
         });
@@ -73,7 +76,7 @@ final class MobileAudio {
 
     void resetSession(){
         handler.removeCallbacksAndMessages(null);
-        handler.post(()->{track=-1;stopAudio();});
+        handler.post(()->{musicRevision++;track=-1;stopAudio();});
     }
 
     void destroy(){
