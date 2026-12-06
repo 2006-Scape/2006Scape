@@ -1204,13 +1204,40 @@ final class OriginalScene {
     }
 
     int[] npcPortrait(int id,int size)throws IOException {return npcPortrait(id,size,-1,0);}
-    int[] npcPortrait(int id,int size,int sequence,int elapsed)throws IOException {
+    int[] npcPortrait(int id,int size,int sequence,int elapsed)throws IOException {return dialoguePortrait(id,null,size,sequence,elapsed);}
+    int[] playerPortrait(PlayerAppearance appearance,int size,int sequence,int elapsed)throws IOException {return dialoguePortrait(-1,appearance,size,sequence,elapsed);}
+    private int[] dialoguePortrait(int id,PlayerAppearance appearance,int size,int sequence,int elapsed)throws IOException {
         synchronized(OriginalScene.class) {
             if(active!=this||pixels==null)return null;
             try(RandomAccessFile data=open("dat");RandomAccessFile index=open("idx1")) {
                 models=new Decompressor(data,index,2);
-                EntityDef def=EntityDef.forID(id);
-                Model head=def==null?null:def.method160();
+                Model head;
+                if(appearance!=null&&appearance.parts[0]!=65535){
+                    java.util.List<Model> parts=new java.util.ArrayList<>();
+                    for(int part:appearance.parts){
+                        Model model=null;
+                        if(part>=256&&part<512){
+                            if(part-256>=IDK.cache.length)return null;
+                            IDK kit=IDK.cache[part-256];if(!kit.method539())return null;model=kit.method540();
+                        }else if(part>=512){
+                            if(part-512>=ItemDef.totalItems)return null;
+                            ItemDef item=ItemDef.forID(part-512);if(!item.method192(appearance.gender))return null;model=item.method194(appearance.gender);
+                        }
+                        if(model!=null)parts.add(model);
+                    }
+                    if(parts.isEmpty())return null;
+                    head=new Model(parts.size(),parts.toArray(new Model[0]));
+                    for(int i=0;i<BODY_COLORS.length;i++){
+                        int color=appearance.colors[i];
+                        if(color>0&&color<BODY_COLORS[i].length){
+                            head.method476(BODY_COLORS[i][0],BODY_COLORS[i][color]);
+                            if(i==1)head.method476(HAIR_COLORS[0],HAIR_COLORS[color]);
+                        }
+                    }
+                }else{
+                    int npc=appearance==null?id:appearance.parts[1];
+                    EntityDef def=EntityDef.forID(npc);head=def==null?null:def.method160();
+                }
                 if(head==null)return null;
                 int frame=frameAt(sequence,elapsed,true);
                 if(frame!=-1){
