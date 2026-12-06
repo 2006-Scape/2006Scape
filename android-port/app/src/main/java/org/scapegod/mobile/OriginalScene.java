@@ -51,6 +51,7 @@ final class OriginalScene {
         int graphicRevision,graphicStart;
         int overheadRevision,overheadStart=-10000;
         int fromX,fromY,toX,toY,moveStart,moveDuration;
+        int facingAngle, movementAngle;
     }
 
     private float brightness=.8f,appliedBrightness=-1;
@@ -529,7 +530,7 @@ final class OriginalScene {
             base = overrideAvatar(appearance, new int[0], gear == null ? new int[0][] : gear,
                     Animation.anims[entity.animation], base);
         }
-        int sequence=entity.motion==2?appearance.run:entity.motion==1?appearance.walk:appearance.stand;
+        int sequence=directionalSequence(appearance, entity.motion, state.movementAngle, state.facingAngle);
         int frame=action==-1?frameAt(sequence,tick-state.motionStart,true):action;
         Model pose=Model.aModel_1621;
         int movementFrame = action != -1 && entity.motion != 0
@@ -544,6 +545,20 @@ final class OriginalScene {
         pose.anIntArrayArray1658 = null;
         pose.anIntArrayArray1657 = null;
         return pose;
+    }
+
+    // Direction ranges from the original desktop movement sequence selection.
+    private static int directionalSequence(PlayerAppearance appearance, int motion, int movementAngle, int facingAngle) {
+        if (motion == 0) return appearance.stand;
+        int delta = (movementAngle - facingAngle) & 2047;
+        if (delta > 1024) delta -= 2048;
+        int sequence = appearance.turnAround;
+        if (delta >= -256 && delta <= 256) sequence = appearance.walk;
+        else if (delta >= 256 && delta < 768) sequence = appearance.turnRight;
+        else if (delta >= -768 && delta <= -256) sequence = appearance.turnLeft;
+        if (sequence < 0 || sequence >= Animation.anims.length) sequence = appearance.walk;
+        if (motion == 2 && sequence == appearance.walk && appearance.run >= 0 && appearance.run < Animation.anims.length) sequence = appearance.run;
+        return sequence;
     }
 
     private Motion motion(LiveWorld.Entity entity) {
@@ -701,7 +716,9 @@ final class OriginalScene {
             if(x<0||y<0||x>=103*128||y>=103*128)continue;
             int orientation=(int)Math.round(Math.atan2(-WorldState.DX[entity.direction],
                     -WorldState.DY[entity.direction])*1024/Math.PI)&2047;
+            state.movementAngle = orientation;
             orientation=facing(entity,live,localX,localY,orientation);
+            state.facingAngle = orientation;
             world.method285(plane,orientation,groundHeight(x,y,plane),-1,y,
                     (size-1)*64+60,x,new Animable() {
                         @Override public Model getRotatedModel() {return remoteModel(entity,npc,state);}
