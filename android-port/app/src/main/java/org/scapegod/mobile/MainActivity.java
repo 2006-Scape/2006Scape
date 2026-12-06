@@ -885,20 +885,24 @@ public class MainActivity extends Activity {
      paint.setColor(Color.BLACK);canvas.drawText(target.overheadText,x+1,y-53,paint);
      paint.setColor(0xffffff00);canvas.drawText(target.overheadText,x,y-54,paint);
  }
- if(target.hitAge>=300||target.maxHp<=0)continue;
- paint.setColor(0xff721c19);canvas.drawRect(x-17,y-9,x+17,y-5,paint);
- paint.setColor(0xff68b84e);
- canvas.drawRect(x-17,y-9,x-17+34f*Math.min(target.hp,target.maxHp)/target.maxHp,y-5,paint);
- if(target.hitAge>=65)continue;
- Bitmap hit=assets!=null&&target.hitType>=0&&target.hitType<assets.hitsplats.length?assets.hitsplats[target.hitType]:null;
- if(hit!=null){
-     canvas.drawBitmap(hit,x-hit.getWidth()/2f,y+10-hit.getHeight()/2f,paint);
- }else{
-     paint.setColor(target.hitType==2?0xff387a32:target.damage==0?0xff224a83:0xff962b24);
-     canvas.drawCircle(x,y+10,9,paint);
+ long combatCycle=System.nanoTime()/20_000_000L;
+ if(target.healthUntil>combatCycle&&target.maxHp>0){
+ float filled=30f*Math.max(0,Math.min(target.hp,target.maxHp))/target.maxHp;
+ paint.setColor(0xff00ff00);canvas.drawRect(x-15,y-3,x-15+filled,y+2,paint);
+ paint.setColor(0xffff0000);canvas.drawRect(x-15+filled,y-3,x+15,y+2,paint);
  }
- paint.setColor(Color.WHITE);
- canvas.drawText(Integer.toString(target.damage),x,y+14,paint);
+ for(int slot=0;slot<4;slot++){
+ if(target.hitExpiry[slot]<=combatCycle)continue;
+ float hx=x+(slot==2?-15:slot==3?15:0),hy=y+10-(slot==1?20:slot>=2?10:0);
+ int type=target.hitTypes[slot];
+ Bitmap hit=assets!=null&&type>=0&&type<assets.hitsplats.length?assets.hitsplats[type]:null;
+ if(hit!=null){
+ paint.setColor(Color.WHITE);canvas.drawBitmap(hit,hx-12,hy-12,paint);
+ paint.setColor(Color.BLACK);canvas.drawText(Integer.toString(target.hitAmounts[slot]),hx,hy+4,paint);
+ paint.setColor(Color.WHITE);canvas.drawText(Integer.toString(target.hitAmounts[slot]),hx-1,hy+3,paint);
+ }
+ }
+
  }
  }
 
