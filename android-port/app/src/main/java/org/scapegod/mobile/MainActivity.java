@@ -312,9 +312,18 @@ public class MainActivity extends Activity {
      if(target.kind==LiveWorld.PLAYER&&(mask&8)!=0)return 249;
      return 0;
  }
+ private boolean deferredAttack(OriginalScene.Target target,int option){
+     return target.kind==LiveWorld.NPC&&"Attack".equalsIgnoreCase(target.actions[option])&&actor!=null&&actor.appearance!=null&&actor.appearance.combatLevel>=0&&target.combatLevel>actor.appearance.combatLevel;
+ }
+ private java.util.List<Integer> orderedWorldOptions(OriginalScene.Target target){
+     java.util.List<Integer> options=new java.util.ArrayList<>();
+     if(target.kind==LiveWorld.NPC)for(int i=0;i<target.actions.length;i++)if("Attack".equalsIgnoreCase(target.actions[i])&&!deferredAttack(target,i))options.add(i);
+     for(int i=0;i<target.actions.length;i++)if(target.kind!=LiveWorld.NPC||!"Attack".equalsIgnoreCase(target.actions[i]))options.add(i);
+     return options;
+ }
  private boolean chooseWorldAction(OriginalScene.Target target){
  if(selectedSpell!=0){int opcode=spellTargetOpcode(target);if(opcode!=0){sendWorld(target,opcode);return true;}return false;}
- for(int i=0;i<target.actions.length;i++){
+ for(int i:orderedWorldOptions(target)){
  String label=target.actions[i];
  int opcode=worldOpcode(target,i);
  if(label!=null&&opcode!=0){sendWorld(target,opcode);return true;}
@@ -359,6 +368,8 @@ public class MainActivity extends Activity {
  java.util.List<String> labels=new java.util.ArrayList<>();
  java.util.List<Runnable> commands=new java.util.ArrayList<>();
  java.util.Set<String> keys=new java.util.HashSet<>();
+ java.util.List<String> deferredLabels=new java.util.ArrayList<>();
+ java.util.List<Runnable> deferredCommands=new java.util.ArrayList<>();
  for(OriginalScene.Target target:targets){
  if(!keys.add(target.kind+":"+target.id+":"+target.x+":"+target.y))continue;
  String name=target.kind==LiveWorld.LOOT?itemInfo(target.id).name:target.name;
@@ -368,11 +379,13 @@ public class MainActivity extends Activity {
  }
  name=(target.kind==LiveWorld.NPC?"@yel@":target.kind==LiveWorld.OBJECT?"@cya@":target.kind==LiveWorld.LOOT?"@lre@":"@whi@")+name;
  if(selectedSpell!=0){int cast=spellTargetOpcode(target);if(cast!=0){labels.add("Cast on "+name);commands.add(()->sendWorld(target,cast));}continue;}
- for(int i=0;i<target.actions.length;i++){
+ java.util.List<Integer> options=orderedWorldOptions(target);
+ for(int i=0;i<target.actions.length;i++)if(deferredAttack(target,i))options.add(i);
+ for(int i:options){
  int opcode=worldOpcode(target,i);
  if(target.actions[i]!=null&&opcode!=0){
- labels.add((opcode==131||opcode==249?"Cast on":target.actions[i])+" "+name);
- commands.add(()->sendWorld(target,opcode));
+ (deferredAttack(target,i)?deferredLabels:labels).add((opcode==131||opcode==249?"Cast on":target.actions[i])+" "+name);
+ (deferredAttack(target,i)?deferredCommands:commands).add(()->sendWorld(target,opcode));
  if(opcode==131)break;
  }
  }
@@ -383,6 +396,7 @@ public class MainActivity extends Activity {
      break;
  }
  if(tile!=null){labels.add("Walk here");commands.add(()->setDestination(tile,x,y));}
+ labels.addAll(deferredLabels);commands.addAll(deferredCommands);
  if(labels.isEmpty())return;
  if(MobileHud.MENU_HEADER+(labels.size()+1)*MobileHud.MENU_ROW>GameSurface.WORLD_HEIGHT){
      new AlertDialog.Builder(this).setTitle("World actions").setItems(labels.stream().map(label->label.replaceAll("@[a-zA-Z0-9]{3}@","")).toArray(String[]::new),(dialog,index)->{if(inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(index).run();}).setNegativeButton("Cancel",null).show();return;
