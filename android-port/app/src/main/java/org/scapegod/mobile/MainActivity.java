@@ -465,12 +465,12 @@ public class MainActivity extends Activity {
      return 0;
  }
  private boolean deferredAttack(OriginalScene.Target target,int option){
-     return target.kind==LiveWorld.NPC&&"Attack".equalsIgnoreCase(target.actions[option])&&actor!=null&&actor.appearance!=null&&actor.appearance.combatLevel>=0&&target.combatLevel>actor.appearance.combatLevel;
+     return (target.kind==LiveWorld.NPC||target.kind==LiveWorld.PLAYER)&&"Attack".equalsIgnoreCase(target.actions[option])&&actor!=null&&actor.appearance!=null&&actor.appearance.combatLevel>=0&&target.combatLevel>actor.appearance.combatLevel;
  }
  private java.util.List<Integer> orderedWorldOptions(OriginalScene.Target target){
      java.util.List<Integer> options=new java.util.ArrayList<>();
      if(target.kind==LiveWorld.NPC)for(int i=0;i<target.actions.length;i++)if("Attack".equalsIgnoreCase(target.actions[i])&&!deferredAttack(target,i))options.add(i);
-     for(int i=0;i<target.actions.length;i++)if(target.kind!=LiveWorld.NPC||!"Attack".equalsIgnoreCase(target.actions[i]))options.add(i);
+     for(int i=0;i<target.actions.length;i++)if((target.kind!=LiveWorld.NPC||!"Attack".equalsIgnoreCase(target.actions[i]))&&!deferredAttack(target,i))options.add(i);
      return options;
  }
  private boolean chooseWorldAction(OriginalScene.Target target){
@@ -527,7 +527,7 @@ public class MainActivity extends Activity {
  for(OriginalScene.Target target:targets){
  if(!keys.add(target.kind+":"+target.id+":"+target.x+":"+target.y))continue;
  String name=target.kind==LiveWorld.LOOT?itemInfo(target.id).name:target.name;
- if(target.kind==LiveWorld.NPC&&target.combatLevel>0){
+ if((target.kind==LiveWorld.NPC||target.kind==LiveWorld.PLAYER)&&target.combatLevel>0){
      int local=actor==null||actor.appearance==null?-1:actor.appearance.combatLevel;
      name+=(local<0?"@yel@":combatDiffColor(local,target.combatLevel))+" (level-"+target.combatLevel+")";
  }
