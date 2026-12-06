@@ -11,6 +11,7 @@ final class WorldAction {
         this.opcode=opcode;this.id=id;this.x=x;this.y=y;this.plane=plane;this.spell=spell;
     }
 
+    static WorldAction widgetButton(int widgetId){return button((widgetId>>>8)*1000+(widgetId&255));}
     static WorldAction button(int actionId) {
         return new WorldAction(BUTTON,actionId,0,0,-1,0);
     }
