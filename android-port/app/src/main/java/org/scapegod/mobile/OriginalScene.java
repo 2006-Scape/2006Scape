@@ -53,6 +53,52 @@ final class OriginalScene {
         }
     }
 
+    android.graphics.Bitmap overheadSpeech(Target target){
+        synchronized(OriginalScene.class){
+            if(interfaceFonts==null||target.overheadText.isEmpty())return null;
+            TextDrawingArea font=interfaceFonts[2];
+            String label=target.overheadText.replaceAll("[^\\x00-\\xFF]","?");
+            int age=Math.max(0,Math.min(149,target.overheadAge)),effect=target.overheadEffect;
+            int color=0xffff00;
+            int[] colors={0xffff00,0xff0000,0x00ff00,0x00ffff,0xff00ff,0xffffff};
+            switch(target.overheadColor){
+                case 0:case 1:case 2:case 3:case 4:case 5:color=colors[target.overheadColor];break;
+                case 6:color=tick%20>=10?0xffff00:0xff0000;break;
+                case 7:color=tick%20>=10?0x00ffff:255;break;
+                case 8:color=tick%20>=10?0x80ff80:45056;break;
+                case 9:color=age<50?0xff0000+1280*age:age<100?0xffff00-0x50000*(age-50):0x00ff00+5*(age-100);break;
+                case 10:color=age<50?0xff0000+5*age:age<100?0xff00ff-0x50000*(age-50):255+0x50000*(age-100)-5*(age-100);break;
+                case 11:color=age<50?0xffffff-0x50005*age:age<100?0x00ff00+0x50005*(age-50):0xffffff-0x50000*(age-100);break;
+            }
+            int width=Math.max(104,font.method384(label)+24),height=font.anInt1497+64,center=width/2,baseline=height-32;
+            if(width>4096)return null;
+            int[] old=DrawingArea.pixels;int ow=DrawingArea.width,oh=DrawingArea.height,tx=DrawingArea.topX,ty=DrawingArea.topY,bx=DrawingArea.bottomX,by=DrawingArea.bottomY,cx=DrawingArea.centerX,cy=DrawingArea.centerY,a=DrawingArea.anInt1387;
+            int[] image=new int[width*height];java.util.Arrays.fill(image,0x010203);
+            try{
+                DrawingArea.initDrawingArea(height,width,image);
+                for(int shadow=1;shadow>=0;shadow--){
+                    int y=baseline+shadow,c=shadow==1?0:color;
+                    switch(effect){
+                        case 1:font.method386(c,label,center,tick,y);break;
+                        case 2:font.method387(center,label,tick,y,c);break;
+                        case 3:font.method388(age,label,tick,y,center,c);break;
+                        case 4:
+                            DrawingArea.setDrawingArea(height,center-50,center+50,0);
+                            font.textLeft(c,label,y,center+50-age*(font.method384(label)+100)/150);break;
+                        case 5:
+                            DrawingArea.setDrawingArea(baseline+5,0,width,baseline-font.anInt1497-1);
+                            font.textCenter(c,label,y+(age<25?age-25:age>125?age-125:0),center);break;
+                        default:font.textCenter(c,label,y,center);
+                    }
+                }
+                for(int i=0;i<image.length;i++)image[i]=image[i]==0x010203?0:image[i]|0xff000000;
+                return android.graphics.Bitmap.createBitmap(image,width,height,android.graphics.Bitmap.Config.ARGB_8888);
+            }finally{
+                DrawingArea.pixels=old;DrawingArea.width=ow;DrawingArea.height=oh;DrawingArea.topX=tx;DrawingArea.topY=ty;DrawingArea.bottomX=bx;DrawingArea.bottomY=by;DrawingArea.centerX=cx;DrawingArea.centerY=cy;DrawingArea.anInt1387=a;
+            }
+        }
+    }
+
     private Background destinationFlag;
     private final Background[] clickCrosses=new Background[8];
     private int crossX,crossY,crossTick=-10000,crossType;
