@@ -42,8 +42,9 @@ final class AccountLogin {
  if(!loggedIn)return;a=java.util.Arrays.copyOfRange(a,3,a.length);}
  int pos=0;while(pos<a.length){if(opcode<0){opcode=(a[pos++] - incoming.getNextKey())&255;if(opcode>=SizeConstants.packetSizes.length)throw new IOException("Unknown opcode "+opcode);length=SizeConstants.packetSizes[opcode];}if(length==-1){if(pos>=a.length)break;length=a[pos++]&255;}else if(length==-2){if(a.length-pos<2)break;length=((a[pos++]&255)<<8)|(a[pos++]&255);}if(a.length-pos<length)break;boolean interfaceChanged=interfaces.update(opcode,length,a,pos);if(opcode==126&&length>=3){int id=((a[pos+length-2]&255)<<8)|((a[pos+length-1]-128)&255);strings.put(id,new String(a,pos,length-3,java.nio.charset.StandardCharsets.ISO_8859_1).replace('|','/'));}if(opcode==196&&length>=13){
  Stream pm=new Stream(java.util.Arrays.copyOfRange(a,pos,pos+length));
- long sender=pm.readQWord();pm.currentOffset+=5;
- message="From "+ContactAction.decodeName(sender)+": "+TextInput.method525(length-13,pm).replace('|','/');
+ long sender=pm.readQWord();pm.currentOffset+=4;
+ int rights=pm.readUnsignedByte();
+ message="From "+(rights==1?"@cr1@":rights==2||rights==3?"@cr2@":"")+ContactAction.decodeName(sender)+": "+TextInput.method525(length-13,pm).replace('|','/');
  }if(opcode==253&&length>0)message=new String(a,pos,length-1,java.nio.charset.StandardCharsets.ISO_8859_1).replace('|','/');byte[] payload=java.util.Arrays.copyOfRange(a,pos,pos+length);
  boolean widgetChanged=world.widgets.update(opcode,payload);
  if(interfaceChanged)amountPending=false;
