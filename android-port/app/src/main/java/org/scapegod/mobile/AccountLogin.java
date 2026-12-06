@@ -88,6 +88,7 @@ final class AccountLogin {
  OriginalScene.markDestination(approach[n-1][0],approach[n-1][1],world.plane);
  }
  if(!w.send(ByteString.of(interaction.encode(outgoing.getNextKey()))))throw new IOException("World action send failed");
+ if(interaction.opcode!=130&&interaction.opcode!=WorldAction.BUTTON)OriginalScene.markInteraction();
  if(interaction.opcode==130){interfaces.clear();amountPending=false;report("WORLD:"+world.summary()+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);}
  }
  int[] target=walk.getAndSet(null);
