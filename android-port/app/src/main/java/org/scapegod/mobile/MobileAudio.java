@@ -27,7 +27,7 @@ final class MobileAudio {
     private final AudioAttributes attributes=new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
     private MediaPlayer player;
-    private int track=-1;
+    private int track=-1,playingTrack=-1;
     private int musicRevision;
     private float musicVolume=.5f,effectVolume=.7f;
     private boolean foreground=true;
@@ -53,15 +53,15 @@ final class MobileAudio {
                 handler.postDelayed(()->{if(revision==musicRevision)playMusic(track);},Math.max(600,delay*20L));
             });
         }else if(opcode==174&&payload.length==5){
-            int id=input.readUnsignedWord(),delay=input.readUnsignedWord(),volume=input.readUnsignedByte();
-            handler.postDelayed(()->playEffect(id,volume),Math.min(5000,delay*20L));
+            int id=input.readUnsignedWord(),repeats=input.readUnsignedByte(),delay=input.readUnsignedWord();
+            handler.postDelayed(()->playEffect(id,100,Math.max(1,repeats)),delay*20L);
         }
     }
 
     void volume(float music,float effects){
         handler.post(()->{
             musicVolume=music;effectVolume=effects;
-            for(AudioTrack sound:sounds)if(effects==0)sound.setVolume(0);
+            for(AudioTrack sound:sounds)sound.setVolume(effects);
             if(player!=null)player.setVolume(music,music);
             else if(music>0)playMusic(track);
         });
@@ -85,6 +85,7 @@ final class MobileAudio {
     }
 
     private void playMusic(int song){
+        if(player!=null&&playingTrack==song&&foreground&&musicVolume>0)return;
         releaseMusic();
         if(song<0||song==65535||!foreground||musicVolume==0)return;
         try(RandomAccessFile data=open("dat");RandomAccessFile index=open("idx3")){
@@ -97,6 +98,7 @@ final class MobileAudio {
             }
             MediaPlayer next=new MediaPlayer();
             player=next;
+            playingTrack=song;
             next.setAudioAttributes(attributes);
             next.setDataSource(musicFile.getPath());
             next.setVolume(musicVolume,musicVolume);
@@ -153,6 +155,7 @@ final class MobileAudio {
     }
 
     private void releaseMusic(){
+        playingTrack=-1;
         if(player!=null){
             player.release();
             player=null;
