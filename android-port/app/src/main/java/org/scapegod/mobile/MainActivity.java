@@ -496,8 +496,9 @@ public class MainActivity extends Activity {
  if(selectedSpell!=0)return 131;
  return option<WorldAction.NPC_OPTIONS.length?WorldAction.NPC_OPTIONS[option]:0;
  case LiveWorld.PLAYER:
-     if(option==1)return 139;
-     if(option==2)return 39;
+     String label=target.actions[option];
+     if("Trade with".equalsIgnoreCase(label))return 139;
+     if("Follow".equalsIgnoreCase(label))return 39;
      String action=actor==null||actor.widgets==null?"":actor.widgets.playerOptions.getOrDefault(3,"");
      return action.equalsIgnoreCase("Attack")?(selectedSpell==0?73:249):action.equalsIgnoreCase("Challenge")?128:0;
  case LiveWorld.LOOT:return option==2?236:0;
