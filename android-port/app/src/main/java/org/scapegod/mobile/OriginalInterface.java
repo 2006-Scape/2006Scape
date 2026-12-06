@@ -252,13 +252,30 @@ static void unpack(StreamLoader streamLoader) {
         if(disabledBitmap==null)disabledBitmap=sprite(media,false);return disabledBitmap;
     }
     // Original extractInterfaceValues arithmetic and configuration opcodes.
-    private Integer configurationValue(int[] code,java.util.function.IntUnaryOperator settings){
+    private Integer configurationValue(int[] code,java.util.function.IntUnaryOperator settings,WorldState.Actor actor){
         int k=0,l=0,i1=0;
         try{
             while(l<code.length){
                 int j1=code[l++],k1=0,byte0=0;
                 switch(j1){
                     case 0:return k;
+                    case 1:if(actor==null)return null;k1=actor.skills[code[l++]];break;
+                    case 2:case 3:case 6:{
+                        if(actor==null||actor.widgets==null)return null;
+                        int xp=actor.widgets.experience(code[l++]);if(xp<0)return null;
+                        k1=j1==3?xp:j1==2?ServerUi.level(xp):ServerUi.levelXp(ServerUi.level(xp));break;
+                    }
+                    case 4:case 10:{
+                        if(actor==null||actor.widgets==null)return null;
+                        int container=code[l++],item=code[l++];
+                        if(!actor.widgets.containers.containsKey(container))return null;
+                        for(ServerUi.Stack stack:actor.widgets.items(container))if(stack!=null&&stack.id==item){if(j1==10){k1=0x3b9ac9ff;break;}k1+=stack.quantity;}
+                        break;
+                    }
+                    case 8:if(actor==null||actor.appearance==null||actor.appearance.combatLevel<0)return null;k1=actor.appearance.combatLevel;break;
+                    case 9:if(actor==null||actor.widgets==null)return null;for(int skill=0;skill<21;skill++){int xp=actor.widgets.experience(skill);if(xp<0)return null;k1+=ServerUi.level(xp);}break;
+                    case 12:if(actor==null||actor.widgets==null)return null;k1=actor.widgets.weight;break;
+                    case 18:case 19:if(actor==null||actor.local==null)return null;k1=j1==18?actor.local.x:actor.local.y;break;
                     case 5:k1=settings.applyAsInt(code[l++]);break;
                     case 7:k1=settings.applyAsInt(code[l++])*100/46875;break;
                     case 13:k1=(settings.applyAsInt(code[l++]) & 1<<code[l++])==0?0:1;break;
@@ -283,11 +300,11 @@ static void unpack(StreamLoader streamLoader) {
         }catch(RuntimeException ex){return null;}
         return null;
     }
-    boolean selected(java.util.function.IntUnaryOperator settings){
+    boolean selected(java.util.function.IntUnaryOperator settings,WorldState.Actor actor){
         if(anIntArray245==null||valueIndexArray==null)return false;
         for(int i=0;i<anIntArray245.length;i++){
             if(i>=valueIndexArray.length)return false;
-            Integer value=configurationValue(valueIndexArray[i],settings);
+            Integer value=configurationValue(valueIndexArray[i],settings,actor);
             if(value==null)return false;
             int j=value,k=anIntArray212[i],op=anIntArray245[i];
             if(op==2?j>=k:op==3?j<=k:op==4?j==k:j!=k)return false;
