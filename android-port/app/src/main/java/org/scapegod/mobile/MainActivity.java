@@ -69,10 +69,22 @@ public class MainActivity extends Activity {
          render();showChatModes();
      }).setNegativeButton("Close",null).show();
  }
+ private void composePublicChat(){
+     android.widget.EditText input=new android.widget.EditText(this);
+     input.setSingleLine(true);input.setHint("Enter message");
+     input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
+     AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Public chat").setView(input)
+         .setPositiveButton("Send",(d,w)->{
+             ContactAction message=ContactAction.publicChat(input.getText().toString().trim());
+             if(!message.contents.isEmpty())contactAction.set(message);
+         }).setNegativeButton("Cancel",null).create();
+     dialog.setOnShowListener(d->{input.requestFocus();dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);});
+     dialog.show();
+ }
  private void showChat(){
      new AlertDialog.Builder(this).setTitle("Game messages")
          .setMessage(chatHistory.isEmpty()?"No messages yet":android.text.TextUtils.join("\n",chatHistory))
-         .setNeutralButton("Chat modes",(d,w)->showChatModes()).setPositiveButton("Close",null).show();
+         .setNeutralButton("Chat modes",(d,w)->showChatModes()).setNegativeButton("Close",null).setPositiveButton("Chat",(d,w)->composePublicChat()).show();
  }
 
  private long lastStep;
