@@ -1044,7 +1044,16 @@ final class OriginalScene {
                 }else if(p.target!=0){
                     int kind=p.target>0?LiveWorld.NPC:LiveWorld.PLAYER,index=Math.abs(p.target)-1;
                     for(LiveWorld.Entity e:live.entities)if(e.kind==kind&&e.index==index){
-                        tx=(e.x-baseX)*128+64;ty=(e.y-baseY)*128+64;break;
+                        Motion moving=motion(e);
+                        int size=1;
+                        if(e.kind==LiveWorld.NPC){
+                            EntityDef def=EntityDef.forID(e.id);
+                            if(def!=null&&def.childrenIDs!=null)def=def.method161();
+                            if(def!=null)size=Math.max(1,def.aByte68);
+                        }
+                        tx=sceneCoordinate(moving.fromX,moving.toX,moving)-baseX*128+size*64;
+                        ty=sceneCoordinate(moving.fromY,moving.toY,moving)-baseY*128+size*64;
+                        break;
                     }
                 }
                 // Advance one original client cycle at a time; only homing projectiles retarget.
