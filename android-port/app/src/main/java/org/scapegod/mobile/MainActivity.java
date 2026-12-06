@@ -1748,15 +1748,16 @@ public class MainActivity extends Activity {
          labels.add("Remove");
          operations.add(145);
      } else {
-         for (int i = 0; i < 2; i++) {
+         for (int i = 0; i < 3; i++) {
              if (info.actions[i] != null) {
-                 labels.add(info.actions[i]);
-                 operations.add(i == 0 ? 122 : 41);
+                 labels.add(info.actions[i]+" @lre@"+info.name);
+                 operations.add(i == 0 ? 122 : i==1?41:16);
              }
          }
          labels.add("Use @lre@"+info.name);
          operations.add(-2);
-         labels.add("Drop");
+         if(info.actions[3]!=null){labels.add(info.actions[3]+" @lre@"+info.name);operations.add(75);}
+         labels.add((info.actions[4]==null?"Drop":info.actions[4])+" @lre@"+info.name);
          operations.add(87);
      }
      labels.add("Examine");
