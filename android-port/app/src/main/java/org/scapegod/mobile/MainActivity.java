@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
  private int[] wearableModels(){java.util.ArrayList<Integer> out=new java.util.ArrayList<>();for(String part:status.split(" \\| "))if(part.startsWith("Equipment ")){String[] slots=part.substring(10).split(",");for(String slot:slots){String[] v=slot.split(":");try{if(v.length==2&&Integer.parseInt(v[0])>=0&&Integer.parseInt(v[1])>0)for(int m:itemInfo(Integer.parseInt(v[0])).wearable[0])if(m>=0&&m!=65535)out.add(m);}catch(NumberFormatException ignored){}}}int[] result=new int[out.size()];for(int i=0;i<result.length;i++)result[i]=out.get(i);return result;}
  private String[] menuLabels;private int[] menuOps;private int menuX,menuY,menuSlot,menuId;private boolean menuGear;private String menuTitle;
 
- private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;menuLabels=null;if(x>=menuX&&x<menuX+MobileHud.MENU_WIDTH&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){int op=menuOps[row];if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
+ private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;menuLabels=null;if(x>=menuX&&x<menuX+mobileHud.menuWidth(labels)&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){int op=menuOps[row];if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
  private WorldState.Actor actor;
  private int[][] appearanceGear(PlayerAppearance appearance){
  if(appearance==null)return new int[0][];
@@ -1424,7 +1424,7 @@ public class MainActivity extends Activity {
      menuSlot = slot;
      menuId = item.id;
      menuGear = gear;
-     menuX = HudLayout.SIDEBAR_X;
+     menuX = Math.max(0,Math.min(HudLayout.SIDEBAR_X,765-mobileHud.menuWidth(menuLabels)));
      menuY = Math.max(12, Math.min(y, 365 - MobileHud.MENU_HEADER - menuLabels.length * MobileHud.MENU_ROW));
      render();
  }
