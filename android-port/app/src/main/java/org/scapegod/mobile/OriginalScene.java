@@ -104,6 +104,12 @@ final class OriginalScene {
     private int[][][] heights;
     private int baseX, baseY, scenePlane = -1;
     private CollisionMap[] sceneCollision;
+    static int[][] activeRoute(int sx,int sy,int tx,int ty,int plane) {
+        synchronized(OriginalScene.class) {
+            return active==null?null:active.route(sx,sy,tx,ty,plane,true);
+        }
+    }
+
 
     // World-coordinate adapter for the original route search.
     int[][] route(int startX,int startY,int targetX,int targetY,int plane,boolean fallback) {
