@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
  private boolean appearanceOpen;
  private int[] destination;
  private Bitmap minimap; private final java.util.ArrayDeque<String> chatHistory=new java.util.ArrayDeque<>(); private String lastNotice="";
- private void captureChat(){String[] f=status.split(" \\| ",-1);for(int i=0;i+2<f.length;i++)if(f[i].startsWith("Chat ")){String msg=f[i+2];if(!msg.isEmpty()&&!msg.equals(lastNotice)){lastNotice=msg;chatHistory.addLast(msg);while(chatHistory.size()>50)chatHistory.removeFirst();}break;}}
+ private void captureChat(){String[] f=status.split(" \\| ",-1);for(int i=0;i+2<f.length;i++)if(f[i].startsWith("Chat ")){String msg=f[i+2];if(!msg.isEmpty()&&!msg.equals(lastNotice)){lastNotice=msg;chatHistory.addLast(msg);while(chatHistory.size()>100)chatHistory.removeFirst();}break;}}
  private void showChat(){new AlertDialog.Builder(this).setTitle("Game messages").setMessage(chatHistory.isEmpty()?"No messages yet":android.text.TextUtils.join("\n",chatHistory)).setPositiveButton("Close",null).show();}
  private long lastStep;
  private String movementNotice="Ready";
@@ -379,6 +379,7 @@ public class MainActivity extends Activity {
      }
 
      @Override public boolean scrollSidebar(float x,float y,float dy){
+         if(inWorld()&&!chatCollapsed&&!dialogueOpen()&&mobileHud.scrollChat(x,y,dy,chatHistory.size(),false)){render();return true;}
          if(!inWorld()||menuLabels!=null||hudTab!=HudLayout.Tab.QUESTS)return false;
          float px=(x-COMBAT_X)/COMBAT_SCALE,py=(y-COMBAT_Y)/COMBAT_SCALE;
          for(OriginalInterface.Positioned node:questContainers()){
@@ -786,6 +787,7 @@ public class MainActivity extends Activity {
          return;
      }
      if (button == 1 && !chatCollapsed && HudLayout.CHAT.contains(x, y)) {
+         if(!dialogueOpen()&&mobileHud.scrollChat(x,y,0,chatHistory.size(),true)){render();return;}
          if (dialogueOpen() && interfaceId() == -1) tutorialDialog();
          else showChat();
          return;
@@ -1111,7 +1113,7 @@ public class MainActivity extends Activity {
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
  panels.reset();audio.resetSession();panelAction.set(null);contactAction.set(null);lastXpRevision=0;xpUntil=0;flashAcknowledged=-1;selectedItemSlot=-1;
- cancelWalk("Ready");lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;actor=null;chatHistory.clear();lastNotice="";walk.set(null);action.set(null);worldAction.set(null);rendering.execute(()->scene=null);sceneTargets=java.util.Collections.emptyList();stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
+ cancelWalk("Ready");lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;actor=null;chatHistory.clear();mobileHud.resetChatScroll();lastNotice="";walk.set(null);action.set(null);worldAction.set(null);rendering.execute(()->scene=null);sceneTargets=java.util.Collections.emptyList();stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
  new Thread(()->{try{AccountLogin.session(host,username,password,(message,pose)->runOnUiThread(()->{if(!isFinishing()&&stop==token){status=message;actor=pose;sessionUi();captureChat();reconcileMovement();advanceWalk();refreshMap();render();}}),token,walk,action,worldAction,panelAction,contactAction,audio);}catch(Exception e){runOnUiThread(()->{status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{checking=false;panels.reset();audio.resetSession();if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
  @Override protected void onResume(){super.onResume();foreground=true;if(audio!=null)audio.foreground(true);if(view!=null)refreshMap();}
  @Override protected void onPause(){foreground=false;if(audio!=null)audio.foreground(false);super.onPause();}
