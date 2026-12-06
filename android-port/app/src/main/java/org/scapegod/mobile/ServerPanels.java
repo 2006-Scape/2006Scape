@@ -19,6 +19,8 @@ final class ServerPanels {
     private final Runnable close;
     private java.util.function.IntFunction<android.graphics.Bitmap> itemIcon;
     void setItemIcon(java.util.function.IntFunction<android.graphics.Bitmap> icons){itemIcon=icons;}
+    private java.util.function.Supplier<StreamLoader> media;
+    void setMedia(java.util.function.Supplier<StreamLoader> source){media=source;}
     private android.widget.LinearLayout bankContent;
     private String bankSignature="";
     private boolean bankInsert;
@@ -202,8 +204,18 @@ final class ServerPanels {
             for(int i=0;i<count;i++){
                 final int slot=i;final ServerUi.Stack item=i<stock.length?stock[i]:null;
                 android.widget.FrameLayout cell=new android.widget.FrameLayout(activity);
-                int size=(int)(36*activity.getResources().getDisplayMetrics().density);
-                grid.addView(cell,new android.view.ViewGroup.LayoutParams(size,size));
+                float density=activity.getResources().getDisplayMetrics().density;
+                int size=Math.round(32*density);
+                android.widget.GridLayout.LayoutParams position=new android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(i/columns),android.widget.GridLayout.spec(i%columns));
+                position.width=size;position.height=size;
+                position.rightMargin=Math.round((def==null?0:def.invSpritePadX)*density);
+                position.bottomMargin=Math.round((def==null?0:def.invSpritePadY)*density);
+                grid.addView(cell,position);
+                if(def!=null&&i<20&&def.spritesX!=null){cell.setTranslationX(def.spritesX[i]*density);cell.setTranslationY(def.spritesY[i]*density);}
+                if(item==null&&def!=null&&media!=null){
+                    android.graphics.Bitmap empty=def.slotSprite(media.get(),i);
+                    if(empty!=null)cell.setBackground(new android.graphics.drawable.BitmapDrawable(activity.getResources(),empty));
+                }
                 if(widget==ServerUi.BANK_ITEMS){
                     cell.setOnDragListener((v,event)->{
                         if(!(event.getLocalState() instanceof BankDrag))return false;
@@ -220,7 +232,7 @@ final class ServerPanels {
                 if(itemIcon!=null)image.setImageBitmap(itemIcon.apply(item.id));
                 cell.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-1));
                 if(item.quantity!=1){
-                    android.widget.TextView amount=new android.widget.TextView(activity);amount.setTextColor(0xffffff00);amount.setTextSize(10);
+                    android.widget.TextView amount=new android.widget.TextView(activity);amount.setTextColor(0xffffff00);amount.setTextSize(10);amount.setShadowLayer(1,1,1,0xff000000);
                     amount.setText(item.quantity<100000?Integer.toString(item.quantity):item.quantity<10000000?item.quantity/1000+"K":item.quantity/1000000+"M");
                     cell.addView(amount);
                 }
