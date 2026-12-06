@@ -1064,6 +1064,10 @@ public class MainActivity extends Activity {
          return;
      }
      if(button==1&&questScrollTap(x,y))return;
+     if(panels!=null&&panels.viewportTrade(interfaceId())){
+         if(x<HudLayout.SIDEBAR_X&&y<GameSurface.WORLD_HEIGHT){if(panels.tradeTap(x,y)){render();return;}}
+         else if(hudTab==HudLayout.Tab.INVENTORY){int slot=inventorySlot(x,y);if(slot>=0&&panels.tradeOffer(slot)){render();return;}}
+     }
      if(interfaceId()==ServerUi.SHOP&&panels!=null&&panels.viewportShop()){
          if(x<HudLayout.SIDEBAR_X&&y<GameSurface.WORLD_HEIGHT){if(panels.shopTap(x,y)){render();return;}}
          else if(hudTab==HudLayout.Tab.INVENTORY){int slot=inventorySlot(x,y);if(slot>=0&&panels.shopSell(slot)){render();return;}}
@@ -1741,7 +1745,7 @@ public class MainActivity extends Activity {
      c.restore();
  }
  drawCreation(c,p);
- if(panels!=null){panels.drawBank(c,p);panels.drawShop(c,p);}
+ if(panels!=null){panels.drawBank(c,p);panels.drawShop(c,p);panels.drawTrade(c,p);}
  // Read the existing Pest Control server messages without changing game rules.
  java.util.regex.Matcher pcPosition=java.util.regex.Pattern.compile("Player (\\d+),(\\d+)").matcher(status);
  if(pcPosition.find()){
