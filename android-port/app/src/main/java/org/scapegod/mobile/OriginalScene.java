@@ -134,7 +134,7 @@ final class OriginalScene {
             CollisionMap map=scene.sceneCollision[action.plane];
             int[][] result;
             switch(action.opcode){
-                case 132:case 252:case 70:case 234:case 228:
+                case 35:case 132:case 252:case 70:case 234:case 228:
                     // Original Game.method66: resolve the scene object's type and rotation.
                     if(scene.world==null||tx<0||ty<0||tx>=104||ty>=104)return null;
                     int[] hashes={scene.world.method300(action.plane,tx,ty),
@@ -160,7 +160,7 @@ final class OriginalScene {
                         result=OriginalRoute.find(map,x,y,tx,ty,0,0,height,width,mask,false);
                     }else result=OriginalRoute.find(map,x,y,tx,ty,type+1,rotation,0,0,0,false);
                     break;
-                case 236:
+                case 181:case 236:
                     result=OriginalRoute.find(map,x,y,tx,ty,0,0,0,0,0,false);
                     if(result==null)result=OriginalRoute.find(map,x,y,tx,ty,0,0,1,1,0,false);
                     break;
