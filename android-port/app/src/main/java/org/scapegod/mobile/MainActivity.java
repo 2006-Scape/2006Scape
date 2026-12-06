@@ -26,9 +26,9 @@ public class MainActivity extends Activity {
  private final java.util.Set<Integer> pendingIcons=new java.util.HashSet<>();
  private Bitmap itemIcon(int id){if(itemIcons.containsKey(id))return itemIcons.get(id);int model=itemInfo(id).model;if(model<0||!pendingIcons.add(id))return null;rendering.execute(()->{Bitmap icon=null;try{if(terrain==null)terrain=new CacheMap(this);if(icons==null)icons=new ItemIcons(terrain);icon=icons.itemIcon(model);}catch(Exception ignored){}final Bitmap result=icon;runOnUiThread(()->{pendingIcons.remove(id);itemIcons.put(id,result);if(!isDestroyed())render();});});return null;}
  private int[] wearableModels(){java.util.ArrayList<Integer> out=new java.util.ArrayList<>();for(String part:status.split(" \\| "))if(part.startsWith("Equipment ")){String[] slots=part.substring(10).split(",");for(String slot:slots){String[] v=slot.split(":");try{if(v.length==2&&Integer.parseInt(v[0])>=0&&Integer.parseInt(v[1])>0)for(int m:itemInfo(Integer.parseInt(v[0])).wearable[0])if(m>=0&&m!=65535)out.add(m);}catch(NumberFormatException ignored){}}}int[] result=new int[out.size()];for(int i=0;i<result.length;i++)result[i]=out.get(i);return result;}
- private String[] menuLabels;private int[] menuOps;private int menuX,menuY,menuSlot,menuId;private boolean menuGear;private String menuTitle;
+ private String[] menuLabels;private int[] menuOps;private int menuX,menuY,menuSlot,menuId;private boolean menuGear;private String menuTitle;private long menuContact;private boolean menuContactIgnore;
 
- private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;menuLabels=null;if(x>=menuX&&x<menuX+mobileHud.menuWidth(labels)&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){int op=menuOps[row];if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
+ private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;menuLabels=null;if(x>=menuX&&x<menuX+mobileHud.menuWidth(labels)&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){int op=menuOps[row];if(op==-10||op==-11){if(inWorld()&&!worldBlocked()&&!dialogueOpen()){if(op==-10)contactField(menuContact,false);else contactAction.set(new ContactAction(menuContactIgnore?59:215,menuContact,""));}}else if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
  private WorldState.Actor actor;
  private int[][] appearanceGear(PlayerAppearance appearance){
  if(appearance==null)return new int[0][];
@@ -804,9 +804,20 @@ public class MainActivity extends Activity {
          else if(t>=101&&t<=200)index=t-101;
          else if(t>=701&&t<=800)index=t-601;
          else if(t>=801&&t<=900)index=t-701;
-         if(index>=0&&index<names.size()){contactOptions(names.get(index),ignores);return true;}
+         if(index>=0&&index<names.size()){openContactMenu(names.get(index),ignores,y);return true;}
      }
      return false;
+ }
+
+ private void openContactMenu(long name,boolean ignores,int y){
+     menuContact=name;menuContactIgnore=ignores;
+     String label=ContactAction.decodeName(name);
+     menuLabels=ignores?new String[]{"Remove "+label,"Cancel"}:new String[]{"Message "+label,"Remove "+label,"Cancel"};
+     menuOps=ignores?new int[]{-11,0}:new int[]{-10,-11,0};
+     menuTitle=label;
+     menuX=Math.max(0,Math.min(HudLayout.SIDEBAR_X,765-mobileHud.menuWidth(menuLabels)));
+     menuY=Math.max(12,Math.min(y,365-MobileHud.MENU_HEADER-menuLabels.length*MobileHud.MENU_ROW));
+     render();
  }
 
  private String socialWidgetText(OriginalInterface widget,String fallback){
