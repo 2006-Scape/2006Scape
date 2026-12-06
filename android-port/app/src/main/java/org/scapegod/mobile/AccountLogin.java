@@ -85,6 +85,7 @@ final class AccountLogin {
  for(int i=1;i<n;i++){move[offset++]=(byte)(approach[i][0]-fx);move[offset++]=(byte)(approach[i][1]-fy);}
  move[offset++]=(byte)fy;move[offset++]=(byte)(fy>>8);move[offset]=(byte)(world.running()?-1:0);
  if(!w.send(ByteString.of(move)))throw new IOException("Interaction walk send failed");
+ OriginalScene.markDestination(approach[n-1][0],approach[n-1][1],world.plane);
  }
  if(!w.send(ByteString.of(interaction.encode(outgoing.getNextKey()))))throw new IOException("World action send failed");
  if(interaction.opcode==130){interfaces.clear();amountPending=false;report("WORLD:"+world.summary()+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);}
@@ -103,6 +104,7 @@ final class AccountLogin {
  for(int i=1;i<n;i++){move[posMove++]=(byte)(route[i][0]-firstX);move[posMove++]=(byte)(route[i][1]-firstY);}
  move[posMove++]=(byte)firstY;move[posMove++]=(byte)(firstY>>8);move[posMove]=(byte)(world.running()?-1:0);
  if(!w.send(ByteString.of(move)))throw new IOException("Walk send failed");
+ OriginalScene.markDestination(route[n-1][0],route[n-1][1],world.plane);
  walkInfo="Walks "+(++walks)+" to "+route[n-1][0]+","+route[n-1][1];
  report("WORLD:"+world.summary()+" | Packets "+count+" | "+walkInfo+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);
  }
