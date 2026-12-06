@@ -491,7 +491,7 @@ public class MainActivity extends Activity {
      String[] choices={"Settings",run,"Friends","Ignore list","Music","Emotes","Equipment bonuses","World atlas"};
      new AlertDialog.Builder(this).setTitle("Game controls").setItems(choices,(window,index)->{
          switch(index){
-             case 0:ackTab(11);showSettings();break;
+             case 0:ackTab(11);showGameSettings();break;
              case 1:worldAction.set(WorldAction.button(74192));break;
              case 2:ackTab(8);showContacts(false);break;
              case 3:ackTab(9);showContacts(true);break;
@@ -713,6 +713,23 @@ public class MainActivity extends Activity {
      int[] ids={168,169,164,167,162,163,13370,171,165,170,13366,13368,166,13363,13364,13365};
      new AlertDialog.Builder(this).setTitle("Emotes")
              .setItems(names,(dialog,which)->worldAction.set(WorldAction.button(ids[which]))).show();
+ }
+
+ private void showGameSettings(){
+     if(actor==null||actor.widgets==null||!inWorld())return;
+     int root=actor.widgets.sidebars.getOrDefault(11,-1);
+     java.util.ArrayList<OriginalInterface> buttons=new java.util.ArrayList<>();
+     java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+     for(OriginalInterface.Positioned node:OriginalInterface.layout(root,actor.widgets.offsets,actor.widgets.verticalOffsets)){
+         OriginalInterface w=node.widget;
+         if((w.atActionType!=1&&w.atActionType!=4&&w.atActionType!=5)||w.tooltip==null||w.tooltip.trim().isEmpty())continue;
+         buttons.add(w);labels.add(w.tooltip);
+     }
+     if(buttons.isEmpty()){showSettings();return;}
+     new AlertDialog.Builder(this).setTitle("Game settings").setItems(labels.toArray(new String[0]),(dialog,which)->{
+         if(inWorld()&&!worldBlocked()&&!dialogueOpen()&&actor!=null&&actor.widgets!=null&&actor.widgets.sidebars.getOrDefault(11,-1)==root)
+             worldAction.set(WorldAction.widgetButton(buttons.get(which).id));
+     }).setPositiveButton("Mobile settings",(dialog,which)->showSettings()).setNegativeButton("Close",null).show();
  }
 
  private void showSettings(){
