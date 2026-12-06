@@ -290,6 +290,7 @@ public class MainActivity extends Activity {
  public void onCreate(Bundle b){super.onCreate(b);immersive();view=new GameSurface(this);setContentView(view);
  audio=new MobileAudio(this);
  panels=new ServerPanels(this,id->itemInfo(id).name,panelAction::set,this::dismissWorldInterface);
+ panels.setItemIcon(this::itemIcon);
  loadSettings();
  view.setInput(new GameSurface.Input() {
      @Override public void pointer(int action, int x, int y, int button) {
