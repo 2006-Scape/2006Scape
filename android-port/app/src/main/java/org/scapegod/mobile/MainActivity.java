@@ -881,6 +881,10 @@ public class MainActivity extends Activity {
          canvas.drawBitmap(prayer,null,new RectF(x-8,top,x+8,top+16),paint);
      }
  }
+ if(!target.overheadText.isEmpty()){
+     paint.setColor(Color.BLACK);canvas.drawText(target.overheadText,x+1,y-53,paint);
+     paint.setColor(0xffffff00);canvas.drawText(target.overheadText,x,y-54,paint);
+ }
  if(target.hitAge>=300||target.maxHp<=0)continue;
  paint.setColor(0xff721c19);canvas.drawRect(x-17,y-9,x+17,y-5,paint);
  paint.setColor(0xff68b84e);
