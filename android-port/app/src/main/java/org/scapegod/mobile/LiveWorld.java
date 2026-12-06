@@ -42,9 +42,30 @@ final class LiveWorld {
             y += WorldState.DY[direction];
         }
 
+        private long sequenceReceived;
         void sequence(int id, int delay) {
-            animation = id == 65535 ? -1 : id;
+            int next = id == 65535 ? -1 : id;
+            Animation[] sequences = Animation.anims;
+            long now = System.nanoTime();
+            if (sequences != null && animation >= 0 && animation < sequences.length
+                    && sequences[animation] != null) {
+                int elapsed = (int)Math.min(Integer.MAX_VALUE,
+                        Math.max(0L, (now - sequenceReceived) / 20_000_000L)) - this.delay;
+                boolean active = elapsed < 0 || OriginalScene.actionFrameAt(animation, elapsed) != -1;
+                if (active && next >= 0 && next < sequences.length && sequences[next] != null) {
+                    if (next == animation) {
+                        int mode = sequences[next].anInt365;
+                        if (mode == 0) return;
+                        // Mode 2 requires a separate repeat-counter reset in the renderer.
+                        if (mode == 2) return;
+                    } else if (sequences[next].anInt359 < sequences[animation].anInt359) {
+                        return;
+                    }
+                }
+            }
+            animation = next;
             this.delay = delay;
+            sequenceReceived = now;
             revision++;
         }
 
