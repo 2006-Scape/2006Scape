@@ -66,7 +66,7 @@ final class ServerPanels {
     }
 
     private void open(){
-        if((panel==ServerUi.BANK||panel==ServerUi.SHOP||panel==ServerUi.TRADE)&&OriginalInterface.interfaceCache!=null){
+        if((panel==ServerUi.BANK||panel==ServerUi.SHOP||panel==ServerUi.TRADE||panel==ServerUi.TRADE_CONFIRM)&&OriginalInterface.interfaceCache!=null){
             bankContent=new android.widget.LinearLayout(activity);bankContent.setOrientation(1);
             android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(bankContent);
             dialog=new AlertDialog.Builder(activity).setTitle(title()).setView(scroll).setNegativeButton("Close",(w,i)->close.run()).setOnCancelListener(w->close.run()).create();
@@ -188,15 +188,16 @@ final class ServerPanels {
     }
 
     private void bankRows(){
-        boolean shop=panel==ServerUi.SHOP,trade=panel==ServerUi.TRADE;
-        int[] widgets=trade?new int[]{ServerUi.TRADE_OFFER,ServerUi.TRADE_OTHER,ServerUi.TRADE_PACK}:shop?new int[]{ServerUi.SHOP_ITEMS,ServerUi.SHOP_PACK}:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK};
+        boolean shop=panel==ServerUi.SHOP,trade=panel==ServerUi.TRADE,confirm=panel==ServerUi.TRADE_CONFIRM;
+        int[] widgets=confirm?new int[0]:trade?new int[]{ServerUi.TRADE_OFFER,ServerUi.TRADE_OTHER,ServerUi.TRADE_PACK}:shop?new int[]{ServerUi.SHOP_ITEMS,ServerUi.SHOP_PACK}:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK};
         StringBuilder signature=new StringBuilder();
+        if(confirm)signature.append(text(3535,"Review the final offer.")).append('|').append(text(3557,"Nothing")).append('|').append(text(3558,"Nothing"));
         if(trade)signature.append(text(3417,"Trading")).append('|').append(text(3431,""));
         for(int widget:widgets)for(ServerUi.Stack item:snapshot.items(widget))signature.append(item==null?"-":item.id+":"+item.quantity).append(';');
         if(signature.toString().equals(bankSignature))return;
         bankSignature=signature.toString();bankContent.removeAllViews();
         if(media!=null&&media.get()!=null){
-            java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(panel,java.util.Collections.emptyMap(),java.util.Collections.emptyMap());
+            java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets);
             android.graphics.Bitmap background=android.graphics.Bitmap.createBitmap(512,334,android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas canvas=new android.graphics.Canvas(background);
             android.graphics.Paint paint=new android.graphics.Paint();
@@ -216,6 +217,22 @@ final class ServerPanels {
             if(drawn)bankContent.setBackground(new android.graphics.drawable.BitmapDrawable(activity.getResources(),background));
         }
 
+        if(confirm){
+            android.widget.TextView status=new android.widget.TextView(activity);
+            status.setText(text(3535,"Review the final offer."));bankContent.addView(status);
+            android.widget.LinearLayout offers=new android.widget.LinearLayout(activity);
+            offers.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            for(int id:new int[]{3557,3558}){
+                android.widget.TextView offer=new android.widget.TextView(activity);
+                offer.setText((id==3557?"You give":"You receive")+"\n\n"+text(id,"Nothing").replace("\\n","\n"));
+                offer.setPadding(8,8,8,8);
+                offers.addView(offer,new android.widget.LinearLayout.LayoutParams(0,-2,1));
+            }
+            bankContent.addView(offers);
+            android.widget.Button accept=new android.widget.Button(activity);accept.setText("Confirm trade");
+            accept.setOnClickListener(v->send.accept(PanelAction.button(panel,13218)));bankContent.addView(accept);
+            return;
+        }
         if(trade){
             android.widget.TextView status=new android.widget.TextView(activity);
             status.setText(text(3417,"Trading")+"\n"+text(3431,""));bankContent.addView(status);
