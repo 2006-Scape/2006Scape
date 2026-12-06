@@ -1105,6 +1105,29 @@ final class OriginalScene {
         actorMotion.values().removeIf(state -> tick-state.lastSeen>500);
     }
 
+    private int environmentTextureTick=-1;
+    private void advanceEnvironmentTextures(){
+        int elapsed=environmentTextureTick<0?0:Math.max(0,Math.min(100,tick-environmentTextureTick));
+        environmentTextureTick=tick;
+        if(elapsed==0||Texture.lowMem||Texture.aBackgroundArray1474s==null)return;
+        // Classic indexed texture scrolling for animated texture slots.
+        for(int id:new int[]{17,24,34,40}){
+            if(id>=Texture.aBackgroundArray1474s.length)continue;
+            Background texture=Texture.aBackgroundArray1474s[id];
+            if(texture==null||texture.aByteArray1450==null)continue;
+            byte[] source=texture.aByteArray1450;
+            int length=source.length;
+            if(length==0||texture.anInt1452<=0)continue;
+            int shift=(int)((long)texture.anInt1452*elapsed*2%length);
+            if(shift==0)continue;
+            byte[] next=new byte[length];
+            System.arraycopy(source,length-shift,next,0,shift);
+            System.arraycopy(source,0,next,shift,length-shift);
+            texture.aByteArray1450=next;
+            Texture.method370(id);
+        }
+    }
+
     private static long groundValue(LiveWorld.TileEntity item){
         ItemDef def=ItemDef.forID(item.id);
         if(def==null)return 0;
@@ -1564,6 +1587,7 @@ final class OriginalScene {
             placeLive(live,plane,x,y);
             placeProjectiles(live,plane,x,y);
             placeGroundGraphics(live,plane);
+            if(pickX<0)advanceEnvironmentTextures();
             try {
                 world.method313(cameraX, cameraY, yaw, cameraZ,
                         visiblePlane(cameraX, cameraY, playerX, playerY, plane, pitch), pitch);
