@@ -1565,16 +1565,27 @@ public class MainActivity extends Activity {
  Canvas canvas=new Canvas(image);
  Paint dot=new Paint();
  for(LiveWorld.Entity entity:pose.world.entities){
- dot.setColor(entity.kind==LiveWorld.NPC?0xffffce5c:0xfff1f1ef);
- canvas.drawCircle((entity.x-x+radius)*4+2,(y-entity.y+radius)*4+2,1.5f,dot);
+     float px=(entity.x-x+radius)*4+2,py=(y-entity.y+radius)*4+2;
+     drawMapDot(canvas,px,py,entity.kind==LiveWorld.NPC?1:2,dot);
  }
  for(LiveWorld.TileEntity item:pose.world.items){
- if(item.plane!=plane)continue;
- dot.setColor(0xfff17d66);
- canvas.drawCircle((item.x-x+radius)*4+2,(y-item.y+radius)*4+2,1,dot);
+     if(item.plane!=plane)continue;
+     drawMapDot(canvas,(item.x-x+radius)*4+2,(y-item.y+radius)*4+2,0,dot);
  }
  drawMapHint(canvas,x,y,radius,pose);
  return image;
+ }
+
+ private final Bitmap[] originalMapDots=new Bitmap[3];
+ private void drawMapDot(Canvas canvas,float x,float y,int type,Paint paint){
+     if(originalMapDots[type]==null&&scene!=null&&scene.interfaceMedia()!=null)
+         originalMapDots[type]=OriginalInterface.decodeSprite(scene.interfaceMedia(),"mapdots,"+type);
+     Bitmap sprite=originalMapDots[type];
+     if(sprite!=null)canvas.drawBitmap(sprite,x-sprite.getWidth()/2f,y-sprite.getHeight()/2f,null);
+     else{
+         paint.setColor(type==0?0xfff17d66:type==1?0xffffce5c:0xfff1f1ef);
+         canvas.drawCircle(x,y,type==0?1:1.5f,paint);
+     }
  }
 
  private Bitmap mapHintMarker,mapHintEdge;
