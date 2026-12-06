@@ -260,12 +260,14 @@ final class MobileHud {
         if(line.endsWith(":tradereq:")&&line.indexOf(':')>0){line=line.substring(0,line.indexOf(':'))+" wishes to trade with you.";color=0xff800080;}
         else if(line.endsWith(":duelreq:")&&line.indexOf(':')>0){line=line.substring(0,line.indexOf(':'))+" wishes to duel with you.";color=0xff7e3200;}
         else if(line.endsWith(":chalreq:")&&line.indexOf(':')>0){int split=line.indexOf(':');line=line.substring(0,split)+" "+line.substring(split+1,line.length()-9);color=0xff7e3200;}
-        if(line.startsWith("From ")&&line.indexOf(':')>5){
-            int split=line.indexOf(':');String sender=line.substring(5,split);
+        boolean publicMessage=line.startsWith("@pub@");
+        if(publicMessage)line=line.substring(5);
+        if((publicMessage||line.startsWith("From "))&&line.indexOf(':')>(publicMessage?0:5)){
+            int split=line.indexOf(':');String sender=line.substring(publicMessage?0:5,split);
             int x=4;
-            Bitmap prefix=cacheFont==null?null:cacheFont.draw(1,false,"From ",0xff000000);
+            Bitmap prefix=publicMessage||cacheFont==null?null:cacheFont.draw(1,false,"From ",0xff000000);
             if(prefix!=null){canvas.drawBitmap(prefix,x,baseline-prefix.getHeight(),null);x+=prefix.getWidth()-3;}
-            else {chatText(canvas,"From ",x,baseline,455,12,0xff000000);x+=28;}
+            else if(!publicMessage){chatText(canvas,"From ",x,baseline,455,12,0xff000000);x+=28;}
             if(sender.startsWith("@cr1@")||sender.startsWith("@cr2@")){
                 Bitmap crown=OriginalInterface.decodeSprite(archive,sender.startsWith("@cr1@")?"mod_icons,0":"mod_icons,1");
                 if(crown!=null){canvas.drawBitmap(crown,x,baseline-12,null);x+=14;}
@@ -274,7 +276,7 @@ final class MobileHud {
             Bitmap name=cacheFont==null?null:cacheFont.draw(1,false,sender+": ",0xff000000);
             if(name!=null){canvas.drawBitmap(name,x,baseline-name.getHeight(),null);x+=name.getWidth()-3;}
             else {chatText(canvas,sender+": ",x,baseline,455-x,12,0xff000000);x+=sender.length()*6+8;}
-            chatText(canvas,line.substring(split+1).trim(),x,baseline,455-x,12,0xff800000);
+            chatText(canvas,line.substring(split+1).trim(),x,baseline,455-x,12,publicMessage?0xff0000ff:0xff800000);
         }else chatText(canvas,line,4,baseline,455,12,color);
     }
     private void chat(Canvas canvas, ArrayDeque<String> messages, String instruction, String sceneError, String[] dialogue) {
