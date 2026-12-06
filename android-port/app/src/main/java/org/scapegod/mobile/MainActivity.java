@@ -1734,7 +1734,9 @@ public class MainActivity extends Activity {
          return;
      }
      if(!gear&&selectedItemSlot>=0){
-         if(selectedItemSlot!=slot)panelAction.set(PanelAction.useOnItem(selectedItemSlot,selectedItemId,slot,item.id));
+         MobileHud.Item source=MobileHud.slot(MobileHud.field(status,"Inventory ").split(","),selectedItemSlot);
+         if(selectedItemSlot!=slot&&source!=null&&source.id==selectedItemId)
+             panelAction.set(PanelAction.useOnItem(selectedItemSlot,selectedItemId,slot,item.id));
          selectedItemSlot=-1;
          render();
          return;
@@ -1752,7 +1754,7 @@ public class MainActivity extends Activity {
                  operations.add(i == 0 ? 122 : 41);
              }
          }
-         labels.add("Use");
+         labels.add("Use @lre@"+info.name);
          operations.add(-2);
          labels.add("Drop");
          operations.add(87);
