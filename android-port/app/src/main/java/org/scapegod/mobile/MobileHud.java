@@ -109,7 +109,7 @@ final class MobileHud {
     }
 
     private StreamLoader sidebarArchive;
-    private Bitmap sidebarBackground;
+    private Bitmap sidebarBackground, tabHighlight, tabTop, tabBottom;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -124,7 +124,13 @@ final class MobileHud {
               ArrayDeque<String> messages, String[] dialogue, boolean collapsed, String[] options) {
         panel(canvas, 547, 5, 214, 292, 12, 0xff3a3024, DARK, BRONZE);
         StreamLoader media=chatMedia==null?null:chatMedia.get();
-        if(media!=sidebarArchive){sidebarArchive=media;sidebarBackground=media==null?null:OriginalInterface.decodeSprite(media,"invback,0");}
+        if(media!=sidebarArchive){
+            sidebarArchive=media;
+            sidebarBackground=media==null?null:OriginalInterface.decodeSprite(media,"invback,0");
+            tabHighlight=media==null?null:OriginalInterface.decodeSprite(media,"redstone2,0");
+            tabTop=media==null?null:OriginalInterface.decodeSprite(media,"backhmid1,0");
+            tabBottom=media==null?null:OriginalInterface.decodeSprite(media,"backhmid2,0");
+        }
         if(tab!=HudLayout.Tab.MAP&&sidebarBackground!=null){
             paint.setColor(0xffffffff);
             canvas.drawBitmap(sidebarBackground,null,new android.graphics.Rect(550,42,759,295),paint);
@@ -157,9 +163,17 @@ final class MobileHud {
         for (int i = 0; i < TABS.length; i++) {
             HudLayout.Box box = HudLayout.tab(i);
             boolean active = i == tab.ordinal();
-            panel(canvas, box.x, box.y, box.width, box.height, 8,
+            Bitmap tabBackground=i<4?tabTop:tabBottom;
+            if(tabBackground!=null){
+                paint.setColor(0xffffffff);
+                canvas.drawBitmap(tabBackground,null,new android.graphics.Rect(box.x,box.y,box.x+box.width,box.y+box.height),paint);
+            }else panel(canvas, box.x, box.y, box.width, box.height, 8,
                     active ? 0xff765336 : 0xff403429, active ? 0xff46301e : DARK,
                     active ? GOLD : BRONZE);
+            if(active&&tabHighlight!=null){
+                paint.setColor(0xffffffff);
+                canvas.drawBitmap(tabHighlight,null,new android.graphics.Rect(box.x,box.y,box.x+box.width,box.y+box.height),paint);
+            }
             if (assets != null && assets.tabs[i] != null) {
                 sprite(canvas, assets.tabs[i], box.x + box.width / 2f, box.y + 9, 15, 14);
             } else {
