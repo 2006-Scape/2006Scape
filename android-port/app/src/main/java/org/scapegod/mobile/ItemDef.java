@@ -2059,6 +2059,17 @@ public final class ItemDef {
         if(stackIDs!=null&&quantity>1){int variant=-1;for(int i=0;i<10;i++)if(stackAmounts[i]!=0&&quantity>=stackAmounts[i])variant=stackIDs[i];if(variant!=-1)def=forID(variant);}
         Model model=def.method201(1);if(model==null)return null;
         int[] image=new int[1024];
+        // Preserve the scene raster target and clipping while projecting an item.
+        final int[] previousPixels = DrawingArea.pixels, previousOffsets = Texture.lineOffsets;
+        final int previousWidth = DrawingArea.width, previousHeight = DrawingArea.height;
+        final int previousTopX = DrawingArea.topX, previousTopY = DrawingArea.topY;
+        final int previousBottomX = DrawingArea.bottomX, previousBottomY = DrawingArea.bottomY;
+        final int previousCenterX = DrawingArea.centerX, previousCenterY = DrawingArea.centerY;
+        final int previousHalfHeight = DrawingArea.anInt1387;
+        final int previousTextureX = Texture.textureInt1, previousTextureY = Texture.textureInt2;
+        final int previousAlpha = Texture.anInt1465;
+        final boolean previousClip = Texture.aBoolean1462, previousGouraud = Texture.aBoolean1464;
+        try {
         DrawingArea.initDrawingArea(32,32,image);Texture.method364();Texture.aBoolean1464=false;
         int zoom=def.modelZoom;if(outline>0)zoom=(int)(zoom*1.04D);
         int y=Texture.anIntArray1470[def.modelRotation1]*zoom>>16,z=Texture.anIntArray1471[def.modelRotation1]*zoom>>16;
@@ -2067,6 +2078,24 @@ public final class ItemDef {
         for(int x=31;x>=0;x--)for(int row=31;row>=0;row--){int p=x+row*32;if(image[p]!=0)continue;if(outline>0){if((x>0&&image[p-1]==1)||(row>0&&image[p-32]==1)||(x<31&&image[p+1]==1)||(row<31&&image[p+32]==1))image[p]=outline;}else if(x>0&&row>0&&image[p-33]>0)image[p]=0x302020;}
         for(int i=0;i<image.length;i++)if(image[i]!=0)image[i]|=0xff000000;
         return image;
+        } finally {
+            DrawingArea.pixels = previousPixels;
+            DrawingArea.width = previousWidth;
+            DrawingArea.height = previousHeight;
+            DrawingArea.topX = previousTopX;
+            DrawingArea.topY = previousTopY;
+            DrawingArea.bottomX = previousBottomX;
+            DrawingArea.bottomY = previousBottomY;
+            DrawingArea.centerX = previousCenterX;
+            DrawingArea.centerY = previousCenterY;
+            DrawingArea.anInt1387 = previousHalfHeight;
+            Texture.lineOffsets = previousOffsets;
+            Texture.textureInt1 = previousTextureX;
+            Texture.textureInt2 = previousTextureY;
+            Texture.anInt1465 = previousAlpha;
+            Texture.aBoolean1462 = previousClip;
+            Texture.aBoolean1464 = previousGouraud;
+        }
     }
 
 	public Model method201(int i) {
