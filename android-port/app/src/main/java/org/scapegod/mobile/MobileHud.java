@@ -18,6 +18,8 @@ final class MobileHud {
     private java.util.function.Supplier<StreamLoader> chatMedia;
     private StreamLoader chatArchive;
     private Bitmap chatBackground;
+    private Bitmap chatModeBackground;
+    private static final int CHAT_BAR_Y=459,CHAT_BAR_HEIGHT=32;
     private final OriginalScrollbar chatScrollbar=new OriginalScrollbar();
     private int chatOffset;
     private int[] chatModes={0,0,0};
@@ -50,7 +52,7 @@ final class MobileHud {
     void resetChatScroll(){chatOffset=0;}
     boolean scrollChat(float x,float y,float delta,int count,boolean tap){
         HudLayout.Box box=HudLayout.CHAT;
-        float px=(x-box.x)*479/box.width,py=(y-box.y)*96/box.height;
+        float px=(x-box.x)*479/box.width,py=(y-box.y)*96/(CHAT_BAR_Y-box.y);
         if(px<0||px>=479||py<0||py>=77||chatBackground==null)return false;
         int maximum=Math.max(78,count*14+7),limit=maximum-77;
         if(tap&&px<463)return false;
@@ -60,8 +62,8 @@ final class MobileHud {
             if(py<16)position-=4;
             else if(py>=61)position+=4;
             else if(track>0)position=Math.round((py-16-thumb/2f)*limit/track);
-        }else if(px>=463){if(track>0)position-=Math.round(delta*96/box.height*limit/track);}
-        else position+=Math.round(delta*96/box.height);
+        }else if(px>=463){if(track>0)position-=Math.round(delta*96/(CHAT_BAR_Y-box.y)*limit/track);}
+        else position+=Math.round(delta*96/(CHAT_BAR_Y-box.y));
         chatOffset=limit-Math.max(0,Math.min(limit,position));return true;
     }
 
@@ -325,12 +327,35 @@ final class MobileHud {
             chatText(canvas,line.substring(split+1).trim(),x,baseline,455-x,12,publicMessage?0xff0000ff:0xff800000);
         }else chatText(canvas,line,4,baseline,455,12,color);
     }
+    int chatModeAt(int x,int y){
+        HudLayout.Box box=HudLayout.CHAT;
+        if(chatModeBackground==null||y<CHAT_BAR_Y||y>=CHAT_BAR_Y+CHAT_BAR_HEIGHT||x<box.x||x>=box.x+box.width)return -1;
+        float px=(x-box.x)*516f/box.width;
+        if(px>=6&&px<=106)return 0;
+        if(px>=135&&px<=235)return 1;
+        if(px>=273&&px<=373)return 2;
+        return -1;
+    }
+    private void modeLabel(Canvas canvas,String label,int x,int baseline,int color){
+        Bitmap glyphs=cacheFont==null?null:cacheFont.draw(1,true,label,color);
+        if(glyphs!=null)canvas.drawBitmap(glyphs,x-glyphs.getWidth()/2f,baseline-glyphs.getHeight()+3,null);
+        else text(canvas,label,x,baseline,12,color,Paint.Align.CENTER,false);
+    }
+    private void drawChatModes(Canvas canvas,HudLayout.Box box){
+        if(chatModeBackground==null)return;
+        canvas.save();canvas.translate(box.x,CHAT_BAR_Y);canvas.scale(box.width/516f,CHAT_BAR_HEIGHT/32f);
+        canvas.drawBitmap(chatModeBackground,null,new android.graphics.Rect(0,-14,516,32),null);
+        String[] labels={"Public chat","Private chat","Trade/compete"},modes={"On","Friends","Off","Hide"};
+        int[] centers={55,184,324},colors={0xff00ff00,0xffffff00,0xffff0000,0xff00ffff};
+        for(int i=0;i<3;i++){modeLabel(canvas,labels[i],centers[i],14,0xffffffff);modeLabel(canvas,modes[chatModes[i]],centers[i],27,colors[chatModes[i]]);}
+        canvas.restore();
+    }
     private void chat(Canvas canvas, ArrayDeque<String> messages, String instruction, String sceneError, String[] dialogue) {
         HudLayout.Box box = HudLayout.CHAT;
         StreamLoader archive=chatMedia==null?null:chatMedia.get();
-        if(archive!=chatArchive){chatArchive=archive;chatBackground=OriginalInterface.decodeSprite(archive,"chatback,0");}
+        if(archive!=chatArchive){chatArchive=archive;chatBackground=OriginalInterface.decodeSprite(archive,"chatback,0");chatModeBackground=OriginalInterface.decodeSprite(archive,"backbase1,0");}
         if(chatBackground!=null){
-            canvas.save();canvas.translate(box.x,box.y);canvas.scale(box.width/479f,box.height/96f);
+            canvas.save();canvas.translate(box.x,box.y);canvas.scale(box.width/479f,(CHAT_BAR_Y-box.y)/96f);
             canvas.drawBitmap(chatBackground,null,new android.graphics.Rect(0,0,479,96),null);
             canvas.save();canvas.clipRect(0,0,463,77);
             if(dialogue.length>0){
@@ -347,6 +372,7 @@ final class MobileHud {
             paint.setColor(0xff000000);canvas.drawLine(0,77,479,77,paint);
             chatText(canvas,dialogue.length>0?"Click to continue":"Click to open chat",4,90,455,12,0xff000080);
             canvas.restore();
+            drawChatModes(canvas,box);
         }else{
         panel(canvas, box.x, box.y, box.width, box.height, 10, 0xff382d23, 0xff221d18, BRONZE);
         text(canvas, dialogue.length > 0 ? "Dialogue" : "Game chat", box.x + 14, box.y + 25, 17, GOLD, Paint.Align.LEFT, true);
