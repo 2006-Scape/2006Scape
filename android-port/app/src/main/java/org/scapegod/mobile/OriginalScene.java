@@ -1173,6 +1173,31 @@ final class OriginalScene {
         }
     }
 
+    int[] equipmentPreview(WorldState.Actor actor,OriginalInterface widget,int width,int height)throws IOException {
+        synchronized(OriginalScene.class){
+            if(active!=this||pixels==null||actor==null||actor.appearance==null||width<=0||height<=0)return null;
+            try(RandomAccessFile data=open("dat");RandomAccessFile index=open("idx1")){
+                models=new Decompressor(data,index,2);
+                Model base=buildAvatar(actor.appearance,new int[0],new int[0][]);
+                if(base==null)return null;
+                int[] image=new int[width*height];
+                DrawingArea.initDrawingArea(height,width,image);
+                Texture.method365(width,height);
+                int pitch=widget.anInt270&2047;
+                int y=Texture.anIntArray1470[pitch]*widget.anInt269>>16;
+                int z=Texture.anIntArray1471[pitch]*widget.anInt269>>16;
+                base.method482(widget.anInt271,0,pitch,0,y,z);
+                for(int i=0;i<image.length;i++)if(image[i]!=0)image[i]|=0xff000000;
+                return image;
+            }catch(ModelReadException error){throw (IOException)error.getCause();}
+            finally{
+                models=null;
+                DrawingArea.initDrawingArea(viewportHeight,viewportWidth,pixels);
+                Texture.method365(viewportWidth,viewportHeight);
+            }
+        }
+    }
+
     int[] npcPortrait(int id,int size)throws IOException {
         synchronized(OriginalScene.class) {
             if(active!=this||pixels==null)return null;
