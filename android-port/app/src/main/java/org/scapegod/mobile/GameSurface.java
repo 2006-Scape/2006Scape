@@ -17,6 +17,7 @@ public final class GameSurface extends View {
         void pointer(int action, int x, int y, int button);
         void zoom(float factor);
         default void drag(float dx,float dy) {}
+        default boolean scrollSidebar(float x,float y,float dy){return false;}
         void rotate(int direction);
         void viewportChanged();
     }
@@ -56,6 +57,11 @@ public final class GameSurface extends View {
             }
 
             @Override public boolean onScroll(MotionEvent first,MotionEvent last,float dx,float dy) {
+                if(!multiTouch&&fullscreenWorld&&input!=null&&sidebar.contains(startX,startY)){
+                    float x=SIDEBAR.left+(startX-sidebar.left)*SIDEBAR.width()/sidebar.width();
+                    float y=SIDEBAR.top+(startY-sidebar.top)*SIDEBAR.height()/sidebar.height();
+                    return input.scrollSidebar(x,y,dy*SIDEBAR.height()/sidebar.height());
+                }
                 if(!multiTouch&&fullscreenWorld&&input!=null&&viewport.contains(startX,startY)){
                     input.drag(dx/viewport.width(),dy/viewport.height());
                     return true;
