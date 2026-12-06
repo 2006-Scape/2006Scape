@@ -517,10 +517,11 @@ final class OriginalScene {
         int elapsed=tick-state.actionStart;
         int action=actionFrameAt(entity.animation,elapsed,entity.repeatResetElapsed);
         if(npc!=null) {
-            int movement=frameAt(entity.motion==0? npc.anInt77:npc.anInt67,tick-state.motionStart,true);
+            int movementSequence = npcMovementSequence(npc, entity.motion, state.movementAngle, state.facingAngle);
+            int movement=frameAt(movementSequence,tick-state.motionStart,true);
             // Original NPC.method450: blend movement only when it is not the idle sequence.
             if (action != -1) {
-                return npc.method164(entity.motion == 0 ? -1 : movement, action,
+                return npc.method164(movementSequence == npc.anInt77 ? -1 : movement, action,
                         Animation.anims[entity.animation].anIntArray357);
             }
             return npc.method164(-1, movement, null);
@@ -561,6 +562,17 @@ final class OriginalScene {
     }
 
     // Direction ranges from the original desktop movement sequence selection.
+    private static int npcMovementSequence(EntityDef npc, int motion, int movementAngle, int facingAngle) {
+        if (motion == 0) return movementAngle != facingAngle && npc.anInt67 != -1 ? npc.anInt67 : npc.anInt77;
+        int delta = (movementAngle - facingAngle) & 2047;
+        if (delta > 1024) delta -= 2048;
+        int sequence = npc.anInt58;
+        if (delta >= -256 && delta <= 256) sequence = npc.anInt67;
+        else if (delta >= 256 && delta < 768) sequence = npc.anInt55;
+        else if (delta >= -768 && delta <= -256) sequence = npc.anInt83;
+        return sequence == -1 ? npc.anInt67 : sequence;
+    }
+
     private static int directionalSequence(PlayerAppearance appearance, int motion, int movementAngle, int facingAngle) {
         if (motion == 0) {
             if (movementAngle != facingAngle && appearance.standTurn >= 0 && appearance.standTurn < Animation.anims.length) return appearance.standTurn;
