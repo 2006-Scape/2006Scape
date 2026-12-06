@@ -1424,11 +1424,12 @@ public class MainActivity extends Activity {
          c.restore();
      }
  }
- if(originalSidebar()&&scene!=null){
+ if((originalSidebar()||hudTab==HudLayout.Tab.EQUIPMENT)&&scene!=null){
      c.save();c.clipRect(550,42,759,295);
      c.translate(COMBAT_X,COMBAT_Y);c.scale(COMBAT_SCALE,COMBAT_SCALE);
      for(OriginalInterface.Positioned node:combatLayout()){
          OriginalInterface widget=node.widget;
+         if(hudTab==HudLayout.Tab.SKILLS&&widget.type==4&&widget.disabledText!=null&&widget.disabledText.contains("\\n"))continue;
          boolean selected=widget.selected(this::setting,actor);
          if(widget.type==5){
              Bitmap sprite=widget.cachedSprite(scene.interfaceMedia(),selected);
