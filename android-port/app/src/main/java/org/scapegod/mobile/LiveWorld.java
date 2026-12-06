@@ -293,7 +293,8 @@ final class LiveWorld {
         return stream;
     }
 
-    private static void playerMask(Stream s, Entity player) {
+    final java.util.ArrayDeque<String> publicChat=new java.util.ArrayDeque<>();
+    private void playerMask(Stream s, Entity player) {
         int mask=s.readUnsignedByte();
         if ((mask&0x40)!=0) mask|=s.readUnsignedByte()<<8;
         if ((mask&0x400)!=0) s.currentOffset+=9;
@@ -301,9 +302,20 @@ final class LiveWorld {
         if ((mask&8)!=0) player.sequence(s.method434(),s.method427());
         if ((mask&4)!=0) {player.overheadText=s.readString();player.overheadRevision++;}
         if ((mask&0x80)!=0) {
-            s.currentOffset+=3;
+            int effects=s.method434();
+            int rights=s.readUnsignedByte();
             int length=s.method427();
-            s.currentOffset+=length;
+            if(length>s.buffer.length-s.currentOffset)throw new IllegalArgumentException("Invalid public chat length");
+            byte[] encoded=new byte[length];
+            s.method442(length,0,encoded);
+            String spoken=TextInput.method525(length,new Stream(encoded));
+            player.overheadText=spoken;
+            player.overheadRevision++;
+            if(player.appearance!=null&&!player.appearance.name.isEmpty()){
+                String name=player.appearance.name;
+                publicChat.addLast("@pub@"+(rights==1?"@cr1@":rights==2||rights==3?"@cr2@":"")+name+": "+spoken.replace('|','/'));
+                while(publicChat.size()>100)publicChat.removeFirst();
+            }
         }
         if ((mask&1)!=0) {int target=s.method434();player.target=target==65535?-1:target;}
         if ((mask&0x10)!=0) {
