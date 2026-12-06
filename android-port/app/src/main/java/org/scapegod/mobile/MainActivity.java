@@ -1182,9 +1182,9 @@ public class MainActivity extends Activity {
                  java.util.List<OriginalInterface.Positioned> layout=combatLayout();
                  for(int i=layout.size()-1;i>=0;i--){
                      OriginalInterface.Positioned node=layout.get(i);OriginalInterface w=node.widget;
-                     if(w.atActionType!=1&&w.atActionType!=2&&w.atActionType!=4&&w.atActionType!=5)continue;
+                     if(w.atActionType!=1&&w.atActionType!=2&&w.atActionType!=4&&w.atActionType!=5&&w.atActionType!=6)continue;
                      float left=COMBAT_X+node.x*COMBAT_SCALE,top=COMBAT_Y+node.y*COMBAT_SCALE;
-                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){if(button==2){inspectCachedTooltip(w);}else if(w.atActionType==2){inspectOriginalSpell(w);}else worldAction.set(WorldAction.widgetButton(w.id));break;}
+                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){if(button==2){inspectCachedTooltip(w);}else if(w.atActionType==2&&hudTab==HudLayout.Tab.MAGIC&&auxiliaryTab<0){inspectOriginalSpell(w);}else {cachedTooltip=-1;worldAction.set(WorldAction.widgetButton(w.id));render();}break;}
                  }
                  return;
              }
@@ -1775,6 +1775,11 @@ public class MainActivity extends Activity {
              Bitmap sprite=widget.cachedSprite(scene.interfaceMedia(),selected);
              if(sprite!=null){p.setColor(Color.WHITE);c.drawBitmap(sprite,node.x,node.y,p);}
              if(hudTab==HudLayout.Tab.MAGIC&&selectedSpell==widget.id){p.setColor(Color.WHITE);p.setStyle(Paint.Style.STROKE);c.drawRect(node.x,node.y,node.x+widget.width,node.y+widget.height,p);p.setStyle(Paint.Style.FILL);}
+         }else if(widget.type==3){
+             p.setColor(0xff000000|(selected?widget.anInt219:widget.textColor));
+             p.setStyle(widget.aBoolean227?Paint.Style.FILL:Paint.Style.STROKE);
+             c.drawRect(node.x,node.y,node.x+widget.width,node.y+widget.height,p);
+             p.setStyle(Paint.Style.FILL);
          }else if(widget.type==4){
              String label=selected&&widget.enabledText!=null&&!widget.enabledText.isEmpty()?widget.enabledText:widget.disabledText;
              if(actor!=null&&actor.world!=null)label=actor.world.labels.getOrDefault(widget.id,label);
