@@ -1180,7 +1180,9 @@ final class OriginalScene {
     int[] minimap(int x,int y,int plane,int radius) {
         synchronized(OriginalScene.class) {
             int width=(radius*2+1)*4;
-            if(active!=this||world==null)return new int[width*width];
+            if(active!=this||world==null||tileFlags==null||plane<0||plane>=tileFlags.length||scenePlane!=plane)return new int[width*width];
+            // A destination on a previous floor must not reappear after returning upstairs.
+            if(destinationPlane!=-1&&destinationPlane!=plane)destinationPlane=-1;
             if(mapDirty||plane!=mapPlane||fullMinimap==null) {
                 if(fullMinimap==null)fullMinimap=new int[512*512];
                 else Arrays.fill(fullMinimap,0);
