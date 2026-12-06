@@ -410,7 +410,7 @@ public class MainActivity extends Activity {
 
      @Override public boolean scrollSidebar(float x,float y,float dy){
          if(inWorld()&&!chatCollapsed&&!dialogueOpen()&&mobileHud.scrollChat(x,y,dy,mobileHud.visibleChatCount(chatHistory),false)){render();return true;}
-         if(!inWorld()||menuLabels!=null||dialogueOpen()||(hudTab!=HudLayout.Tab.QUESTS&&auxiliaryTab!=13))return false;
+         if(!inWorld()||menuLabels!=null||dialogueOpen()||(hudTab!=HudLayout.Tab.QUESTS&&auxiliaryTab!=13&&auxiliaryTab!=8&&auxiliaryTab!=9))return false;
          float px=(x-COMBAT_X)/COMBAT_SCALE,py=(y-COMBAT_Y)/COMBAT_SCALE;
          for(OriginalInterface.Positioned node:questContainers()){
              OriginalInterface w=node.widget;
@@ -493,8 +493,8 @@ public class MainActivity extends Activity {
          switch(index){
              case 0:ackTab(11);if(!openAuxiliary(11))showGameSettings();break;
              case 1:worldAction.set(WorldAction.button(74192));break;
-             case 2:ackTab(8);showContacts(false);break;
-             case 3:ackTab(9);showContacts(true);break;
+             case 2:ackTab(8);if(!openAuxiliary(8))showContacts(false);break;
+             case 3:ackTab(9);if(!openAuxiliary(9))showContacts(true);break;
              case 4:ackTab(13);if(!openAuxiliary(13))showMusic();break;
              case 5:ackTab(12);if(!openAuxiliary(12))showEmotes();break;
              case 6:equipmentBonuses();break;
@@ -929,6 +929,10 @@ public class MainActivity extends Activity {
              }
          } else if(button==1 && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
                  && !worldBlocked()){
+             if((auxiliaryTab==8||auxiliaryTab==9)&&y>=42&&y<295){
+                 if(!dialogueOpen())showContacts(auxiliaryTab==9);
+                 return;
+             }
              if(originalSidebar()&&!combatLayout().isEmpty()){
                  java.util.List<OriginalInterface.Positioned> layout=combatLayout();
                  for(int i=layout.size()-1;i>=0;i--){
@@ -1019,7 +1023,7 @@ public class MainActivity extends Activity {
  private final OriginalScrollbar questScrollbar=new OriginalScrollbar();
  private final java.util.Map<Integer,Integer> questScroll=new java.util.HashMap<>();
  private java.util.List<OriginalInterface.Positioned> questContainers(){
-     if(actor==null||actor.widgets==null||(hudTab!=HudLayout.Tab.QUESTS&&auxiliaryTab!=13))return java.util.Collections.emptyList();
+     if(actor==null||actor.widgets==null||(hudTab!=HudLayout.Tab.QUESTS&&auxiliaryTab!=13&&auxiliaryTab!=8&&auxiliaryTab!=9))return java.util.Collections.emptyList();
      return OriginalInterface.scrollContainers(actor.widgets.sidebars.getOrDefault(auxiliaryTab>=0?auxiliaryTab:hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
  }
  private boolean questScrollTap(int x,int y){
@@ -1039,7 +1043,7 @@ public class MainActivity extends Activity {
  }
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
-     if(hudTab==HudLayout.Tab.QUESTS||auxiliaryTab==13)return OriginalInterface.scrolledLayout(actor.widgets.sidebars.getOrDefault(auxiliaryTab>=0?auxiliaryTab:hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets,questScroll);
+     if(hudTab==HudLayout.Tab.QUESTS||auxiliaryTab==13||auxiliaryTab==8||auxiliaryTab==9)return OriginalInterface.scrolledLayout(actor.widgets.sidebars.getOrDefault(auxiliaryTab>=0?auxiliaryTab:hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets,questScroll);
      return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(auxiliaryTab>=0?auxiliaryTab:hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
  }
  private static final float COMBAT_SCALE=0.94f;
@@ -1468,7 +1472,7 @@ public class MainActivity extends Activity {
  if(instruction.isEmpty()&&android.os.SystemClock.elapsedRealtime()<xpUntil)instruction=xpNotice;
  if(instruction.isEmpty()&&actor!=null&&actor.widgets!=null&&actor.widgets.walkable==197&&actor.world!=null)
      instruction="Wilderness · "+actor.world.labels.getOrDefault(199,"PvP area");
- mobileHud.setAuxiliaryTitle(auxiliaryTab==11?"Settings":auxiliaryTab==12?"Emotes":auxiliaryTab==13?"Music":null);
+ mobileHud.setAuxiliaryTitle(auxiliaryTab==11?"Settings":auxiliaryTab==12?"Emotes":auxiliaryTab==13?"Music":auxiliaryTab==8?"Friends":auxiliaryTab==9?"Ignore list":null);
  mobileHud.setCameraYaw(cameraYaw);
  mobileHud.setPlayerStatus(actor!=null&&actor.skills.length>5?Integer.toString(actor.skills[5]):"—",
          actor==null||actor.world==null?"—":actor.world.labels.getOrDefault(149,"—"));
@@ -1533,7 +1537,7 @@ public class MainActivity extends Activity {
              if(label==null)continue;
              p.setColor(0xff000000|(selected?widget.anInt219:widget.textColor));p.setTextSize(12);
              p.setTextAlign(widget.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);
-             if(hudTab==HudLayout.Tab.QUESTS){
+             if(hudTab==HudLayout.Tab.QUESTS||auxiliaryTab==8||auxiliaryTab==9){
                  if(label.startsWith("@red@"))p.setColor(0xffff0000);
                  else if(label.startsWith("@yel@"))p.setColor(0xffffff00);
                  else if(label.startsWith("@gre@"))p.setColor(0xff00ff00);
