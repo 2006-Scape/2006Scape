@@ -80,7 +80,15 @@ final class LiveWorld {
         }
     }
 
+    static final class GroundGraphic {
+        final int x,y,plane,id,height,delay;
+        final long received=System.nanoTime();
+        GroundGraphic(int x,int y,int plane,int id,int height,int delay){
+            this.x=x;this.y=y;this.plane=plane;this.id=id;this.height=height;this.delay=delay;
+        }
+    }
     static final class Snapshot {
+        List<GroundGraphic> graphics=java.util.Collections.emptyList();
         List<Projectile> projectiles=java.util.Collections.emptyList();
         final List<Entity> entities;
         final List<TileEntity> objects, items;
@@ -99,6 +107,7 @@ final class LiveWorld {
     private final Map<Long,TileEntity> objects = new LinkedHashMap<>();
     private final List<TileEntity> items = new ArrayList<>();
     private final List<Projectile> projectiles=new ArrayList<>();
+    private final List<GroundGraphic> graphics=new ArrayList<>();
     private final Map<Integer,Integer> settings = new LinkedHashMap<>();
     private final Map<Integer,String> labels = new LinkedHashMap<>();
     private int zoneX, zoneY, objectRevision, localIndex = -1;
@@ -114,6 +123,8 @@ final class LiveWorld {
         result.localPlayerIndex=localIndex;
         projectiles.removeIf(p->System.nanoTime()-p.received>(p.duration+1L)*20_000_000L);
         result.projectiles=new ArrayList<>(projectiles);
+        graphics.removeIf(g->System.nanoTime()-g.received>(g.delay+1500L)*20_000_000L);
+        result.graphics=new ArrayList<>(graphics);
         return result;
     }
 
@@ -282,7 +293,7 @@ final class LiveWorld {
             int x=baseX+s.method427(), y=baseY+s.method428();
             zoneX=x;zoneY=y;
             items.removeIf(item -> item.plane==plane && item.x>=x && item.x<x+8 && item.y>=y && item.y<y+8);
-        } else if (op==117 || op==44 || op==84 || op==101 || op==151 || op==156 || op==215) {
+        } else if (op==4 || op==117 || op==44 || op==84 || op==101 || op==151 || op==156 || op==215) {
             zone(op,s,plane);
         }
     }
@@ -329,7 +340,11 @@ final class LiveWorld {
                         ||previous.type!=object.type)objectRevision++;
                 break;
             }
-            case 4: s.currentOffset+=6; break;
+            case 4: {
+                int pos=s.readUnsignedByte(),id=s.readUnsignedWord(),height=s.readUnsignedByte(),delay=s.readUnsignedWord();
+                if(id!=65535&&graphics.size()<512)graphics.add(new GroundGraphic(zoneX+(pos>>4&7),zoneY+(pos&7),plane,id,height,delay));
+                break;
+            }
             case 105: s.currentOffset+=4; break;
             case 117: {
                 int pos=s.readUnsignedByte(),x=zoneX+(pos>>4&7),y=zoneY+(pos&7);
