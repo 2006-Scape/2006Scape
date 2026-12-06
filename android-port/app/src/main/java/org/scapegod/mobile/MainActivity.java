@@ -343,6 +343,18 @@ public class MainActivity extends Activity {
  worldAction.set(new WorldAction(opcode,target.id,target.x,target.y,target.plane,selectedSpell));
  if(opcode==131||opcode==249||opcode==181||opcode==35)selectedSpell=0;
  }
+ private static String combatDiffColor(int i,int j){
+     int k=i-j;
+     if(k< -9)return "@red@";
+     if(k< -6)return "@or3@";
+     if(k< -3)return "@or2@";
+     if(k<0)return "@or1@";
+     if(k>9)return "@gre@";
+     if(k>6)return "@gr3@";
+     if(k>3)return "@gr2@";
+     if(k>0)return "@gr1@";
+     return "@yel@";
+ }
  private void showWorldMenu(java.util.List<OriginalScene.Target> targets,int[] tile,int x,int y,int sx,int sy){
  java.util.List<String> labels=new java.util.ArrayList<>();
  java.util.List<Runnable> commands=new java.util.ArrayList<>();
@@ -350,6 +362,10 @@ public class MainActivity extends Activity {
  for(OriginalScene.Target target:targets){
  if(!keys.add(target.kind+":"+target.id+":"+target.x+":"+target.y))continue;
  String name=target.kind==LiveWorld.LOOT?itemInfo(target.id).name:target.name;
+ if(target.kind==LiveWorld.NPC&&target.combatLevel>0){
+     int local=actor==null||actor.appearance==null?-1:actor.appearance.combatLevel;
+     name+=(local<0?"@yel@":combatDiffColor(local,target.combatLevel))+" (level-"+target.combatLevel+")";
+ }
  name=(target.kind==LiveWorld.NPC?"@yel@":target.kind==LiveWorld.OBJECT?"@cya@":target.kind==LiveWorld.LOOT?"@lre@":"@whi@")+name;
  if(selectedSpell!=0){int cast=spellTargetOpcode(target);if(cast!=0){labels.add("Cast on "+name);commands.add(()->sendWorld(target,cast));}continue;}
  for(int i=0;i<target.actions.length;i++){
