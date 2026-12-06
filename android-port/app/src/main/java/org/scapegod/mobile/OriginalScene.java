@@ -281,27 +281,46 @@ final class OriginalScene {
         return (south * (128 - fy) + north * fy) >> 7;
     }
 
-    private int visiblePlane(int cameraX, int cameraY, int playerX, int playerY, int plane) {
+    // Original Game.method120, including the Android camera tile clamp.
+    private int visiblePlane(int cameraX, int cameraY, int playerX, int playerY, int plane, int pitch) {
+        int endX = playerX >> 7, endY = playerY >> 7;
+        if (endX < 0 || endY < 0 || endX >= SCENE_SIZE || endY >= SCENE_SIZE) return plane;
+        if ((tileFlags[plane][endX][endY] & 4) != 0) return plane;
+        if (pitch >= 310) return 3;
         int x = Math.max(0, Math.min(SCENE_SIZE - 1, cameraX >> 7));
         int y = Math.max(0, Math.min(SCENE_SIZE - 1, cameraY >> 7));
-        int endX = playerX >> 7;
-        int endY = playerY >> 7;
-        int dx = Math.abs(endX - x);
-        int dy = Math.abs(endY - y);
-        int error = dx - dy;
-        while (true) {
-            if ((tileFlags[plane][x][y] & 4) != 0) return plane;
-            if (x == endX && y == endY) return 3;
-            int twiceError = 2 * error;
-            if (twiceError > -dy) {
-                error -= dy;
+        x = Math.max(endX - 5, Math.min(endX + 5, x));
+        y = Math.max(endY - 5, Math.min(endY + 5, y));
+        if ((tileFlags[plane][x][y] & 4) != 0) return plane;
+        int dx = Math.abs(endX - x), dy = Math.abs(endY - y);
+        if (dx == 0 && dy == 0) return 3;
+        int accumulator = 32768;
+        if (dx > dy) {
+            int step = dy * 65536 / dx;
+            while (x != endX) {
                 x += Integer.compare(endX, x);
+                if ((tileFlags[plane][x][y] & 4) != 0) return plane;
+                accumulator += step;
+                if (accumulator >= 65536) {
+                    accumulator -= 65536;
+                    y += Integer.compare(endY, y);
+                    if ((tileFlags[plane][x][y] & 4) != 0) return plane;
+                }
             }
-            if (twiceError < dx) {
-                error += dx;
+        } else {
+            int step = dx * 65536 / dy;
+            while (y != endY) {
                 y += Integer.compare(endY, y);
+                if ((tileFlags[plane][x][y] & 4) != 0) return plane;
+                accumulator += step;
+                if (accumulator >= 65536) {
+                    accumulator -= 65536;
+                    x += Integer.compare(endX, x);
+                    if ((tileFlags[plane][x][y] & 4) != 0) return plane;
+                }
             }
         }
+        return 3;
     }
 
     private Model player(int[] gear, WorldState.Actor actor, int[][] wornParts) {
@@ -1116,7 +1135,7 @@ final class OriginalScene {
             placeGroundGraphics(live,plane);
             try {
                 world.method313(cameraX, cameraY, yaw, cameraZ,
-                        visiblePlane(cameraX, cameraY, playerX, playerY, plane), pitch);
+                        visiblePlane(cameraX, cameraY, playerX, playerY, plane, pitch), pitch);
             } finally {
                 Model.aBoolean1684=false;
                 world.clearObj5Cache();
