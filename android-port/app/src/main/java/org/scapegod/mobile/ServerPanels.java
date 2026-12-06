@@ -158,17 +158,37 @@ final class ServerPanels {
                     if(item.quantity!=1){p.setTextAlign(android.graphics.Paint.Align.LEFT);p.setTextSize(11);p.setColor(0xffffff00);c.drawText(Integer.toString(item.quantity),x,y+10,p);}
                 }c.restore();new OriginalScrollbar().draw(c,media.get(),n.x+w.width*(32+w.invSpritePadX),n.y,h,Math.max(h,w.height*step),bankScroll);
             }
-        }c.restore();
+        }drawBankMenu(c,p);c.restore();
+    }
+    private int bankMenuSlot=-1,bankMenuWidget,bankMenuId;
+    private void openBankMenu(int widget,int slot,ServerUi.Stack item){bankMenuWidget=widget;bankMenuSlot=slot;bankMenuId=item.id;}
+    private void drawBankMenu(android.graphics.Canvas c,android.graphics.Paint p){
+        if(bankMenuSlot<0)return;
+        p.setColor(0xff5d5447);c.drawRect(140,55,365,185,p);
+        p.setColor(0xff000000);c.drawRect(142,57,363,77,p);
+        p.setTextAlign(android.graphics.Paint.Align.LEFT);p.setTextSize(13);p.setColor(0xffffff00);c.drawText(itemName.apply(bankMenuId),148,72,p);
+        String verb=bankMenuWidget==ServerUi.BANK_ITEMS?"Withdraw":"Deposit";
+        String[] amounts={"1","5","10","all","X"};
+        for(int i=0;i<5;i++){p.setColor(0xffffffff);c.drawText(verb+" "+amounts[i],148,91+i*19,p);}
+    }
+    private boolean bankMenuTap(int x,int y){
+        if(bankMenuSlot<0)return false;
+        int slot=bankMenuSlot;bankMenuSlot=-1;
+        if(x>=140&&x<365&&y>=77&&y<172){
+            int choice=(y-77)/19;ServerUi.Stack[] items=snapshot.items(bankMenuWidget);
+            if(slot<items.length&&items[slot]!=null&&items[slot].id==bankMenuId)send.accept(PanelAction.item(new int[]{145,117,43,129,135}[choice],panel,bankMenuWidget,slot,bankMenuId));
+        }return true;
     }
     boolean bankTap(int x,int y){
         if(panel!=ServerUi.BANK||snapshot==null||!viewportBank()||dialog!=null)return false;
         x-=19;y-=4;
+        if(bankMenuTap(x,y))return true;
         for(OriginalInterface.Positioned n:bankNodes()){
             OriginalInterface w=n.widget;
             if(w.id==ServerUi.BANK_ITEMS&&w.type==2){
                 int width=w.width*(32+w.invSpritePadX),h=bankHeight(n);
                 if(y>=n.y&&y<n.y+h&&x>=n.x+width&&x<n.x+width+16){bankScroll=Math.max(0,Math.min(Math.max(0,w.height*(32+w.invSpritePadY)-h),bankScroll+(y<n.y+h/2?-64:64)));return true;}
-                if(x>=n.x&&x<n.x+width&&y>=n.y&&y<n.y+h){int slot=(y-n.y+bankScroll)/(32+w.invSpritePadY)*w.width+(x-n.x)/(32+w.invSpritePadX);ServerUi.Stack[] items=snapshot.items(w.id);if(slot>=0&&slot<items.length&&items[slot]!=null)itemMenu(w.id,slot,items[slot]);return true;}
+                if(x>=n.x&&x<n.x+width&&y>=n.y&&y<n.y+h){int slot=(y-n.y+bankScroll)/(32+w.invSpritePadY)*w.width+(x-n.x)/(32+w.invSpritePadX);ServerUi.Stack[] items=snapshot.items(w.id);if(slot>=0&&slot<items.length&&items[slot]!=null)openBankMenu(w.id,slot,items[slot]);return true;}
             }
             if(w.atActionType!=0&&x>=n.x&&x<n.x+w.width&&y>=n.y&&y<n.y+w.height){
                 String tip=w.tooltip==null?"":w.tooltip.toLowerCase(java.util.Locale.ROOT);
@@ -179,7 +199,7 @@ final class ServerPanels {
     boolean bankDeposit(int slot){
         if(panel!=ServerUi.BANK||snapshot==null||dialog!=null||!viewportBank())return false;
         ServerUi.Stack[] items=snapshot.items(ServerUi.BANK_PACK);
-        if(slot>=0&&slot<items.length&&items[slot]!=null)itemMenu(ServerUi.BANK_PACK,slot,items[slot]);
+        if(slot>=0&&slot<items.length&&items[slot]!=null)openBankMenu(ServerUi.BANK_PACK,slot,items[slot]);
         return true;
     }
     private void open(){
@@ -203,7 +223,7 @@ final class ServerPanels {
         if(dialog!=null)dialog.dismiss();
         dialog=null;
         adapter=null;
-        bankContent=null;bankSignature="";
+        bankContent=null;bankSignature="";bankMenuSlot=-1;bankScroll=0;
         previous=new ArrayList<>();
     }
 
