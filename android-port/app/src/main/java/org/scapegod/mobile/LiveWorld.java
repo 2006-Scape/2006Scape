@@ -14,6 +14,9 @@ final class LiveWorld {
     static final class Entity {
         final int index, kind;
         int id, x, y, direction, motion, animation = -1, delay, revision, damage, hp, maxHp, hitRevision;
+        int hitType, target=-1;
+        String overheadText="";
+        int overheadRevision;
         int graphic=-1,graphicHeight,graphicDelay,graphicRevision;
         PlayerAppearance appearance;
 
@@ -26,6 +29,7 @@ final class LiveWorld {
             Entity copy = new Entity(kind, index);
             copy.id=id; copy.x=x; copy.y=y; copy.direction=direction; copy.motion=motion;
             copy.animation=animation; copy.delay=delay; copy.revision=revision; copy.appearance=appearance;
+            copy.hitType=hitType;copy.target=target;copy.overheadText=overheadText;copy.overheadRevision=overheadRevision;
             copy.damage=damage; copy.hp=hp; copy.maxHp=maxHp; copy.hitRevision=hitRevision;
             copy.graphic=graphic;copy.graphicHeight=graphicHeight;copy.graphicDelay=graphicDelay;
             copy.graphicRevision=graphicRevision;
@@ -201,13 +205,13 @@ final class LiveWorld {
         if ((mask&0x400)!=0) s.currentOffset+=9;
         if ((mask&0x100)!=0) player.graphic(s.method434(),s.readDWord());
         if ((mask&8)!=0) player.sequence(s.method434(),s.method427());
-        if ((mask&4)!=0) s.readString();
+        if ((mask&4)!=0) {player.overheadText=s.readString();player.overheadRevision++;}
         if ((mask&0x80)!=0) {
             s.currentOffset+=3;
             int length=s.method427();
             s.currentOffset+=length;
         }
-        if ((mask&1)!=0) s.currentOffset+=2;
+        if ((mask&1)!=0) {int target=s.method434();player.target=target==65535?-1:target;}
         if ((mask&0x10)!=0) {
             int length=s.method427();
             if (length>s.buffer.length-s.currentOffset) throw new IllegalArgumentException("Invalid appearance length");
@@ -217,12 +221,12 @@ final class LiveWorld {
         if ((mask&2)!=0) s.currentOffset+=4;
         if ((mask&0x20)!=0) {
             int damage=s.readUnsignedByte();
-            s.readUnsignedByteA();
+            player.hitType=s.readUnsignedByteA();
             player.hit(damage,s.method427(),s.readUnsignedByte());
         }
         if ((mask&0x200)!=0) {
             int damage=s.readUnsignedByte();
-            s.method428();
+            player.hitType=s.method428();
             player.hit(damage,s.readUnsignedByte(),s.method427());
         }
     }
