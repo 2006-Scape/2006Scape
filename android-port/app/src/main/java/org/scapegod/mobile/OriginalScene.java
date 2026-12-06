@@ -54,6 +54,8 @@ final class OriginalScene {
         int graphicRevision,graphicStart;
         int overheadRevision,overheadStart=-10000;
         int fromX,fromY,toX,toY,moveStart,moveDuration;
+        final java.util.ArrayDeque<int[]> path=new java.util.ArrayDeque<>();
+        int pathRevision,pathTick;
         int facingAngle, movementAngle;
         int rotation = -1, rotationTick;
     }
@@ -648,16 +650,43 @@ final class OriginalScene {
             state=new Motion();
             state.fromX=state.toX=entity.x*128;
             state.fromY=state.toY=entity.y*128;
+            state.pathRevision=entity.movementRevision;state.pathTick=tick;
             actorMotion.put(key,state);
         }
-        int dx=entity.x*128-state.toX,dy=entity.y*128-state.toY;
-        if(dx!=0||dy!=0){
-            state.fromX=sceneCoordinate(state.fromX,state.toX,state);
-            state.fromY=sceneCoordinate(state.fromY,state.toY,state);
-            state.toX=entity.x*128;state.toY=entity.y*128;
-            state.moveStart=tick;
-            state.moveDuration=entity.motion!=0&&Math.max(Math.abs(dx),Math.abs(dy))<=256?20:0;
+        // Consume packet step history in chronological order using Game.method99 speeds.
+        if (state.pathRevision != entity.movementRevision) {
+            int count = entity.movementRevision - state.pathRevision;
+            if (entity.smallXYIndex == 0 || count < 0 || count > entity.smallXYIndex) {
+                state.path.clear();
+                state.fromX=state.toX=entity.x*128;
+                state.fromY=state.toY=entity.y*128;
+            } else {
+                for (int i=count-1;i>=0;i--) {
+                    if (state.path.size() >= 9) state.path.removeFirst();
+                    state.path.addLast(new int[]{entity.smallX[i]*128,entity.smallY[i]*128,entity.runningSteps[i]?1:0});
+                }
+            }
+            state.pathRevision=entity.movementRevision;
         }
+        int cycles=Math.max(0,Math.min(100,tick-state.pathTick));
+        state.pathTick=tick;
+        for(int c=0;c<cycles&&!state.path.isEmpty();c++){
+            int[] step=state.path.peekFirst();
+            int dx=step[0]-state.toX,dy=step[1]-state.toY;
+            int speed=4;
+            int direction=(int)Math.round(Math.atan2(-dx,-dy)*1024/Math.PI)&2047;
+            if(state.rotation>=0&&state.rotation!=direction&&entity.target==-1)speed=2;
+            if(state.path.size()>2)speed=6;
+            if(state.path.size()>3)speed=8;
+            if(step[2]!=0)speed<<=1;
+            if(Math.abs(dx)>256||Math.abs(dy)>256){state.toX=step[0];state.toY=step[1];}
+            else{
+                state.toX+=Integer.signum(dx)*Math.min(Math.abs(dx),speed);
+                state.toY+=Integer.signum(dy)*Math.min(Math.abs(dy),speed);
+            }
+            if(state.toX==step[0]&&state.toY==step[1])state.path.removeFirst();
+        }
+        state.fromX=state.toX;state.fromY=state.toY;state.moveDuration=0;
         if(state.graphicRevision!=entity.graphicRevision){
             state.graphicRevision=entity.graphicRevision;
             state.graphicStart=tick+entity.graphicDelay;
