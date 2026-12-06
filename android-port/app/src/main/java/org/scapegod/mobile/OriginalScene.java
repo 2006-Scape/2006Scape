@@ -1186,7 +1186,12 @@ final class OriginalScene {
                 int pitch=widget.anInt270&2047;
                 int y=Texture.anIntArray1470[pitch]*widget.anInt269>>16;
                 int z=Texture.anIntArray1471[pitch]*widget.anInt269>>16;
-                base.method482(widget.anInt271,0,pitch,0,y,z);
+                int transform=frameAt(actor.appearance.stand,(int)(android.os.SystemClock.elapsedRealtime()/20),true);
+                Model pose=Model.aModel_1621;
+                pose.method464(base,Class36.method532(transform));
+                if(transform!=-1)pose.method470(transform);
+                pose.method466();
+                pose.method482(widget.anInt271,0,pitch,0,y,z);
                 for(int i=0;i<image.length;i++)if(image[i]!=0)image[i]|=0xff000000;
                 return image;
             }catch(ModelReadException error){throw (IOException)error.getCause();}
