@@ -66,7 +66,7 @@ final class ServerPanels {
     }
 
     private void open(){
-        if(panel==ServerUi.BANK&&OriginalInterface.interfaceCache!=null){
+        if((panel==ServerUi.BANK||panel==ServerUi.SHOP)&&OriginalInterface.interfaceCache!=null){
             bankContent=new android.widget.LinearLayout(activity);bankContent.setOrientation(1);
             android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(bankContent);
             dialog=new AlertDialog.Builder(activity).setTitle(title()).setView(scroll).setNegativeButton("Close",(w,i)->close.run()).setOnCancelListener(w->close.run()).create();
@@ -188,12 +188,14 @@ final class ServerPanels {
     }
 
     private void bankRows(){
+        boolean shop=panel==ServerUi.SHOP;
+        int[] widgets=shop?new int[]{ServerUi.SHOP_ITEMS,ServerUi.SHOP_PACK}:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK};
         StringBuilder signature=new StringBuilder();
-        for(int widget:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK})for(ServerUi.Stack item:snapshot.items(widget))signature.append(item==null?"-":item.id+":"+item.quantity).append(';');
+        for(int widget:widgets)for(ServerUi.Stack item:snapshot.items(widget))signature.append(item==null?"-":item.id+":"+item.quantity).append(';');
         if(signature.toString().equals(bankSignature))return;
         bankSignature=signature.toString();bankContent.removeAllViews();
         if(media!=null&&media.get()!=null){
-            java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(ServerUi.BANK,java.util.Collections.emptyMap(),java.util.Collections.emptyMap());
+            java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(panel,java.util.Collections.emptyMap(),java.util.Collections.emptyMap());
             android.graphics.Bitmap background=android.graphics.Bitmap.createBitmap(512,334,android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas canvas=new android.graphics.Canvas(background);
             android.graphics.Paint paint=new android.graphics.Paint();
@@ -213,9 +215,9 @@ final class ServerPanels {
             if(drawn)bankContent.setBackground(new android.graphics.drawable.BitmapDrawable(activity.getResources(),background));
         }
 
-        for(int widget:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK}){
+        for(int widget:widgets){
             android.widget.TextView heading=new android.widget.TextView(activity);
-            heading.setText(widget==ServerUi.BANK_ITEMS?"Bank":"Inventory");bankContent.addView(heading);
+            heading.setText(widget==ServerUi.SHOP_ITEMS?"Stock":widget==ServerUi.BANK_ITEMS?"Bank":"Inventory");bankContent.addView(heading);
             OriginalInterface[] cache=OriginalInterface.interfaceCache;
             OriginalInterface def=widget<cache.length?cache[widget]:null;
             int columns=def!=null&&def.width>0?def.width:4;
@@ -261,6 +263,7 @@ final class ServerPanels {
             }
             bankContent.addView(grid);
         }
+        if(shop)return;
         android.widget.Switch insert=new android.widget.Switch(activity);
         insert.setText("Insert mode");insert.setChecked(bankInsert);
         insert.setOnCheckedChangeListener((v,checked)->bankInsert=checked);bankContent.addView(insert);
