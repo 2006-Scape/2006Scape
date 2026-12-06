@@ -524,7 +524,22 @@ final class OriginalScene {
         world.method285(plane,0,z-entity.graphicHeight,-1,y,36,x,model,false);
     }
 
-    private void placeLive(LiveWorld.Snapshot live,int plane) {
+    private static int facing(LiveWorld.Entity entity,LiveWorld.Snapshot live,int localX,int localY,int fallback){
+        if(entity==null||live==null||entity.target<0)return fallback;
+        int kind=entity.target>=32768?LiveWorld.PLAYER:LiveWorld.NPC;
+        int index=entity.target>=32768?entity.target-32768:entity.target;
+        int dx=0,dy=0;
+        if(kind==LiveWorld.PLAYER&&index==live.localPlayerIndex){
+            dx=localX-entity.x;dy=localY-entity.y;
+        }else{
+            for(LiveWorld.Entity other:live.entities){
+                if(other.kind==kind&&other.index==index){dx=other.x-entity.x;dy=other.y-entity.y;break;}
+            }
+        }
+        return dx==0&&dy==0?fallback:(int)Math.round(Math.atan2(-dx,-dy)*1024/Math.PI)&2047;
+    }
+
+    private void placeLive(LiveWorld.Snapshot live,int plane,int localX,int localY) {
         if(live==null)return;
         for(LiveWorld.Entity entity:live.entities) {
             int tx=entity.x-baseX,ty=entity.y-baseY;
@@ -541,6 +556,7 @@ final class OriginalScene {
             if(x<0||y<0||x>=103*128||y>=103*128)continue;
             int orientation=(int)Math.round(Math.atan2(-WorldState.DX[entity.direction],
                     -WorldState.DY[entity.direction])*1024/Math.PI)&2047;
+            orientation=facing(entity,live,localX,localY,orientation);
             world.method285(plane,orientation,groundHeight(x,y,plane),-1,y,
                     (size-1)*64+60,x,new Animable() {
                         @Override public Model getRotatedModel() {return remoteModel(entity,npc,state);}
@@ -843,12 +859,13 @@ final class OriginalScene {
                 Model.anInt1686=pickY;
                 world.method312(pickY, pickX);
             }
+            orientation=facing(actor==null?null:actor.local,live,x,y,orientation);
             world.method285(plane, orientation, elevation, -1, playerY, 60, playerX, new Animable() {
                 @Override public Model getRotatedModel() {return player(gear,actor,wornParts);}
             }, false);
             if(actor!=null&&actor.local!=null)
                 placeGraphic(actor.local,motion(actor.local),plane,playerX,playerY,elevation);
-            placeLive(live,plane);
+            placeLive(live,plane,x,y);
             try {
                 world.method313(cameraX, cameraY, yaw, cameraZ,
                         visiblePlane(cameraX, cameraY, playerX, playerY, plane), pitch);
