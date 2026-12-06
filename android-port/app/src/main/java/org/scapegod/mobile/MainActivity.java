@@ -410,7 +410,7 @@ public class MainActivity extends Activity {
 
      @Override public boolean scrollSidebar(float x,float y,float dy){
          if(inWorld()&&!chatCollapsed&&!dialogueOpen()&&mobileHud.scrollChat(x,y,dy,mobileHud.visibleChatCount(chatHistory),false)){render();return true;}
-         if(!inWorld()||menuLabels!=null||dialogueOpen()||hudTab!=HudLayout.Tab.QUESTS)return false;
+         if(!inWorld()||menuLabels!=null||dialogueOpen()||(hudTab!=HudLayout.Tab.QUESTS&&auxiliaryTab!=13))return false;
          float px=(x-COMBAT_X)/COMBAT_SCALE,py=(y-COMBAT_Y)/COMBAT_SCALE;
          for(OriginalInterface.Positioned node:questContainers()){
              OriginalInterface w=node.widget;
@@ -495,7 +495,7 @@ public class MainActivity extends Activity {
              case 1:worldAction.set(WorldAction.button(74192));break;
              case 2:ackTab(8);showContacts(false);break;
              case 3:ackTab(9);showContacts(true);break;
-             case 4:ackTab(13);showMusic();break;
+             case 4:ackTab(13);if(!openAuxiliary(13))showMusic();break;
              case 5:ackTab(12);if(!openAuxiliary(12))showEmotes();break;
              case 6:equipmentBonuses();break;
              case 7:openAtlas();break;
@@ -997,8 +997,8 @@ public class MainActivity extends Activity {
  private final OriginalScrollbar questScrollbar=new OriginalScrollbar();
  private final java.util.Map<Integer,Integer> questScroll=new java.util.HashMap<>();
  private java.util.List<OriginalInterface.Positioned> questContainers(){
-     if(actor==null||actor.widgets==null||hudTab!=HudLayout.Tab.QUESTS)return java.util.Collections.emptyList();
-     return OriginalInterface.scrollContainers(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
+     if(actor==null||actor.widgets==null||(hudTab!=HudLayout.Tab.QUESTS&&auxiliaryTab!=13))return java.util.Collections.emptyList();
+     return OriginalInterface.scrollContainers(actor.widgets.sidebars.getOrDefault(auxiliaryTab>=0?auxiliaryTab:hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
  }
  private boolean questScrollTap(int x,int y){
      if(dialogueOpen()||worldBlocked())return false;
@@ -1017,7 +1017,7 @@ public class MainActivity extends Activity {
  }
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
-     if(hudTab==HudLayout.Tab.QUESTS)return OriginalInterface.scrolledLayout(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets,questScroll);
+     if(hudTab==HudLayout.Tab.QUESTS||auxiliaryTab==13)return OriginalInterface.scrolledLayout(actor.widgets.sidebars.getOrDefault(auxiliaryTab>=0?auxiliaryTab:hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets,questScroll);
      return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(auxiliaryTab>=0?auxiliaryTab:hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
  }
  private static final float COMBAT_SCALE=0.94f;
@@ -1421,7 +1421,7 @@ public class MainActivity extends Activity {
      if(!inWorld()||worldBlocked()||dialogueOpen()||actor==null||actor.widgets==null||scene==null)return false;
      int root=actor.widgets.sidebars.getOrDefault(tab,-1);
      if(OriginalInterface.layout(root,actor.widgets.offsets,actor.widgets.verticalOffsets).isEmpty())return false;
-     auxiliaryTab=tab;hudTab=HudLayout.Tab.COMBAT;render();return true;
+     questScroll.clear();auxiliaryTab=tab;hudTab=HudLayout.Tab.COMBAT;render();return true;
  }
  private final MobileHud mobileHud = new MobileHud(new MobileHud.Items() {
      @Override public String name(int id) { return itemInfo(id).name; }
@@ -1446,7 +1446,7 @@ public class MainActivity extends Activity {
  if(instruction.isEmpty()&&android.os.SystemClock.elapsedRealtime()<xpUntil)instruction=xpNotice;
  if(instruction.isEmpty()&&actor!=null&&actor.widgets!=null&&actor.widgets.walkable==197&&actor.world!=null)
      instruction="Wilderness · "+actor.world.labels.getOrDefault(199,"PvP area");
- mobileHud.setAuxiliaryTitle(auxiliaryTab==11?"Settings":auxiliaryTab==12?"Emotes":null);
+ mobileHud.setAuxiliaryTitle(auxiliaryTab==11?"Settings":auxiliaryTab==12?"Emotes":auxiliaryTab==13?"Music":null);
  mobileHud.setCameraYaw(cameraYaw);
  mobileHud.setPlayerStatus(actor!=null&&actor.skills.length>5?Integer.toString(actor.skills[5]):"—",
          actor==null||actor.world==null?"—":actor.world.labels.getOrDefault(149,"—"));
