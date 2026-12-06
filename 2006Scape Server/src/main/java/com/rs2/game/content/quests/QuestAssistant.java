@@ -164,7 +164,7 @@ public class QuestAssistant {
 		PIRATES_TREASURE(28173, 7341, "Pirates Treasure", true), 
 		PRINCE_RESCUE(28174, 7342, "Prince Ali Rescue", false), 
 		RESTLESS_GHOST(28169, 7337, "Restless Ghost", true), 
-		ROMEO_JULIET(28175, 7343, "Romeo Juliet", false), 
+		ROMEO_JULIET(28175, 7343, "Romeo and Juliet", true), 
 		RUNE_MYSTERIES(28167, 7335, "Rune Mysteries", true), 
 		SHEEP_SHEARER(28176, 7344, "Sheep Shearer", true), 
 		SHIELD_OF_ARRAV(28177, 7345, "Shield of Arrav", true),

@@ -1,0 +1,42 @@
+name: Scapegod Android Port Test
+on:
+  workflow_dispatch:
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify hosted Android SDK
+        run: |
+          echo "Android SDK: $ANDROID_HOME"
+          test -d "$ANDROID_HOME"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list_installed
+          if [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Bundle original game cache
+        run: |
+          mkdir -p android-port/app/src/main/assets/cache
+          cp "2006Scape Server/data/cache"/main_file_cache.* android-port/app/src/main/assets/cache/
+      - run: gradle -p android-port assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scapegod-Port-Test
+          path: android-port/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - name: Publish downloadable Android test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android-port/app/build/outputs/apk/debug/app-debug.apk Scapegod-Android.apk
+          tag="android-test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" Scapegod-Android.apk --target "$GITHUB_SHA" --title "Scapegod Android test ${GITHUB_RUN_NUMBER}" --notes "Development APK: authentication testing only; gameplay not implemented." --prerelease

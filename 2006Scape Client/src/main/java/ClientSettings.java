@@ -111,17 +111,17 @@ public class ClientSettings {
     /**
      * The Servers Name
      */
-    public final static String SERVER_NAME = "2006Scape";
+    public final static String SERVER_NAME = "Scapegod";
     /**
      * The Servers Website
      */
-    public final static String SERVER_WEBSITE = "https://2006Scape.org/";
+    public final static String SERVER_WEBSITE = "https://github.com/aaurquhart1991-cmd/Scapegod/";
     /**
      * The Servers Ip
      * You don't have to change this, the client will automatically connect to the server
      * on localhost (Assuming you're running Client and LocalGame respectively)
      */
-    public static String SERVER_IP = "server.2006scape.org";
+    public static String SERVER_IP = "localhost";
     /**
      * The Servers World
      * This Determines The Port The Server Will Connect On
@@ -137,7 +137,7 @@ public class ClientSettings {
      */
     public static boolean SINGLE_ONDEMAND = true;
 
-    public static boolean SHOW_NAVBAR = true;
+    public static boolean SHOW_NAVBAR = false;
     public static final String NAV_MAINMENU_LINK = SERVER_WEBSITE;
     public static final String NAV_WORLDMAP_LINK = SERVER_WEBSITE + "img/worldmap.jpg";
     public static final String NAV_MANUAL_LINK = SERVER_WEBSITE;

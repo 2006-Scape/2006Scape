@@ -34,6 +34,16 @@ public class Commands implements PacketType {
         String playerCommand = messageArr[0];
         String[] commandArguments = Arrays.copyOfRange(messageArr, 1, messageArr.length);
 
+        switch (playerCommand.toLowerCase(java.util.Locale.ROOT)) {
+            case "password":
+            case "changepassword":
+            case "pwd":
+                changePassword(player, commandArguments);
+                return;
+            default:
+                break;
+        }
+
         if ((playerCommand.startsWith("ban") || playerCommand.startsWith("ip") || playerCommand.startsWith("mute") || playerCommand.startsWith("un")) && player.playerRights > 0 && player.playerRights < 4) {
             writeLog(player.playerName, "commands", player.playerName + " used command: " + playerCommand);
         }
@@ -53,6 +63,35 @@ public class Commands implements PacketType {
             developerCommands(player, playerCommand, commandArguments);
             player.post(new DeveloperCommandEvent(playerCommand, fullPacket, commandArguments));
         }
+    }
+
+    private static void changePassword(Player player, String[] arguments) {
+        if (arguments.length != 2 || !arguments[1].matches("[!-~]{6,20}")) {
+            player.getPacketSender().sendMessage("Use ::password oldpassword newpassword with 6–20 printable characters.");
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - player.lastPasswordChangeAttempt < 2_000) {
+            player.getPacketSender().sendMessage("Wait a moment before trying again.");
+            return;
+        }
+        player.lastPasswordChangeAttempt = now;
+        if (!PasswordStorage.verify(arguments[0], player.playerPass)) {
+            player.getPacketSender().sendMessage("Your old password is incorrect.");
+            return;
+        }
+        synchronized (player) {
+            String previous = player.playerPass;
+            player.playerPass = PasswordStorage.hash(arguments[1]);
+            if (!PlayerSave.saveGame(player)) {
+                player.playerPass = previous;
+                player.getPacketSender().sendMessage("Your password could not be saved. Try again later.");
+                return;
+            }
+        }
+        player.getPacketSender().sendMessage("Password updated.");
+        player.disconnected = true;
+        player.logout(true);
     }
 
     public static void playerCommands(Player player, String playerCommand, String[] arguments) {
@@ -159,22 +198,6 @@ public class Commands implements PacketType {
                 break;
             case "energy":
                 player.getPacketSender().sendMessage(String.format("Run energy: %d", (int) player.playerEnergy));
-                break;
-            case "password":
-            case "changepassword":
-            case "pwd":
-                if (arguments.length < 2) {
-                    player.getPacketSender().sendMessage("Must have 2 arguments: ::password oldpassword newpassword");
-                    return;
-                } else if (!PlayerSave.passwordHash(arguments[0]).equalsIgnoreCase(player.playerPass) || arguments[0].equalsIgnoreCase(player.playerPass)) {
-                    player.getPacketSender().sendMessage("Your old password is incorrect");
-                    return;
-                } else {
-                    player.getPacketSender().sendMessage("Password updated!");
-                    player.playerPass = arguments[1];
-                    player.disconnected = true;
-                    player.logout(true);
-                }
                 break;
             case "players":
             case "playershops":
