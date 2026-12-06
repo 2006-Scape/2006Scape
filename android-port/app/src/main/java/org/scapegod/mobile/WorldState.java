@@ -51,9 +51,23 @@ final class WorldState {
  update=type==0;
  // Original Entity.moveInDir/setPos cancel movement-interruptible actions before movement.
  if(type!=0)next.cancelMovementInterruptibleSequence();
- if(type==1){step(bits.read(3));next.motion=1;update=bits.read(1)==1;}
- else if(type==2){step(bits.read(3));step(bits.read(3));next.motion=2;update=bits.read(1)==1;}
- else if(type==3){plane=bits.read(2);bits.read(1);update=bits.read(1)==1;y=bits.read(7);x=bits.read(7);}
+ if(type==1||type==2){
+ next.motion=type;
+ next.x=baseX+x;next.y=baseY+y;
+ for(int i=0;i<type;i++){int dir=bits.read(3);if(x>=0){next.move(dir);step(dir);}}
+ update=bits.read(1)==1;
+ }
+ else if(type==3){
+ plane=bits.read(2);boolean discard=bits.read(1)==1;update=bits.read(1)==1;
+ y=bits.read(7);x=bits.read(7);
+ int tx=baseX+x,ty=baseY+y;
+ if(!discard&&Math.abs(tx-next.x)<=8&&Math.abs(ty-next.y)<=8){
+ if(next.smallXYIndex==0){next.smallX[0]=next.x;next.smallY[0]=next.y;}
+ if(next.smallXYIndex<9)next.smallXYIndex++;
+ for(int i=next.smallXYIndex;i>0;i--){next.smallX[i]=next.smallX[i-1];next.smallY[i]=next.smallY[i-1];next.runningSteps[i]=next.runningSteps[i-1];}
+ }else next.smallXYIndex=0;
+ next.smallX[0]=tx;next.smallY[0]=ty;next.runningSteps[0]=false;next.movementRevision++;
+ }
  }
  next.x=baseX+x;
  next.y=baseY+y;
