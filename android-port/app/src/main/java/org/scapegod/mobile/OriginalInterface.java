@@ -2,6 +2,7 @@ package org.scapegod.mobile;
 final class OriginalInterface {
 static OriginalInterface[] interfaceCache;
 int id,parentID,type,atActionType,anInt214,width,height,anInt230,scrollMax,invSpritePadX,invSpritePadY,textColor,anInt219,anInt216,anInt239,anInt233,mediaID,anInt255,anInt256,anInt257,anInt258,anInt269,anInt270,anInt271,spellUsableOn;
+int fontIndex;
 boolean aBoolean266,aBoolean259,isInventoryInterface,usableItemInterface,aBoolean235,aBoolean227,aBoolean223,aBoolean268;
 int[] anIntArray245,anIntArray212,children,childX,childY,inv,invStackSizes,spritesX,spritesY;
 int[][] valueIndexArray;
@@ -124,6 +125,7 @@ static void unpack(StreamLoader streamLoader) {
 			if (rsInterface.type == 4 || rsInterface.type == 1) {
 				rsInterface.aBoolean223 = stream.readUnsignedByte() == 1;
 				int k2 = stream.readUnsignedByte();
+                rsInterface.fontIndex=k2;
 				
 				rsInterface.aBoolean268 = stream.readUnsignedByte() == 1;
 			}
