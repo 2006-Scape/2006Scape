@@ -291,6 +291,7 @@ public class MainActivity extends Activity {
  audio=new MobileAudio(this);
  panels=new ServerPanels(this,id->itemInfo(id).name,panelAction::set,this::dismissWorldInterface);
  panels.setItemIcon(this::itemIcon);
+ panels.setMedia(()->scene==null?null:scene.interfaceMedia());
  loadSettings();
  view.setInput(new GameSurface.Input() {
      @Override public void pointer(int action, int x, int y, int button) {
