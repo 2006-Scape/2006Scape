@@ -1243,6 +1243,7 @@ public class MainActivity extends Activity {
  paint.setTextSize(11);
  paint.setTextAlign(Paint.Align.CENTER);
  paint.setTypeface(Typeface.DEFAULT_BOLD);
+ java.util.ArrayList<int[]> speechBounds=new java.util.ArrayList<>();
  for(OriginalScene.Target target:targets){
  int x=target.screenX,y=target.screenY;
  if(assets!=null){
@@ -1256,7 +1257,20 @@ public class MainActivity extends Activity {
  }
  if(!target.overheadText.isEmpty()){
      Bitmap speech=scene==null?null:scene.overheadSpeech(target);
-     if(speech!=null)canvas.drawBitmap(speech,x-speech.getWidth()/2f,y-54-speech.getHeight()+32,null);
+     if(speech!=null){
+         int sx=target.speechX,sy=target.speechY,half=Math.max(1,(speech.getWidth()-24)/2),height=speech.getHeight()-64;
+         boolean overlap=true;
+         while(overlap){
+             overlap=false;
+             for(int[] prior:speechBounds){
+                 if(sy+2>prior[1]-prior[3]&&sy-height<prior[1]+2&&sx-half<prior[0]+prior[2]&&sx+half>prior[0]-prior[2]&&prior[1]-prior[3]<sy){
+                     sy=prior[1]-prior[3];overlap=true;
+                 }
+             }
+         }
+         speechBounds.add(new int[]{sx,sy,half,height});
+         canvas.drawBitmap(speech,sx-speech.getWidth()/2f,sy-speech.getHeight()+32,null);
+     }
      else{
          paint.setColor(Color.BLACK);canvas.drawText(target.overheadText,x+1,y-53,paint);
          paint.setColor(0xffffff00);canvas.drawText(target.overheadText,x,y-54,paint);
