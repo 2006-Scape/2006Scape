@@ -1107,10 +1107,25 @@ final class OriginalScene {
             int pitch=cameraPitch;
             int distance = 500 + Math.round((cameraYaw<0?radius:cameraZoom)*54);
             int yaw = (cameraYaw<0?rotation*512+256:cameraYaw)&2047;
-            int horizontal = distance * Model.modelIntArray2[pitch] >> 16;
-            int cameraX = playerX + (horizontal * Model.modelIntArray1[yaw] >> 16);
-            int cameraY = playerY - (horizontal * Model.modelIntArray2[yaw] >> 16);
-            int cameraZ = elevation - 96 - (distance * Model.modelIntArray1[pitch] >> 16);
+            // Original Game.setCameraPos fixed-point inverse pitch and yaw rotations.
+            int inversePitch = (2048 - pitch) & 2047;
+            int inverseYaw = (2048 - yaw) & 2047;
+            int offsetX = 0, offsetZ = 0, offsetY = distance;
+            if (inversePitch != 0) {
+                int sin = Model.modelIntArray1[inversePitch], cos = Model.modelIntArray2[inversePitch];
+                int nextZ = (offsetZ * cos - offsetY * sin) >> 16;
+                offsetY = (offsetZ * sin + offsetY * cos) >> 16;
+                offsetZ = nextZ;
+            }
+            if (inverseYaw != 0) {
+                int sin = Model.modelIntArray1[inverseYaw], cos = Model.modelIntArray2[inverseYaw];
+                int nextX = (offsetY * sin + offsetX * cos) >> 16;
+                offsetY = (offsetY * cos - offsetX * sin) >> 16;
+                offsetX = nextX;
+            }
+            int cameraX = playerX - offsetX;
+            int cameraY = playerY - offsetY;
+            int cameraZ = elevation - 96 - offsetZ;
             int orientation = Math.round(heading * (1024f / (float) Math.PI)) & 2047;
             Arrays.fill(pixels, 0x101412);
             Model.anInt1687=0;
