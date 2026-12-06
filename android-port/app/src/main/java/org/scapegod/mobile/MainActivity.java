@@ -759,7 +759,7 @@ public class MainActivity extends Activity {
                      OriginalInterface.Positioned node=layout.get(i);OriginalInterface w=node.widget;
                      if(w.atActionType!=1&&w.atActionType!=2&&w.atActionType!=4&&w.atActionType!=5)continue;
                      float left=COMBAT_X+node.x*COMBAT_SCALE,top=COMBAT_Y+node.y*COMBAT_SCALE;
-                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){if(w.atActionType==2){inspectOriginalSpell(w);}else worldAction.set(WorldAction.button(w.id));break;}
+                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){if(w.atActionType==2){inspectOriginalSpell(w);}else worldAction.set(WorldAction.widgetButton(w.id));break;}
                  }
                  return;
              }
@@ -839,7 +839,7 @@ public class MainActivity extends Activity {
      }
      return -1;
  }
- private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER||hudTab==HudLayout.Tab.MAGIC;}
+ private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER||hudTab==HudLayout.Tab.MAGIC||hudTab==HudLayout.Tab.QUESTS;}
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
      return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
@@ -878,7 +878,7 @@ public class MainActivity extends Activity {
  case COMBAT:
      java.util.List<OriginalInterface> buttons=combatButtons();
      if(!buttons.isEmpty()){
-         if(index>=0&&index<buttons.size())worldAction.set(WorldAction.button(buttons.get(index).id));
+         if(index>=0&&index<buttons.size())worldAction.set(WorldAction.widgetButton(buttons.get(index).id));
          break;
      }
      int[] special=specialWeapon();
@@ -1190,6 +1190,12 @@ public class MainActivity extends Activity {
              if(label==null)continue;
              p.setColor(0xff000000|(selected?widget.anInt219:widget.textColor));p.setTextSize(12);
              p.setTextAlign(widget.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);
+             if(hudTab==HudLayout.Tab.QUESTS){
+                 if(label.startsWith("@red@"))p.setColor(0xffff0000);
+                 else if(label.startsWith("@yel@"))p.setColor(0xffffff00);
+                 else if(label.startsWith("@gre@"))p.setColor(0xff00ff00);
+                 label=label.replaceAll("@[a-zA-Z0-9]{3}@","");
+             }
              c.drawText(label,node.x+(widget.aBoolean223?widget.width/2f:0),node.y+12,p);
              p.setTextAlign(Paint.Align.LEFT);
          }
