@@ -104,6 +104,7 @@ final class OriginalScene {
     private int sequenceId = -1;
     private int frame;
     private int frameStart;
+    private int localMovementAngle, localFacingAngle;
     private int actionLoops;
     private PlayerAppearance lastAppearance;
     private int lastActionRevision = -1;
@@ -312,7 +313,7 @@ final class OriginalScene {
         int motion = actor == null ? 0 : actor.motion;
         int movement = motion == 2 ? 824 : motion == 1 ? 819 : 808;
         if (appearance != null) {
-            int id = motion == 2 ? appearance.run : motion == 1 ? appearance.walk : appearance.stand;
+            int id = directionalSequence(appearance, motion, localMovementAngle, localFacingAngle);
             if (id >= 0 && id < Animation.anims.length) movement = id;
         }
         boolean useAction = false;
@@ -1021,7 +1022,9 @@ final class OriginalScene {
                 Model.anInt1686=pickY;
                 world.method312(pickY, pickX);
             }
+            localMovementAngle = orientation;
             orientation=facing(actor==null?null:actor.local,live,x,y,orientation);
+            localFacingAngle = orientation;
             world.method285(plane, orientation, elevation, -1, playerY, 60, playerX, new Animable() {
                 @Override public Model getRotatedModel() {return player(gear,actor,wornParts);}
             }, false);
