@@ -577,11 +577,11 @@ final class OriginalScene {
         return sequence;
     }
 
-    private static int turnToward(int current, int target, int elapsed) {
+    private static int turnToward(int current, int target, int elapsed, int speed) {
         if (current < 0) return target;
         int delta = (target - current) & 2047;
         if (delta > 1024) delta -= 2048;
-        int step = 32 * Math.min(64, Math.max(0, elapsed));
+        int step = Math.max(0, speed) * Math.min(64, Math.max(0, elapsed));
         if (Math.abs(delta) <= step) return target;
         return (current + (delta < 0 ? -step : step)) & 2047;
     }
@@ -743,7 +743,7 @@ final class OriginalScene {
                     -WorldState.DY[entity.direction])*1024/Math.PI)&2047;
             state.movementAngle = orientation;
             orientation=facing(entity,live,localX,localY,orientation);
-            state.rotation = turnToward(state.rotation, orientation, tick - state.rotationTick);
+            state.rotation = turnToward(state.rotation, orientation, tick - state.rotationTick, npc == null ? 32 : npc.anInt79);
             state.rotationTick = tick;
             if (entity.motion == 0) state.movementAngle = orientation;
             state.facingAngle = state.rotation;
@@ -1052,7 +1052,7 @@ final class OriginalScene {
             }
             localMovementAngle = orientation;
             orientation=facing(actor==null?null:actor.local,live,x,y,orientation);
-            localRotation = turnToward(localRotation, orientation, tick - localRotationTick);
+            localRotation = turnToward(localRotation, orientation, tick - localRotationTick, 32);
             localRotationTick = tick;
             if (actor == null || actor.motion == 0) localMovementAngle = orientation;
             localFacingAngle = localRotation;
