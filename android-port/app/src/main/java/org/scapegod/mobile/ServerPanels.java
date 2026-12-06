@@ -442,8 +442,14 @@ final class ServerPanels {
             choices[0]="Check price";
             choices[1]=operation+" 1";
         }
+        final int openedPanel=panel;
         new AlertDialog.Builder(activity).setTitle(itemName.apply(item.id))
-                .setItems(choices,(window,index)->send.accept(PanelAction.item(opcodes[index],panel,widget,slot,item.id)))
+                .setItems(choices,(window,index)->{
+                    if(panel!=openedPanel||snapshot==null||!ServerUi.available(panel,widget))return;
+                    ServerUi.Stack[] current=snapshot.items(widget);
+                    if(slot<0||slot>=current.length||current[slot]==null||current[slot].id!=item.id)return;
+                    send.accept(PanelAction.item(opcodes[index],openedPanel,widget,slot,item.id));
+                })
                 .setNegativeButton("Cancel",null).show();
     }
 
@@ -457,6 +463,7 @@ final class ServerPanels {
             try{
                 int number=Integer.parseInt(amount.getText().toString());
                 if(number<=0)throw new NumberFormatException();
+                if(panel!=id){prompt.dismiss();return;}
                 send.accept(PanelAction.amount(id,number));
                 prompt.dismiss();
             }catch(NumberFormatException invalid){
