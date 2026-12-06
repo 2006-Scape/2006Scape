@@ -13,6 +13,16 @@ import java.util.ArrayDeque;
 import java.util.Iterator;
 
 final class MobileHud {
+    interface CacheFont {Bitmap draw(int font,boolean shadow,String label,int color);}
+    private CacheFont cacheFont;
+    void setCacheFont(CacheFont font){cacheFont=font;}
+    private void chatText(Canvas canvas,String label,float x,float y,float width,float size,int color){
+        Bitmap glyphs=cacheFont==null?null:cacheFont.draw(1,false,label,color);
+        if(glyphs==null){fitted(canvas,label,x,y,width,size,color);return;}
+        canvas.save();canvas.clipRect(x,y-glyphs.getHeight(),x+width,y+3);
+        canvas.drawBitmap(glyphs,x,y-glyphs.getHeight()+3,null);canvas.restore();
+    }
+
     static final int MENU_WIDTH = 210;
     static final int MENU_HEADER = 28;
     static final int MENU_ROW = 29;
@@ -250,21 +260,21 @@ final class MobileHud {
         Iterator<String> newest = messages.descendingIterator();
         if (dialogue.length > 0) {
             for (int i = 0; i < Math.min(2, dialogue.length); i++) {
-                fitted(canvas, dialogue[i], box.x + 14, box.y + 54 + i * 20, box.width - 28, 14, TEXT);
+                chatText(canvas, dialogue[i], box.x + 14, box.y + 54 + i * 20, box.width - 28, 14, TEXT);
             }
         } else if (!sceneError.isEmpty()) {
-            fitted(canvas, sceneError, box.x + 14, box.y + 54, box.width - 28, 13, GOLD);
+            chatText(canvas, sceneError, box.x + 14, box.y + 54, box.width - 28, 13, GOLD);
         } else if (newest.hasNext()) {
             String latest = newest.next();
             if (newest.hasNext()) {
-                fitted(canvas, newest.next(), box.x + 14, box.y + 54, box.width - 28, 13, MUTED);
+                chatText(canvas, newest.next(), box.x + 14, box.y + 54, box.width - 28, 13, MUTED);
             }
-            fitted(canvas, latest, box.x + 14, box.y + 74, box.width - 28, 14, TEXT);
+            chatText(canvas, latest, box.x + 14, box.y + 74, box.width - 28, 14, TEXT);
         } else {
             text(canvas, "No messages yet", box.x + 14, box.y + 62, 14, MUTED, Paint.Align.LEFT, false);
         }
         if (!instruction.isEmpty()) {
-            fitted(canvas, instruction, box.x + 14, box.y + 101, box.width - 28, 13, GOLD);
+            chatText(canvas, instruction, box.x + 14, box.y + 101, box.width - 28, 13, GOLD);
         }
 
         HudLayout.Box logout = HudLayout.LOGOUT;
