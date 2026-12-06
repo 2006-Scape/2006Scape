@@ -15,6 +15,10 @@ final class LiveWorld {
         final int index, kind;
         int id, x, y, direction, motion, animation = -1, delay, revision, damage, hp, maxHp, hitRevision;
         int hitType, target=-1;
+        final int[] hitArray=new int[4],hitMarkTypes=new int[4];
+        final long[] hitsLoopCycle=new long[4];
+        long healthUntil;
+
         String overheadText="";
         int overheadRevision;
         int graphic=-1,graphicHeight,graphicDelay,graphicRevision;
@@ -40,6 +44,10 @@ final class LiveWorld {
             copy.animation=animation; copy.delay=delay; copy.revision=revision; copy.appearance=appearance;
             copy.hitType=hitType;copy.target=target;copy.overheadText=overheadText;copy.overheadRevision=overheadRevision;
             copy.damage=damage; copy.hp=hp; copy.maxHp=maxHp; copy.hitRevision=hitRevision;
+            System.arraycopy(hitArray,0,copy.hitArray,0,4);
+            System.arraycopy(hitMarkTypes,0,copy.hitMarkTypes,0,4);
+            System.arraycopy(hitsLoopCycle,0,copy.hitsLoopCycle,0,4);
+            copy.healthUntil=healthUntil;
             copy.graphic=graphic;copy.graphicHeight=graphicHeight;copy.graphicDelay=graphicDelay;
             copy.graphicRevision=graphicRevision;
             return copy;
@@ -107,6 +115,11 @@ final class LiveWorld {
         }
 
         void hit(int amount, int current, int maximum) {
+            long cycle=System.nanoTime()/20_000_000L;
+            for(int i=0;i<4;i++){
+                if(hitsLoopCycle[i]<=cycle){hitArray[i]=amount;hitMarkTypes[i]=hitType;hitsLoopCycle[i]=cycle+70;break;}
+            }
+            healthUntil=cycle+300;
             damage = amount;
             hp = current;
             maxHp = maximum;
