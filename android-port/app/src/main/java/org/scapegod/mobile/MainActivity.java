@@ -484,6 +484,12 @@ public class MainActivity extends Activity {
          return false;
      }
 
+     @Override public Bitmap sidebarDragIcon(int x,int y){
+         if(!inWorld()||worldBlocked()||dialogueOpen()||menuLabels!=null||hudTab!=HudLayout.Tab.INVENTORY||selectedItemSlot>=0||selectedSpell!=0)return null;
+         int slot=inventorySlot(x,y);if(slot<0)return null;
+         MobileHud.Item item=MobileHud.slot(MobileHud.field(status,"Inventory ").split(","),slot);
+         return item==null?null:itemIcon(item.id);
+     }
      @Override public void sidebarDrop(int x,int y,int toX,int toY){
          if(!inWorld()||worldBlocked()||dialogueOpen()||menuLabels!=null||hudTab!=HudLayout.Tab.INVENTORY||selectedItemSlot>=0||selectedSpell!=0)return;
          int from=inventorySlot(x,y),to=inventorySlot(toX,toY);
