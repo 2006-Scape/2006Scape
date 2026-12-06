@@ -48,13 +48,16 @@ final class Animable_Sub5 extends Animable {
 	private ObjectDef method457() {
 		int i = -1;
 		if (anInt1601 != -1) {
+			if (VarBit.cache == null || anInt1601 >= VarBit.cache.length || VarBit.cache[anInt1601] == null) return null;
 			VarBit varBit = VarBit.cache[anInt1601];
 			int k = varBit.anInt648;
 			int l = varBit.anInt649;
 			int i1 = varBit.anInt650;
+			if (k < 0 || k >= OriginalScene.settings.length || l < 0 || l > 31 || i1 < l || i1 - l >= OriginalScene.VARBIT_MASKS.length) return null;
 			int j1 = OriginalScene.VARBIT_MASKS[i1 - l];
 			i = OriginalScene.settings[k] >> l & j1;
 		} else if (anInt1602 != -1) {
+			if (anInt1602 < 0 || anInt1602 >= OriginalScene.settings.length) return null;
 			i = OriginalScene.settings[anInt1602];
 		}
 		if (i < 0 || i >= anIntArray1600.length || anIntArray1600[i] == -1) {
@@ -72,7 +75,7 @@ final class Animable_Sub5 extends Animable {
 		anInt1604 = l;
 		anInt1605 = i1;
 		anInt1606 = k1;
-		if (l1 != -1) {
+		if (l1 >= 0 && Animation.anims != null && l1 < Animation.anims.length && Animation.anims[l1] != null && Animation.anims[l1].anInt352 > 0) {
 			aAnimation_1607 = Animation.anims[l1];
 			anInt1599 = 0;
 			anInt1608 = OriginalScene.tick;
