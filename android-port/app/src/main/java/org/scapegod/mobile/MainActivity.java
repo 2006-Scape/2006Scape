@@ -151,7 +151,21 @@ public class MainActivity extends Activity {
              if(options&&index>=0){final int component=fields[index];text.setOnClickListener(v->{action.set(new int[]{id,component});dialog.dismiss();});choices++;}
          }else if(w.type==6&&portraitNpc()>=0){
              ImageView head=new ImageView(this);view=head;final int npc=portraitNpc();
-             rendering.execute(()->{try{int[] pixels=scene.npcPortrait(npc,80);if(pixels!=null){Bitmap portrait=Bitmap.createBitmap(pixels,80,80,Bitmap.Config.ARGB_8888);runOnUiThread(()->head.setImageBitmap(portrait));}}catch(Exception error){android.util.Log.d("Scapegod","Dialogue portrait unavailable",error);}});
+             final int sequence=w.anInt257;
+             final long started=android.os.SystemClock.elapsedRealtime();
+             head.post(new Runnable(){
+                 public void run(){
+                     if(!head.isAttachedToWindow()||scene==null||chatId()!=id)return;
+                     int elapsed=(int)((android.os.SystemClock.elapsedRealtime()-started)/20);
+                     rendering.execute(()->{
+                         try{
+                             int[] pixels=scene.npcPortrait(npc,80,sequence,elapsed);
+                             if(pixels!=null){Bitmap portrait=Bitmap.createBitmap(pixels,80,80,Bitmap.Config.ARGB_8888);runOnUiThread(()->{if(head.isAttachedToWindow())head.setImageBitmap(portrait);});}
+                         }catch(Exception error){android.util.Log.d("Scapegod","Dialogue portrait unavailable",error);}
+                         finally{runOnUiThread(()->{if(head.isAttachedToWindow())head.postDelayed(this,100);});}
+                     });
+                 }
+             });
          }
          if(view!=null){
              android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(Math.max(1,Math.round(w.width*scale)),Math.max(1,Math.round(w.height*scale)));
