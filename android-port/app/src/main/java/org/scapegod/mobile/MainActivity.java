@@ -696,8 +696,9 @@ public class MainActivity extends Activity {
          .setPositiveButton("Select",(dialog,which)->selectedSpell=spell.id).show();
  }
  private OriginalInterface.Positioned inventoryLayout(){
-     if(hudTab!=HudLayout.Tab.INVENTORY)return null;
-     for(OriginalInterface.Positioned node:combatLayout())if(node.widget.type==2&&node.widget.id==3214)return node;
+     if(hudTab!=HudLayout.Tab.INVENTORY&&hudTab!=HudLayout.Tab.EQUIPMENT)return null;
+     int widgetId=hudTab==HudLayout.Tab.EQUIPMENT?1688:3214;
+     for(OriginalInterface.Positioned node:combatLayout())if(node.widget.type==2&&node.widget.id==widgetId)return node;
      return null;
  }
  private int inventorySlot(int x,int y){
@@ -1037,13 +1038,13 @@ public class MainActivity extends Activity {
  if(inventoryNode!=null){
      c.save();c.clipRect(550,42,759,295);c.translate(COMBAT_X,COMBAT_Y);c.scale(COMBAT_SCALE,COMBAT_SCALE);
      OriginalInterface w=inventoryNode.widget;
-     String[] slots=MobileHud.field(status,"Inventory ").split(",");
+     String[] slots=MobileHud.field(status,hudTab==HudLayout.Tab.EQUIPMENT?"Equipment ":"Inventory ").split(",");
      for(int i=0;i<w.width*w.height;i++){
          int sx=inventoryNode.x+(i%w.width)*(32+w.invSpritePadX)+(i<20&&w.spritesX!=null?w.spritesX[i]:0);
          int sy=inventoryNode.y+(i/w.width)*(32+w.invSpritePadY)+(i<20&&w.spritesY!=null?w.spritesY[i]:0);
-         MobileHud.Item item=MobileHud.slot(slots,i);if(item==null)continue;
+         MobileHud.Item item=MobileHud.slot(slots,i);if(item==null){Bitmap empty=scene==null?null:w.slotSprite(scene.interfaceMedia(),i);if(empty!=null){p.setColor(Color.WHITE);c.drawBitmap(empty,sx,sy,p);}continue;}
          Bitmap icon=itemIcon(item.id);if(icon!=null){p.setColor(Color.WHITE);c.drawBitmap(icon,null,new android.graphics.Rect(sx,sy,sx+32,sy+32),p);}
-         if(selectedItemSlot==i&&selectedItemId==item.id){p.setColor(Color.WHITE);p.setStyle(Paint.Style.STROKE);c.drawRect(sx,sy,sx+32,sy+32,p);p.setStyle(Paint.Style.FILL);}
+         if(hudTab==HudLayout.Tab.INVENTORY&&selectedItemSlot==i&&selectedItemId==item.id){p.setColor(Color.WHITE);p.setStyle(Paint.Style.STROKE);c.drawRect(sx,sy,sx+32,sy+32,p);p.setStyle(Paint.Style.FILL);}
          if(item.quantity!=1){String amount=item.quantity<100000?Integer.toString(item.quantity):item.quantity<10000000?item.quantity/1000+"K":item.quantity/1000000+"M";p.setTextSize(11);p.setTextAlign(Paint.Align.LEFT);p.setColor(Color.BLACK);c.drawText(amount,sx+1,sy+10,p);p.setColor(0xffffff00);c.drawText(amount,sx,sy+9,p);}
      }
      c.restore();
