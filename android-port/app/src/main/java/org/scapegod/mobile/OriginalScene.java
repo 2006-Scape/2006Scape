@@ -103,6 +103,7 @@ final class OriginalScene {
     private int sequenceId = -1;
     private int frame;
     private int frameStart;
+    private int actionLoops;
     private PlayerAppearance lastAppearance;
     private int lastActionRevision = -1;
     private int actionDelayUntil;
@@ -328,6 +329,7 @@ final class OriginalScene {
         if (animation != sequenceId) {
             sequenceId = animation;
             frame = 0;
+            actionLoops = 0;
             frameStart = tick;
         }
         Animation sequence = Animation.anims[animation];
@@ -335,13 +337,18 @@ final class OriginalScene {
             frameStart = tick;
         }
         while (tick - frameStart > sequence.method258(frame)) {
-            frameStart += sequence.method258(frame) + 1;
+            frameStart += Math.max(1, sequence.method258(frame) + (useAction ? 0 : 1));
             frame++;
             if (frame == sequence.anInt352) {
-                frame = 0;
                 if (useAction) {
-                    actionFinished = true;
-                    return player(gear, actor, wornParts);
+                    frame -= sequence.anInt356;
+                    actionLoops++;
+                    if (actionLoops >= sequence.anInt362 || frame < 0 || frame >= sequence.anInt352) {
+                        actionFinished = true;
+                        return player(gear, actor, wornParts);
+                    }
+                } else {
+                    frame = 0;
                 }
             }
         }
@@ -461,6 +468,24 @@ final class OriginalScene {
         return -1;
     }
 
+    // Original Game.method101 action frame advancement and loop-back, evaluated from elapsed ticks.
+    static int actionFrameAt(int animation, int elapsed) {
+        if (animation < 0 || animation >= Animation.anims.length || elapsed < 0) return -1;
+        Animation sequence = Animation.anims[animation];
+        int frame = 0, loops = 0;
+        long cycle = (long) elapsed + 1;
+        while (cycle > Math.max(1, sequence.method258(frame))) {
+            cycle -= Math.max(1, sequence.method258(frame));
+            frame++;
+            if (frame >= sequence.anInt352) {
+                frame -= sequence.anInt356;
+                loops++;
+                if (loops >= sequence.anInt362 || frame < 0 || frame >= sequence.anInt352) return -1;
+            }
+        }
+        return sequence.anIntArray353[frame];
+    }
+
     private int[] project(int x,int y,int z,int width,int height) {
         x-=WorldController.anInt455;
         y-=WorldController.anInt457;
@@ -476,7 +501,7 @@ final class OriginalScene {
 
     private Model remoteModel(LiveWorld.Entity entity,EntityDef npc,Motion state) {
         int elapsed=tick-state.actionStart;
-        int action=frameAt(entity.animation,elapsed,false);
+        int action=actionFrameAt(entity.animation,elapsed);
         if(npc!=null) {
             int movement=frameAt(entity.motion==0? npc.anInt77:npc.anInt67,tick-state.motionStart,true);
             // Original NPC.method450: blend movement only when it is not the idle sequence.
