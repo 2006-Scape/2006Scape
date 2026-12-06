@@ -686,20 +686,29 @@ final class OriginalScene {
         }
     }
 
-    private void placeGraphic(LiveWorld.Entity entity,Motion state,int plane,int x,int y,int z){
-        if(entity.graphic<0||entity.graphic>=SpotAnim.cache.length||tick<state.graphicStart)return;
-        SpotAnim graphic=SpotAnim.cache[entity.graphic];
-        int age=tick-state.graphicStart;
-        int frame=frameAt(graphic.anInt406,age,false);
-        if(graphic.aAnimation_407!=null?frame==-1:age>30)return;
-        Model base=graphic.getModel();
-        if(base==null)return;
-        Model model=new Model(true,Class36.method532(frame),false,base);
-        model.method469();
-        model.method470(frame);
-        model.method478(graphic.anInt410,graphic.anInt410,graphic.anInt411);
-        model.method479(64+graphic.anInt413,850+graphic.anInt414,-30,-50,-30,true);
-        world.method285(plane,0,z-entity.graphicHeight,-1,y,36,x,model,false);
+    // Original NPC.getRotatedModel: attach the translated spot model to the actor pose.
+    private Model attachGraphic(Model actor, LiveWorld.Entity entity, Motion state) {
+        if (actor == null || entity == null || state == null || SpotAnim.cache == null
+                || entity.graphic < 0 || entity.graphic >= SpotAnim.cache.length || tick < state.graphicStart) return actor;
+        SpotAnim graphic = SpotAnim.cache[entity.graphic];
+        if (graphic == null) return actor;
+        int age = tick - state.graphicStart;
+        int frame = frameAt(graphic.anInt406, age, false);
+        if (graphic.aAnimation_407 != null ? frame == -1 : age > 30) return actor;
+        Model base = graphic.getModel();
+        if (base == null) return actor;
+        Model effect = new Model(true, Class36.method532(frame), false, base);
+        effect.method475(0, -entity.graphicHeight, 0);
+        effect.method469();
+        if (frame != -1) effect.method470(frame);
+        effect.anIntArrayArray1658 = null;
+        effect.anIntArrayArray1657 = null;
+        if (graphic.anInt410 != 128 || graphic.anInt411 != 128)
+            effect.method478(graphic.anInt410, graphic.anInt410, graphic.anInt411);
+        effect.method479(64 + graphic.anInt413, 850 + graphic.anInt414, -30, -50, -30, true);
+        Model combined = new Model(new Model[]{actor, effect});
+        combined.aBoolean1659 = actor.aBoolean1659;
+        return combined;
     }
 
     private static int facing(LiveWorld.Entity entity,LiveWorld.Snapshot live,int localX,int localY,int fallback){
@@ -785,9 +794,8 @@ final class OriginalScene {
             orientation = state.rotation;
             world.method285(plane,orientation,groundHeight(x,y,plane),-1,y,
                     (size-1)*64+60,x,new Animable() {
-                        @Override public Model getRotatedModel() {return remoteModel(entity,npc,state);}
+                        @Override public Model getRotatedModel() {return attachGraphic(remoteModel(entity,npc,state),entity,state);}
                     },false);
-            placeGraphic(entity,state,plane,x,y,groundHeight(x,y,plane));
         }
         java.util.HashSet<Long> occupied=new java.util.HashSet<>();
         for(LiveWorld.TileEntity item:live.items) {
@@ -1093,10 +1101,8 @@ final class OriginalScene {
             localFacingAngle = localRotation;
             orientation = localRotation;
             world.method285(plane, orientation, elevation, -1, playerY, 60, playerX, new Animable() {
-                @Override public Model getRotatedModel() {return player(gear,actor,wornParts);}
+                @Override public Model getRotatedModel() {return attachGraphic(player(gear,actor,wornParts),actor==null?null:actor.local,actor==null||actor.local==null?null:motion(actor.local));}
             }, false);
-            if(actor!=null&&actor.local!=null)
-                placeGraphic(actor.local,motion(actor.local),plane,playerX,playerY,elevation);
             placeLive(live,plane,x,y);
             placeProjectiles(live,plane,x,y);
             placeGroundGraphics(live,plane);
