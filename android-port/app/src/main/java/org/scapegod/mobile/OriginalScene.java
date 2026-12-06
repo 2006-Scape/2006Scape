@@ -1182,6 +1182,7 @@ final class OriginalScene {
         if(entity.appearance!=null){
             target.prayerIcon=entity.appearance.prayerIcon;
             target.skullIcon=entity.appearance.skullIcon;
+            target.combatLevel=entity.appearance.combatLevel;
         }
         targets.add(target);
     }
