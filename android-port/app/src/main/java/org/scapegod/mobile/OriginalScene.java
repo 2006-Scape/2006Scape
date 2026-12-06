@@ -22,6 +22,13 @@ final class OriginalScene {
     private int sceneObjectRevision = -1;
     private final Map<Integer,Background> mapSprites=new HashMap<>();
     private StreamLoader minimapArchive;
+    private Background destinationFlag;
+    private int destinationX,destinationY,destinationPlane=-1;
+    static void markDestination(int x,int y,int plane){
+        synchronized(OriginalScene.class){
+            if(active!=null){active.destinationX=x;active.destinationY=y;active.destinationPlane=plane;}
+        }
+    }
     private final Map<Long, Motion> actorMotion = new HashMap<>();
     private final Map<PlayerAppearance, Model> remoteModels = new java.util.WeakHashMap<>();
     private final Map<Long, Model> appearanceModels = new java.util.LinkedHashMap<Long, Model>(260, 0.75f, true) {
@@ -238,6 +245,8 @@ final class OriginalScene {
             SpotAnim.unpackConfig(config);
             SpotAnim.aMRUNodes_415.unlinkAll();
             minimapArchive=archive(index,4);
+            try{destinationFlag=new Background(minimapArchive,"mapmarker",0);}catch(RuntimeException unavailable){destinationFlag=null;}
+            destinationPlane=-1;
             mapSprites.clear();
             ObjectDef.unpackConfig(config);
             IDK.unpackConfig(config);
@@ -1076,7 +1085,18 @@ final class OriginalScene {
                 }
                 mapX=x;mapY=y;mapRadius=radius;
             }
-            return minimap.clone();
+            int[] result=minimap.clone();
+            if(destinationPlane==plane&&x==destinationX&&y==destinationY)destinationPlane=-1;
+            if(destinationPlane==plane&&destinationFlag!=null){
+                Background flag=destinationFlag;
+                int left=(destinationX-x+radius)*4+2-flag.anInt1456/2+flag.anInt1454;
+                int top=(y-destinationY+radius)*4+2-flag.anInt1457/2+flag.anInt1455;
+                for(int row=0;row<flag.anInt1453;row++)for(int col=0;col<flag.anInt1452;col++){
+                    int px=left+col,py=top+row,index=flag.aByteArray1450[row*flag.anInt1452+col]&255;
+                    if(index!=0&&px>=0&&py>=0&&px<width&&py<width)result[py*width+px]=0xff000000|flag.anIntArray1451[index];
+                }
+            }
+            return result;
         }
     }
 
