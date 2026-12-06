@@ -528,6 +528,8 @@ public class MainActivity extends Activity {
          return false;
      }
 
+     @Override public Bitmap worldDragIcon(int x,int y){return panels==null?null:panels.bankDragIcon(x,y);}
+     @Override public void worldDrop(int x,int y){if(panels!=null){panels.bankDrop(x,y);render();}}
      @Override public Bitmap sidebarDragIcon(int x,int y){
          if(!inWorld()||worldBlocked()||dialogueOpen()||menuLabels!=null||hudTab!=HudLayout.Tab.INVENTORY||selectedItemSlot>=0||selectedSpell!=0)return null;
          int slot=inventorySlot(x,y);if(slot<0)return null;
