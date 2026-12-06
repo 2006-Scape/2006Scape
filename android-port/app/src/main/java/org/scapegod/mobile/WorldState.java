@@ -49,6 +49,8 @@ final class WorldState {
  if(bits.read(1)==1){
  int type=bits.read(2);
  update=type==0;
+ // Original Entity.moveInDir/setPos cancel movement-interruptible actions before movement.
+ if(type!=0)next.cancelMovementInterruptibleSequence();
  if(type==1){step(bits.read(3));next.motion=1;update=bits.read(1)==1;}
  else if(type==2){step(bits.read(3));step(bits.read(3));next.motion=2;update=bits.read(1)==1;}
  else if(type==3){plane=bits.read(2);bits.read(1);update=bits.read(1)==1;y=bits.read(7);x=bits.read(7);}
