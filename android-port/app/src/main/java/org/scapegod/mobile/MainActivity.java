@@ -1249,11 +1249,9 @@ public class MainActivity extends Activity {
  if(assets!=null){
      Bitmap skull=target.skullIcon>=0&&target.skullIcon<assets.skulls.length?assets.skulls[target.skullIcon]:null;
      Bitmap prayer=target.prayerIcon>=0&&target.prayerIcon<assets.prayers.length?assets.prayers[target.prayerIcon]:null;
-     if(skull!=null)canvas.drawBitmap(skull,null,new RectF(x-8,y-31,x+8,y-15),paint);
-     if(prayer!=null){
-         int top=skull==null?y-31:y-48;
-         canvas.drawBitmap(prayer,null,new RectF(x-8,top,x+8,top+16),paint);
-     }
+     int offset=30;
+     if(skull!=null&&target.skullIcon<2){canvas.drawBitmap(skull,target.headX-12,target.headY-offset,null);offset+=25;}
+     if(prayer!=null&&(target.kind==LiveWorld.NPC||target.prayerIcon<7))canvas.drawBitmap(prayer,target.headX-12,target.headY-offset,null);
  }
  if(!target.overheadText.isEmpty()){
      Bitmap speech=scene==null?null:scene.overheadSpeech(target);
@@ -1279,12 +1277,12 @@ public class MainActivity extends Activity {
  long combatCycle=System.nanoTime()/20_000_000L;
  if(target.healthUntil>combatCycle&&target.maxHp>0){
  float filled=30f*Math.max(0,Math.min(target.hp,target.maxHp))/target.maxHp;
- paint.setColor(0xff00ff00);canvas.drawRect(x-15,y-3,x-15+filled,y+2,paint);
- paint.setColor(0xffff0000);canvas.drawRect(x-15+filled,y-3,x+15,y+2,paint);
+ paint.setColor(0xff00ff00);canvas.drawRect(target.headX-15,target.headY-3,target.headX-15+filled,target.headY+2,paint);
+ paint.setColor(0xffff0000);canvas.drawRect(target.headX-15+filled,target.headY-3,target.headX+15,target.headY+2,paint);
  }
  for(int slot=0;slot<4;slot++){
  if(target.hitExpiry[slot]<=combatCycle)continue;
- float hx=x+(slot==2?-15:slot==3?15:0),hy=y+10-(slot==1?20:slot>=2?10:0);
+ float hx=target.hitX+(slot==2?-15:slot==3?15:0),hy=target.hitY-(slot==1?20:slot>=2?10:0);
  int type=target.hitTypes[slot];
  Bitmap hit=assets!=null&&type>=0&&type<assets.hitsplats.length?assets.hitsplats[type]:null;
  if(hit!=null){
