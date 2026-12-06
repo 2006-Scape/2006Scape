@@ -9,6 +9,9 @@ final class PanelAction {
     static PanelAction item(int opcode,int panel,int widget,int slot,int id){
         return new PanelAction(opcode,panel,widget,slot,id,0,0,0);
     }
+    static PanelAction inventorySwap(int slot,int item,int destination){
+        return new PanelAction(214,-1,3214,slot,item,destination,0,0);
+    }
     static PanelAction rearrange(int slot,int item,int destination,boolean insert){
         return new PanelAction(214,ServerUi.BANK,ServerUi.BANK_ITEMS,slot,item,destination,insert?1:0,0);
     }
