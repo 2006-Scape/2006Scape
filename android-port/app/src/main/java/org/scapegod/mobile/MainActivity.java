@@ -1234,6 +1234,31 @@ public class MainActivity extends Activity {
      }
      c.restore();
  }
+ if(chatId()==6179&&scene!=null&&actor!=null&&actor.widgets!=null){
+     java.util.List<OriginalInterface.Positioned> achievement=OriginalInterface.layout(6179,actor.widgets.offsets,actor.widgets.verticalOffsets);
+     if(!achievement.isEmpty()){
+         c.save();c.clipRect(0,GameSurface.WORLD_HEIGHT,550,c.getHeight());
+         c.translate(0,GameSurface.WORLD_HEIGHT);
+         String[] lines=chatLines();int[] fields=DialogueProtocol.textFields(6179);
+         for(OriginalInterface.Positioned node:achievement){
+             OriginalInterface w=node.widget;
+             if(w.type==5){
+                 Bitmap sprite=w.cachedSprite(scene.interfaceMedia(),false);
+                 if(sprite!=null){p.setColor(Color.WHITE);c.drawBitmap(sprite,node.x,node.y,p);}
+             }else if(w.type==4){
+                 String label=w.disabledText;
+                 for(int j=0;j<fields.length&&j<lines.length;j++)if(fields[j]==w.id)label=lines[j];
+                 if(actor.world!=null)label=actor.world.labels.getOrDefault(w.id,label);
+                 if(label==null||label.isEmpty())continue;
+                 p.setColor(0xff000000|w.textColor);p.setTextSize(12);
+                 p.setTextAlign(w.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);
+                 c.drawText(label.replaceAll("@[a-zA-Z0-9]{3}@",""),node.x+(w.aBoolean223?w.width/2f:0),node.y+12,p);
+                 p.setTextAlign(Paint.Align.LEFT);
+             }
+         }
+         c.restore();
+     }
+ }
  if(originalSidebar()&&scene!=null){
      c.save();c.clipRect(550,42,759,295);
      c.translate(COMBAT_X,COMBAT_Y);c.scale(COMBAT_SCALE,COMBAT_SCALE);
