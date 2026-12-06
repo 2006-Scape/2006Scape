@@ -1298,7 +1298,20 @@ final class OriginalScene {
         for(LiveWorld.TileEntity update:updates) {
             int x=update.x-baseX,y=update.y-baseY,p=update.plane;
             if(x<1||x>101||y<1||y>101||p<0||p>3)continue;
-            switch(LiveWorld.OBJECT_GROUP[update.type]) {
+            if(update.type<0||update.type>=LiveWorld.OBJECT_GROUP.length)continue;
+            int group=LiveWorld.OBJECT_GROUP[update.type];
+            int hash=group==0?world.method300(p,x,y):group==1?world.method301(p,x,y):group==2?world.method302(p,x,y):world.method303(p,x,y);
+            if(hash!=0){
+                int info=world.method304(p,x,y,hash);
+                ObjectDef old=ObjectDef.forID((hash>>14)&0x7fff);
+                if(info>=0&&old!=null&&old.aBoolean767){
+                    int type=info&31,rotation=(info>>6)&3;
+                    if(group==0)collision[p].method215(rotation,type,old.aBoolean757,x,y);
+                    else if(group==2)collision[p].method216(rotation,old.anInt744,x,y,old.anInt761,old.aBoolean757);
+                    else if(group==3&&old.hasActions)collision[p].method218(y,x);
+                }
+            }
+            switch(group) {
                 case 0:world.method291(x,p,y,(byte)-119);break;
                 case 1:world.method292(y,p,x);break;
                 case 2:world.method293(p,x,y);break;
