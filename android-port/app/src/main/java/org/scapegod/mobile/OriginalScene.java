@@ -136,6 +136,7 @@ final class OriginalScene {
         @Override protected boolean removeEldestEntry(Map.Entry<Long, Model> entry) { return size() > 260; }
     };
     private final Map<Integer, Model> lootModels = new HashMap<>();
+    private final java.util.Set<Long> renderedPiles=new java.util.HashSet<>();
     private List<Target> targets = new ArrayList<>();
     private int[] minimap, fullMinimap;
     private int mapX, mapY, mapPlane=-1, mapRadius;
@@ -412,6 +413,7 @@ final class OriginalScene {
         tileFlags = new byte[4][SCENE_SIZE][SCENE_SIZE];
         heights = new int[4][SCENE_SIZE + 1][SCENE_SIZE + 1];
         world = new WorldController(heights);
+        renderedPiles.clear();
         world.initToNull();
         ObjectManager builder = new ObjectManager(tileFlags, heights);
         ObjectManager.anInt131 = plane;
@@ -1074,26 +1076,39 @@ final class OriginalScene {
                         @Override public Model getRotatedModel() {Model model=remoteModel(entity,npc,state);if(model!=null)state.modelHeight=model.modelHeight;return attachGraphic(model,entity,state);}
                     },false);
         }
-        java.util.Map<Long,LiveWorld.TileEntity> piles=new java.util.LinkedHashMap<>();
-        java.util.Map<Long,Long> pileValues=new java.util.HashMap<>();
+        for(long key:renderedPiles)world.method295((int)(key>>32),(int)((key>>16)&65535),(int)(key&65535));
+        renderedPiles.clear();
+        java.util.Map<Long,java.util.List<LiveWorld.TileEntity>> piles=new java.util.LinkedHashMap<>();
         for(LiveWorld.TileEntity item:live.items){
             int tx=item.x-baseX,ty=item.y-baseY;
             if(item.plane!=plane||tx<1||ty<1||tx>=103||ty>=103)continue;
-            ItemDef def=ItemDef.forID(item.id);
-            if(def==null)continue;
-            long value=def.value;
-            if(def.stackable)value*=Math.max(1L,(long)item.quantity+1);
-            long key=((long)tx<<16)|ty;
-            if(!piles.containsKey(key)||value>pileValues.get(key)){piles.put(key,item);pileValues.put(key,value);}
+            long key=((long)plane<<32)|((long)tx<<16)|ty;
+            piles.computeIfAbsent(key,k->new java.util.ArrayList<>()).add(item);
         }
-        for(LiveWorld.TileEntity item:piles.values()){
-            ItemDef def=ItemDef.forID(item.id);
-            Model model=def==null?null:def.method201(Math.max(1,item.quantity));
-            if(model==null)continue;
-            int x=(item.x-baseX)*128+64,y=(item.y-baseY)*128+64;
-            world.method285(plane,0,groundHeight(x,y,plane),-1,y,35,x,model,false);
+        for(java.util.Map.Entry<Long,java.util.List<LiveWorld.TileEntity>> entry:piles.entrySet()){
+            java.util.List<LiveWorld.TileEntity> items=entry.getValue();
+            items.sort((a,b)->Long.compare(groundValue(b),groundValue(a)));
+            Model[] models=new Model[3];int count=0;
+            java.util.Set<Integer> ids=new java.util.HashSet<>();
+            for(LiveWorld.TileEntity item:items){
+                if(!ids.add(item.id))continue;
+                ItemDef def=ItemDef.forID(item.id);
+                Model model=def==null?null:def.method201(Math.max(1,item.quantity));
+                if(model!=null)models[count++]=model;
+                if(count==3)break;
+            }
+            if(count==0)continue;
+            long key=entry.getKey();int tx=(int)((key>>16)&65535),ty=(int)(key&65535);
+            world.method281(tx,tx+(ty<<7)+0x60000000,models[1],groundHeight(tx*128+64,ty*128+64,plane),models[2],models[0],plane,ty);
+            renderedPiles.add(key);
         }
         actorMotion.values().removeIf(state -> tick-state.lastSeen>500);
+    }
+
+    private static long groundValue(LiveWorld.TileEntity item){
+        ItemDef def=ItemDef.forID(item.id);
+        if(def==null)return 0;
+        return def.stackable?(long)def.value*Math.max(1L,(long)item.quantity+1):def.value;
     }
 
     private void updateTargets(LiveWorld.Snapshot live,LiveWorld.Entity local,int plane,int x,int y) {
