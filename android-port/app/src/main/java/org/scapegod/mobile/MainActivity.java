@@ -967,6 +967,44 @@ public class MainActivity extends Activity {
  private void showJournal(){
  if(actor==null||actor.world==null)return;
  java.util.Map<Integer,String> labels=actor.world.labels;
+ if(scene!=null&&scene.interfaceMedia()!=null&&actor.widgets!=null&&OriginalInterface.interfaceCache!=null&&OriginalInterface.interfaceCache.length>8134&&OriginalInterface.interfaceCache[8134]!=null){
+     java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(8134,actor.widgets.offsets,actor.widgets.verticalOffsets);
+     if(!nodes.isEmpty()){
+         android.widget.FrameLayout page=new android.widget.FrameLayout(this);
+         float scale=Math.min(getResources().getDisplayMetrics().density,(getResources().getDisplayMetrics().widthPixels-48f)/512f);
+         int bottom=334;
+         for(OriginalInterface.Positioned node:nodes){
+             OriginalInterface w=node.widget;
+             android.view.View view=null;
+             if(w.type==5){
+                 Bitmap sprite=w.cachedSprite(scene.interfaceMedia(),false);
+                 if(sprite!=null){ImageView image=new ImageView(this);image.setImageBitmap(sprite);image.setScaleType(ImageView.ScaleType.FIT_XY);view=image;}
+             }else if(w.type==4){
+                 String line=labels.getOrDefault(w.id,w.disabledText);
+                 if(line==null||line.isEmpty())continue;
+                 TextView text=new TextView(this);
+                 int color=0xff000000|w.textColor;
+                 if(line.startsWith("@red@"))color=0xffff0000;
+                 else if(line.startsWith("@gre@"))color=0xff00ff00;
+                 else if(line.startsWith("@yel@"))color=0xffffff00;
+                 text.setText(line.replaceAll("@[a-zA-Z0-9]{3}@",""));text.setTextColor(color);
+                 text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,12*scale);text.setIncludeFontPadding(false);
+                 if(w.aBoolean223)text.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+                 view=text;
+             }
+             if(view!=null){
+                 int h=Math.max(w.height,14);
+                 android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(Math.max(1,Math.round(w.width*scale)),Math.max(1,Math.round(h*scale)));
+                 lp.leftMargin=Math.round(node.x*scale);lp.topMargin=Math.round(node.y*scale);page.addView(view,lp);
+                 bottom=Math.max(bottom,node.y+h);
+             }
+         }
+         page.setMinimumHeight(Math.round(bottom*scale));page.setMinimumWidth(Math.round(512*scale));
+         ScrollView scroll=new ScrollView(this);scroll.addView(page);
+         new AlertDialog.Builder(this).setView(scroll).setPositiveButton("Close",(dialog,choice)->dismissWorldInterface()).setOnCancelListener(dialog->dismissWorldInterface()).show();
+         return;
+     }
+ }
  StringBuilder journal=new StringBuilder();
  for(int i=8147;i<=8195;i++){
      String line=labels.get(i);
