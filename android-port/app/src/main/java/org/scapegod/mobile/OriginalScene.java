@@ -1411,7 +1411,7 @@ final class OriginalScene {
                 loadRegion(data, x, y, plane,live);
                 sceneObjectRevision=revision;
             }
-            if (width != viewportWidth || height != viewportHeight) {
+            if (pixels == null || width != viewportWidth || height != viewportHeight) {
                 viewportWidth = width;
                 viewportHeight = height;
                 pixels = new int[width * height];
@@ -1423,6 +1423,9 @@ final class OriginalScene {
                     samples[i] = (600 + pitch * 3) * Model.modelIntArray1[pitch] >> 16;
                 }
                 WorldController.method310(500, 800, width, height, samples);
+            } else {
+                // Portrait and interface rendering can temporarily bind another raster.
+                DrawingArea.initDrawingArea(height, width, pixels);
             }
 
             int playerX = ((x - baseX) << 7) + 64;
