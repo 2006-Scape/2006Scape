@@ -149,8 +149,9 @@ public class MainActivity extends Activity {
              if(w.aBoolean223)text.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
              view=text;
              if(options&&index>=0){final int component=fields[index];text.setOnClickListener(v->{action.set(new int[]{id,component});dialog.dismiss();});choices++;}
-         }else if(w.type==6&&portraitNpc()>=0){
+         }else if(w.type==6&&(portraitNpc()>=0||((id==968||id==973||id==979||id==986)&&actor.appearance!=null))){
              ImageView head=new ImageView(this);view=head;final int npc=portraitNpc();
+             final PlayerAppearance appearance=actor.appearance;
              final int sequence=w.anInt257;
              final long started=android.os.SystemClock.elapsedRealtime();
              head.post(new Runnable(){
@@ -159,7 +160,7 @@ public class MainActivity extends Activity {
                      int elapsed=(int)((android.os.SystemClock.elapsedRealtime()-started)/20);
                      rendering.execute(()->{
                          try{
-                             int[] pixels=scene.npcPortrait(npc,80,sequence,elapsed);
+                             int[] pixels=npc>=0?scene.npcPortrait(npc,80,sequence,elapsed):scene.playerPortrait(appearance,80,sequence,elapsed);
                              if(pixels!=null){Bitmap portrait=Bitmap.createBitmap(pixels,80,80,Bitmap.Config.ARGB_8888);runOnUiThread(()->{if(head.isAttachedToWindow())head.setImageBitmap(portrait);});}
                          }catch(Exception error){android.util.Log.d("Scapegod","Dialogue portrait unavailable",error);}
                          finally{runOnUiThread(()->{if(head.isAttachedToWindow())head.postDelayed(this,100);});}
