@@ -363,6 +363,7 @@ public class MainActivity extends Activity {
  panels.setMedia(()->scene==null?null:scene.interfaceMedia());
  panels.setFonts((widget,label,color)->scene==null?null:scene.interfaceText(widget,label,color));
  mobileHud.setCacheFont((font,shadow,label,color)->scene==null?null:scene.cacheText(font,shadow,label,color));
+ mobileHud.setChatMedia(()->scene==null?null:scene.interfaceMedia());
  loadSettings();
  view.setInput(new GameSurface.Input() {
      @Override public void pointer(int action, int x, int y, int button) {
