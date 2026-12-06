@@ -66,7 +66,7 @@ final class ServerPanels {
     }
 
     private void open(){
-        if((panel==ServerUi.BANK||panel==ServerUi.SHOP||panel==ServerUi.TRADE||panel==ServerUi.TRADE_CONFIRM)&&OriginalInterface.interfaceCache!=null){
+        if((panel==ServerUi.BANK||panel==ServerUi.SHOP||panel==ServerUi.TRADE||panel==ServerUi.TRADE_CONFIRM||panel==12140)&&OriginalInterface.interfaceCache!=null){
             bankContent=new android.widget.LinearLayout(activity);bankContent.setOrientation(1);
             android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(bankContent);
             dialog=new AlertDialog.Builder(activity).setTitle(title()).setView(scroll).setNegativeButton("Close",(w,i)->close.run()).setOnCancelListener(w->close.run()).create();
@@ -188,9 +188,10 @@ final class ServerPanels {
     }
 
     private void bankRows(){
-        boolean shop=panel==ServerUi.SHOP,trade=panel==ServerUi.TRADE,confirm=panel==ServerUi.TRADE_CONFIRM;
-        int[] widgets=confirm?new int[0]:trade?new int[]{ServerUi.TRADE_OFFER,ServerUi.TRADE_OTHER,ServerUi.TRADE_PACK}:shop?new int[]{ServerUi.SHOP_ITEMS,ServerUi.SHOP_PACK}:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK};
+        boolean shop=panel==ServerUi.SHOP,trade=panel==ServerUi.TRADE,confirm=panel==ServerUi.TRADE_CONFIRM,reward=panel==12140;
+        int[] widgets=(confirm||reward)?new int[0]:trade?new int[]{ServerUi.TRADE_OFFER,ServerUi.TRADE_OTHER,ServerUi.TRADE_PACK}:shop?new int[]{ServerUi.SHOP_ITEMS,ServerUi.SHOP_PACK}:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK};
         StringBuilder signature=new StringBuilder();
+        if(reward)for(int id=12140;id<=12160;id++)signature.append(text(id,"")).append('|');
         if(confirm)signature.append(text(3535,"Review the final offer.")).append('|').append(text(3557,"Nothing")).append('|').append(text(3558,"Nothing"));
         if(trade)signature.append(text(3417,"Trading")).append('|').append(text(3431,""));
         for(int widget:widgets)for(ServerUi.Stack item:snapshot.items(widget))signature.append(item==null?"-":item.id+":"+item.quantity).append(';');
@@ -217,6 +218,41 @@ final class ServerPanels {
             if(drawn)bankContent.setBackground(new android.graphics.drawable.BitmapDrawable(activity.getResources(),background));
         }
 
+        if(reward){
+            java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets);
+            android.widget.FrameLayout page=new android.widget.FrameLayout(activity);
+            float scale=Math.min(activity.getResources().getDisplayMetrics().density,(activity.getResources().getDisplayMetrics().widthPixels-48f)/512f);
+            page.setMinimumHeight(Math.round(334*scale));
+            page.setMinimumWidth(Math.round(512*scale));
+            for(OriginalInterface.Positioned node:nodes){
+                OriginalInterface w=node.widget;
+                android.view.View view=null;
+                if(w.type==4){
+                    String label=text(w.id,w.disabledText==null?"":w.disabledText);
+                    if(label.isEmpty())continue;
+                    android.widget.TextView line=new android.widget.TextView(activity);
+                    line.setText(label.replaceAll("@[a-zA-Z0-9]{3}@",""));
+                    line.setTextColor(0xff000000|w.textColor);
+                    line.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,12*scale);
+                    line.setIncludeFontPadding(false);
+                    if(w.aBoolean223)line.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+                    view=line;
+                }else if(w.type==5&&media!=null&&media.get()!=null){
+                    android.graphics.Bitmap sprite=w.cachedSprite(media.get(),false);
+                    if(sprite!=null){android.widget.ImageView image=new android.widget.ImageView(activity);image.setImageBitmap(sprite);image.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);view=image;}
+                }
+                if(view!=null){
+                    android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(Math.max(1,Math.round(w.width*scale)),Math.max(1,Math.round(Math.max(w.height,14)*scale)));
+                    lp.leftMargin=Math.round(node.x*scale);lp.topMargin=Math.round(node.y*scale);page.addView(view,lp);
+                    if(w.atActionType==1&&w.tooltip!=null&&w.tooltip.toLowerCase(java.util.Locale.ROOT).contains("close"))view.setOnClickListener(v->close.run());
+                }
+            }
+            if(page.getChildCount()>0){bankContent.setBackground(null);bankContent.addView(page);}
+            else for(int id:new int[]{12144,12147,12150,12151,12152,12153,12154,12155}){
+                android.widget.TextView line=new android.widget.TextView(activity);line.setText(text(id,""));bankContent.addView(line);
+            }
+            return;
+        }
         if(confirm){
             android.widget.TextView status=new android.widget.TextView(activity);
             status.setText(text(3535,"Review the final offer."));bankContent.addView(status);
