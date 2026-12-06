@@ -52,6 +52,7 @@ final class OriginalScene {
         int overheadRevision,overheadStart=-10000;
         int fromX,fromY,toX,toY,moveStart,moveDuration;
         int facingAngle, movementAngle;
+        int rotation = -1, rotationTick;
     }
 
     private float brightness=.8f,appliedBrightness=-1;
@@ -105,6 +106,7 @@ final class OriginalScene {
     private int frame;
     private int frameStart;
     private int localMovementAngle, localFacingAngle;
+    private int localRotation = -1, localRotationTick;
     private int actionLoops;
     private PlayerAppearance lastAppearance;
     private int lastActionRevision = -1;
@@ -550,7 +552,10 @@ final class OriginalScene {
 
     // Direction ranges from the original desktop movement sequence selection.
     private static int directionalSequence(PlayerAppearance appearance, int motion, int movementAngle, int facingAngle) {
-        if (motion == 0) return appearance.stand;
+        if (motion == 0) {
+            if (movementAngle != facingAngle && appearance.standTurn >= 0 && appearance.standTurn < Animation.anims.length) return appearance.standTurn;
+            return appearance.stand;
+        }
         int delta = (movementAngle - facingAngle) & 2047;
         if (delta > 1024) delta -= 2048;
         int sequence = appearance.turnAround;
@@ -560,6 +565,15 @@ final class OriginalScene {
         if (sequence < 0 || sequence >= Animation.anims.length) sequence = appearance.walk;
         if (motion == 2 && sequence == appearance.walk && appearance.run >= 0 && appearance.run < Animation.anims.length) sequence = appearance.run;
         return sequence;
+    }
+
+    private static int turnToward(int current, int target, int elapsed) {
+        if (current < 0) return target;
+        int delta = (target - current) & 2047;
+        if (delta > 1024) delta -= 2048;
+        int step = 32 * Math.min(64, Math.max(0, elapsed));
+        if (Math.abs(delta) <= step) return target;
+        return (current + (delta < 0 ? -step : step)) & 2047;
     }
 
     private Motion motion(LiveWorld.Entity entity) {
@@ -719,7 +733,11 @@ final class OriginalScene {
                     -WorldState.DY[entity.direction])*1024/Math.PI)&2047;
             state.movementAngle = orientation;
             orientation=facing(entity,live,localX,localY,orientation);
-            state.facingAngle = orientation;
+            state.rotation = turnToward(state.rotation, orientation, tick - state.rotationTick);
+            state.rotationTick = tick;
+            if (entity.motion == 0) state.movementAngle = orientation;
+            state.facingAngle = state.rotation;
+            orientation = state.rotation;
             world.method285(plane,orientation,groundHeight(x,y,plane),-1,y,
                     (size-1)*64+60,x,new Animable() {
                         @Override public Model getRotatedModel() {return remoteModel(entity,npc,state);}
@@ -1024,7 +1042,11 @@ final class OriginalScene {
             }
             localMovementAngle = orientation;
             orientation=facing(actor==null?null:actor.local,live,x,y,orientation);
-            localFacingAngle = orientation;
+            localRotation = turnToward(localRotation, orientation, tick - localRotationTick);
+            localRotationTick = tick;
+            if (actor == null || actor.motion == 0) localMovementAngle = orientation;
+            localFacingAngle = localRotation;
+            orientation = localRotation;
             world.method285(plane, orientation, elevation, -1, playerY, 60, playerX, new Animable() {
                 @Override public Model getRotatedModel() {return player(gear,actor,wornParts);}
             }, false);
