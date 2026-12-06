@@ -773,7 +773,10 @@ public class MainActivity extends Activity {
  private void showContacts(boolean ignores){
      ServerUi.Snapshot state=actor==null?null:actor.widgets;
      java.util.List<Long> names=new java.util.ArrayList<>();
-     if(state!=null)names.addAll(ignores?state.ignored:state.friends.keySet());
+     if(state!=null){
+         names.addAll(ignores?state.ignored:state.friends.keySet());
+         if(!ignores)names.sort((a,b)->Boolean.compare(state.friends.getOrDefault(b,0)>0,state.friends.getOrDefault(a,0)>0));
+     }
      String[] labels=new String[names.size()];
      for(int i=0;i<labels.length;i++){
          long encoded=names.get(i);
@@ -786,6 +789,7 @@ public class MainActivity extends Activity {
  }
 
  private void contactOptions(long name,boolean ignores){
+     if(!inWorld()||worldBlocked()||dialogueOpen())return;
      if(ignores){
          new AlertDialog.Builder(this).setTitle(ContactAction.decodeName(name))
                  .setItems(new String[]{"Remove"},(dialog,which)->contactAction.set(new ContactAction(59,name,""))).show();
@@ -808,6 +812,7 @@ public class MainActivity extends Activity {
          if(value.isEmpty()||(recipient==0&&!value.matches("[A-Za-z0-9 _]{1,12}"))){
              field.setError("Enter "+(recipient==0?"a valid player name":"a message"));return;
          }
+         if(!inWorld()||worldBlocked()||dialogueOpen()){dialog.dismiss();return;}
          contactAction.set(new ContactAction(recipient==0?(ignores?133:188):126,
                  recipient==0?ContactAction.encodeName(value):recipient,value));
          dialog.dismiss();
