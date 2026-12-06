@@ -68,7 +68,7 @@ final class ServerPanels {
             if(panel!=id){
                 dismiss();
                 panel=id;
-                if(!(id==ServerUi.BANK&&viewportBank())&&!(id==ServerUi.SHOP&&viewportShop())&&!viewportTrade(id))open();
+                if(!(id==ServerUi.BANK&&viewportBank())&&!(id==ServerUi.SHOP&&viewportShop())&&!viewportTrade(id)&&!viewportInfo(id))open();
             }
             if(adapter!=null)rows();
             if(bankContent!=null)bankRows();
@@ -134,6 +134,34 @@ final class ServerPanels {
         if(OriginalInterface.interfaceCache==null||media==null||media.get()==null)return false;
         for(OriginalInterface.Positioned n:OriginalInterface.layout(ServerUi.BANK,java.util.Collections.emptyMap(),java.util.Collections.emptyMap()))if(n.widget.id==ServerUi.BANK_ITEMS&&n.widget.type==2)return true;
         return false;
+    }
+    boolean viewportInfo(int id){
+        if(id!=12140&&id!=1908&&id!=ServerUi.EQUIPMENT_STATS)return false;
+        if(OriginalInterface.interfaceCache==null||media==null||media.get()==null||fonts==null)return false;
+        return !OriginalInterface.layout(id,java.util.Collections.emptyMap(),java.util.Collections.emptyMap()).isEmpty();
+    }
+    void drawInfo(android.graphics.Canvas c,android.graphics.Paint p){
+        if(snapshot==null||dialog!=null||!viewportInfo(panel))return;
+        c.save();c.translate(19,4);p.setColor(0xff30291e);c.drawRect(0,0,512,334,p);
+        for(OriginalInterface.Positioned n:OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets)){
+            OriginalInterface w=n.widget;android.graphics.Bitmap bitmap=null;
+            if(w.type==5)bitmap=w.cachedSprite(media.get(),false);
+            else if(w.type==4)bitmap=fonts.draw(w,text(w.id,w.disabledText==null?"":w.disabledText),0xff000000|w.textColor);
+            else if(w.type==3){p.setColor(0xff000000|w.textColor);p.setStyle(w.aBoolean227?android.graphics.Paint.Style.FILL:android.graphics.Paint.Style.STROKE);c.drawRect(n.x,n.y,n.x+w.width,n.y+w.height,p);p.setStyle(android.graphics.Paint.Style.FILL);}
+            if(bitmap!=null){p.setColor(0xffffffff);c.drawBitmap(bitmap,n.x+(w.type==4&&w.aBoolean223?(w.width-bitmap.getWidth())/2f:0),n.y,p);}
+        }c.restore();
+    }
+    boolean infoTap(int x,int y){
+        if(snapshot==null||dialog!=null||!viewportInfo(panel))return false;
+        x-=19;y-=4;
+        for(OriginalInterface.Positioned n:OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets)){
+            OriginalInterface w=n.widget;
+            if(w.atActionType==0||x<n.x||y<n.y||x>=n.x+w.width||y>=n.y+w.height)continue;
+            String tip=w.tooltip==null?"":w.tooltip.toLowerCase(java.util.Locale.ROOT);
+            if(w.atActionType==3||tip.contains("close"))close.run();
+            else send.accept(PanelAction.button(panel,w.id));
+            return true;
+        }return true;
     }
     boolean viewportTrade(int id){
         if(id!=ServerUi.TRADE&&id!=ServerUi.TRADE_CONFIRM)return false;
