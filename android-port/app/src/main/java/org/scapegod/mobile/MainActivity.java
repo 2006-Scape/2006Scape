@@ -207,6 +207,8 @@ public class MainActivity extends Activity {
      OriginalInterface[] cache=OriginalInterface.interfaceCache;
      if(selectedSpell<=0||cache==null||selectedSpell>=cache.length||cache[selectedSpell]==null)return 0;
      int mask=cache[selectedSpell].spellUsableOn;
+     if(target.kind==LiveWorld.LOOT&&(mask&1)!=0)return 181;
+     if(target.kind==LiveWorld.OBJECT&&(mask&4)!=0)return 35;
      if(target.kind==LiveWorld.NPC&&(mask&2)!=0)return 131;
      if(target.kind==LiveWorld.PLAYER&&(mask&8)!=0)return 249;
      return 0;
@@ -240,7 +242,7 @@ public class MainActivity extends Activity {
  private void sendWorld(OriginalScene.Target target,int opcode){
  cancelWalk("Ready");
  worldAction.set(new WorldAction(opcode,target.id,target.x,target.y,target.plane,selectedSpell));
- if(opcode==131||opcode==249)selectedSpell=0;
+ if(opcode==131||opcode==249||opcode==181||opcode==35)selectedSpell=0;
  }
  private void showWorldMenu(java.util.List<OriginalScene.Target> targets,int[] tile,int x,int y){
  java.util.List<String> labels=new java.util.ArrayList<>();
