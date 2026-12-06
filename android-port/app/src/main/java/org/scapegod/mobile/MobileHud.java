@@ -21,6 +21,31 @@ final class MobileHud {
     private final OriginalScrollbar chatScrollbar=new OriginalScrollbar();
     private int chatOffset;
     private int[] chatModes={0,0,0};
+    private java.util.Set<Long> chatFriends=java.util.Collections.emptySet(),chatIgnored=java.util.Collections.emptySet();
+    private long chatSelf;
+    void setChatContacts(ServerUi.Snapshot snapshot,String username){
+        chatFriends=snapshot==null?java.util.Collections.emptySet():snapshot.friends.keySet();
+        chatIgnored=snapshot==null?java.util.Collections.emptySet():snapshot.ignored;
+        chatSelf=ContactAction.encodeName(username==null?"":username);
+    }
+    private boolean visibleChat(String line){
+        int mode=-1,start=0,end=line.indexOf(':');
+        if(line.startsWith("@pub@")){mode=0;start=5;end=line.indexOf(':',start);}
+        else if(line.startsWith("From ")){mode=1;start=5;}
+        else if(line.endsWith(":tradereq:")||line.endsWith(":duelreq:")||line.endsWith(":chalreq:"))mode=2;
+        if(mode<0||end<=start)return true;
+        String sender=line.substring(start,end);
+        boolean privileged=sender.startsWith("@cr2@"),crowned=privileged||sender.startsWith("@cr1@");
+        if(crowned)sender=sender.substring(5);
+        long name=ContactAction.encodeName(sender);
+        if(!privileged&&chatIgnored.contains(name))return false;
+        if(crowned&&mode==0||privileged&&mode==1)return true;
+        return chatModes[mode]==0||chatModes[mode]==1&&(name==chatSelf||chatFriends.contains(name));
+    }
+    int visibleChatCount(java.util.ArrayDeque<String> messages){
+        int count=0;for(String line:messages)if(visibleChat(line))count++;return count;
+    }
+
     void setChatModes(int[] modes){chatModes=modes.clone();chatOffset=0;}
     void resetChatScroll(){chatOffset=0;}
     boolean scrollChat(float x,float y,float delta,int count,boolean tap){
@@ -313,11 +338,11 @@ final class MobileHud {
             }else if(!sceneError.isEmpty())chatText(canvas,sceneError,4,70,455,12,0xff000000);
             else{
                 Iterator<String> entries=messages.descendingIterator();
-                chatOffset=Math.max(0,Math.min(Math.max(78,messages.size()*14+7)-77,chatOffset));
-                for(int i=0;entries.hasNext();i++){String line=entries.next();int baseline=70-i*14+chatOffset;if(baseline>0&&baseline<110)originalChatLine(canvas,line,baseline,archive);}
+                chatOffset=Math.max(0,Math.min(Math.max(78,visibleChatCount(messages)*14+7)-77,chatOffset));
+                for(int i=0;entries.hasNext();){String line=entries.next();if(!visibleChat(line))continue;int baseline=70-i++*14+chatOffset;if(baseline>0&&baseline<110)originalChatLine(canvas,line,baseline,archive);}
             }
             canvas.restore();
-            int maximum=Math.max(78,messages.size()*14+7);
+            int maximum=Math.max(78,visibleChatCount(messages)*14+7);
             chatScrollbar.draw(canvas,archive,463,0,77,maximum,maximum-77-chatOffset);
             paint.setColor(0xff000000);canvas.drawLine(0,77,479,77,paint);
             chatText(canvas,dialogue.length>0?"Click to continue":"Click to open chat",4,90,455,12,0xff000080);
