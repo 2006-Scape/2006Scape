@@ -26,9 +26,9 @@ public class MainActivity extends Activity {
  private final java.util.Set<Integer> pendingIcons=new java.util.HashSet<>();
  private Bitmap itemIcon(int id){if(itemIcons.containsKey(id))return itemIcons.get(id);int model=itemInfo(id).model;if(model<0||!pendingIcons.add(id))return null;rendering.execute(()->{Bitmap icon=null;try{if(terrain==null)terrain=new CacheMap(this);if(icons==null)icons=new ItemIcons(terrain);icon=icons.itemIcon(model);}catch(Exception ignored){}final Bitmap result=icon;runOnUiThread(()->{pendingIcons.remove(id);itemIcons.put(id,result);if(!isDestroyed())render();});});return null;}
  private int[] wearableModels(){java.util.ArrayList<Integer> out=new java.util.ArrayList<>();for(String part:status.split(" \\| "))if(part.startsWith("Equipment ")){String[] slots=part.substring(10).split(",");for(String slot:slots){String[] v=slot.split(":");try{if(v.length==2&&Integer.parseInt(v[0])>=0&&Integer.parseInt(v[1])>0)for(int m:itemInfo(Integer.parseInt(v[0])).wearable[0])if(m>=0&&m!=65535)out.add(m);}catch(NumberFormatException ignored){}}}int[] result=new int[out.size()];for(int i=0;i<result.length;i++)result[i]=out.get(i);return result;}
- private String[] menuLabels;private int[] menuOps;private int menuX,menuY,menuSlot,menuId;private boolean menuGear;private String menuTitle;private long menuContact;private boolean menuContactIgnore;
+ private String[] menuLabels;private int[] menuOps;private int menuX,menuY,menuSlot,menuId;private boolean menuGear;private String menuTitle;private java.util.List<Runnable> worldMenuCommands;private long menuContact;private boolean menuContactIgnore;
 
- private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;menuLabels=null;if(x>=menuX&&x<menuX+mobileHud.menuWidth(labels)&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){int op=menuOps[row];if(op==-10||op==-11){if(inWorld()&&!worldBlocked()&&!dialogueOpen()){if(op==-10)contactField(menuContact,false);else contactAction.set(new ContactAction(menuContactIgnore?59:215,menuContact,""));}}else if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
+ private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;java.util.List<Runnable> commands=worldMenuCommands;worldMenuCommands=null;menuLabels=null;if(x>=menuX&&x<menuX+mobileHud.menuWidth(labels)&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){if(commands!=null){if(row<commands.size()&&inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(row).run();render();return;}int op=menuOps[row];if(op==-10||op==-11){if(inWorld()&&!worldBlocked()&&!dialogueOpen()){if(op==-10)contactField(menuContact,false);else contactAction.set(new ContactAction(menuContactIgnore?59:215,menuContact,""));}}else if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){new AlertDialog.Builder(this).setTitle(itemInfo(menuId).name).setMessage(itemInfo(menuId).description).setPositiveButton("Close",null).show();}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
  private WorldState.Actor actor;
  private int[][] appearanceGear(PlayerAppearance appearance){
  if(appearance==null)return new int[0][];
@@ -292,7 +292,7 @@ public class MainActivity extends Activity {
  for(OriginalScene.Target target:scene.objectsAt(tile,usingItem))candidates.add(target);
  runOnUiThread(()->{
  if(isDestroyed()||stop!=session||!inWorld()||worldBlocked()||overhead||renderedPlane!=p)return;
- if(button==2)showWorldMenu(candidates,tile,x,y);
+ if(button==2)showWorldMenu(candidates,tile,x,y,sx,sy);
  else if(selectedItemSlot>=0){
      for(OriginalScene.Target target:candidates)if(target.kind==LiveWorld.OBJECT){
          useSelectedOn(target);break;
@@ -343,7 +343,7 @@ public class MainActivity extends Activity {
  worldAction.set(new WorldAction(opcode,target.id,target.x,target.y,target.plane,selectedSpell));
  if(opcode==131||opcode==249||opcode==181||opcode==35)selectedSpell=0;
  }
- private void showWorldMenu(java.util.List<OriginalScene.Target> targets,int[] tile,int x,int y){
+ private void showWorldMenu(java.util.List<OriginalScene.Target> targets,int[] tile,int x,int y,int sx,int sy){
  java.util.List<String> labels=new java.util.ArrayList<>();
  java.util.List<Runnable> commands=new java.util.ArrayList<>();
  java.util.Set<String> keys=new java.util.HashSet<>();
@@ -366,9 +366,13 @@ public class MainActivity extends Activity {
      break;
  }
  if(tile!=null){labels.add("Walk here");commands.add(()->setDestination(tile,x,y));}
- if(!labels.isEmpty())new AlertDialog.Builder(this).setTitle("World actions")
-     .setItems(labels.toArray(new String[0]),(dialog,index)->commands.get(index).run())
-     .setNegativeButton("Cancel",null).show();
+ if(labels.isEmpty())return;
+ if(MobileHud.MENU_HEADER+(labels.size()+1)*MobileHud.MENU_ROW>GameSurface.WORLD_HEIGHT){
+     new AlertDialog.Builder(this).setTitle("World actions").setItems(labels.toArray(new String[0]),(dialog,index)->{if(inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(index).run();}).setNegativeButton("Cancel",null).show();return;
+ }
+ labels.add("Cancel");worldMenuCommands=commands;menuLabels=labels.toArray(new String[0]);menuTitle="World actions";
+ menuX=Math.max(0,Math.min(sx,765-mobileHud.menuWidth(menuLabels)));
+ menuY=Math.max(0,Math.min(sy,GameSurface.WORLD_HEIGHT-MobileHud.MENU_HEADER-menuLabels.length*MobileHud.MENU_ROW));render();
  }
 
  private void useSelectedOn(OriginalScene.Target target){
