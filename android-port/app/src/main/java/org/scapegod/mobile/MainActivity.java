@@ -669,6 +669,23 @@ public class MainActivity extends Activity {
 
  private void showMusic(){
      int song=actor==null||actor.widgets==null?-1:actor.widgets.music;
+     if(actor!=null&&actor.widgets!=null){
+         int root=actor.widgets.sidebars.getOrDefault(13,-1);
+         java.util.ArrayList<String> tracks=new java.util.ArrayList<>();
+         for(OriginalInterface.Positioned node:OriginalInterface.layout(root,actor.widgets.offsets,actor.widgets.verticalOffsets)){
+             OriginalInterface w=node.widget;
+             if(w.type!=4)continue;
+             String label=w.disabledText;
+             if(actor.world!=null)label=actor.world.labels.getOrDefault(w.id,label);
+             label=w.resolveText(label,this::setting,actor);
+             if(label!=null&&!label.trim().isEmpty())tracks.add(label.replaceAll("@[a-zA-Z0-9]{3}@",""));
+         }
+         if(!tracks.isEmpty()){
+             new AlertDialog.Builder(this).setTitle("Music").setItems(tracks.toArray(new String[0]),null)
+                 .setPositiveButton("Audio settings",(dialog,which)->showSettings()).setNegativeButton("Close",null).show();
+             return;
+         }
+     }
      new AlertDialog.Builder(this).setTitle("Music")
              .setMessage(song<0?"No zone track is playing.":"Zone track "+song)
              .setPositiveButton("Audio settings",(dialog,which)->showSettings()).setNegativeButton("Close",null).show();
