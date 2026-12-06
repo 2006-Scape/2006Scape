@@ -146,6 +146,7 @@ final class OriginalScene {
     static final class Target {
         final int kind,id,x,y,plane,screenX,screenY,depth,damage,hp,maxHp,hitAge;
         final String name;
+        String description;
         int prayerIcon=-1,skullIcon=-1,hitType,combatLevel=-1;
         String overheadText="";
         int overheadColor,overheadEffect,overheadAge,speechX,speechY,headX,headY,hitX,hitY;
@@ -1122,7 +1123,7 @@ final class OriginalScene {
         int[] hit=state.modelHeight>0?project(x,y,groundHeight(x,y,plane)-state.modelHeight/2,viewportWidth,viewportHeight):null;
         target.headX=head==null?target.screenX:head[0];target.headY=head==null?target.screenY:head[1];
         target.hitX=hit==null?target.screenX:hit[0];target.hitY=hit==null?target.screenY:hit[1];
-        if(entity.kind==LiveWorld.NPC){EntityDef def=EntityDef.forID(entity.id);if(def!=null&&def.childrenIDs!=null)def=def.method161();if(def!=null){target.prayerIcon=def.anInt75;target.combatLevel=def.combatLevel;}}
+        if(entity.kind==LiveWorld.NPC){EntityDef def=EntityDef.forID(entity.id);if(def!=null&&def.childrenIDs!=null)def=def.method161();if(def!=null){target.prayerIcon=def.anInt75;target.combatLevel=def.combatLevel;target.description=def.description==null?null:new String(def.description,java.nio.charset.StandardCharsets.ISO_8859_1);}}
         target.speechX=speechPoint==null?target.screenX:speechPoint[0];target.speechY=speechPoint==null?target.screenY-54:speechPoint[1];
         if(tick-state.overheadStart<(entity.kind==LiveWorld.NPC?100:150)){target.overheadText=entity.overheadText;target.overheadColor=entity.overheadColor;target.overheadEffect=entity.overheadEffect;target.overheadAge=Math.max(0,tick-state.overheadStart);}
         if(entity.appearance!=null){
@@ -1172,9 +1173,12 @@ final class OriginalScene {
         int id=uid>>14&32767;
         ObjectDef def=ObjectDef.forID(id);
         if(def.childrenIDs!=null)def=def.method580();
-        if(def!=null&&(def.actions!=null||(usingItem&&def.name!=null&&!def.name.equals("null"))))
-            found.add(new Target(LiveWorld.OBJECT,id,x,y,plane,new int[3],def.name,
-                    def.actions==null?new String[0]:def.actions.clone(),0,0,0,999));
+        if(def!=null&&def.name!=null&&!def.name.equals("null")){
+            Target target=new Target(LiveWorld.OBJECT,id,x,y,plane,new int[3],def.name,
+                    def.actions==null?new String[0]:def.actions.clone(),0,0,0,999);
+            target.description=def.description==null?null:new String(def.description,java.nio.charset.StandardCharsets.ISO_8859_1);
+            found.add(target);
+        }
     }
 
     int[] minimap(int x,int y,int plane,int radius) {
