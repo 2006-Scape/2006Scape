@@ -19,6 +19,25 @@ final class MobileHud {
     private StreamLoader chatArchive;
     private Bitmap chatBackground;
     private final OriginalScrollbar chatScrollbar=new OriginalScrollbar();
+    private int chatOffset;
+    void resetChatScroll(){chatOffset=0;}
+    boolean scrollChat(float x,float y,float delta,int count,boolean tap){
+        HudLayout.Box box=HudLayout.CHAT;
+        float px=(x-box.x)*479/box.width,py=(y-box.y)*96/box.height;
+        if(px<0||px>=479||py<0||py>=77||chatBackground==null)return false;
+        int maximum=Math.max(78,count*14+7),limit=maximum-77;
+        if(tap&&px<463)return false;
+        int position=limit-chatOffset;
+        int thumb=Math.min(45,Math.max(8,45*77/maximum)),track=45-thumb;
+        if(tap){
+            if(py<16)position-=4;
+            else if(py>=61)position+=4;
+            else if(track>0)position=Math.round((py-16-thumb/2f)*limit/track);
+        }else if(px>=463){if(track>0)position-=Math.round(delta*96/box.height*limit/track);}
+        else position+=Math.round(delta*96/box.height);
+        chatOffset=limit-Math.max(0,Math.min(limit,position));return true;
+    }
+
     void setChatMedia(java.util.function.Supplier<StreamLoader> source){chatMedia=source;}
 
     void setCacheFont(CacheFont font){cacheFont=font;}
@@ -292,11 +311,12 @@ final class MobileHud {
             }else if(!sceneError.isEmpty())chatText(canvas,sceneError,4,70,455,12,0xff000000);
             else{
                 Iterator<String> entries=messages.descendingIterator();
-                for(int i=0;i<5&&entries.hasNext();i++)originalChatLine(canvas,entries.next(),70-i*14,archive);
+                chatOffset=Math.max(0,Math.min(Math.max(78,messages.size()*14+7)-77,chatOffset));
+                for(int i=0;entries.hasNext();i++){String line=entries.next();int baseline=70-i*14+chatOffset;if(baseline>0&&baseline<110)originalChatLine(canvas,line,baseline,archive);}
             }
             canvas.restore();
             int maximum=Math.max(78,messages.size()*14+7);
-            chatScrollbar.draw(canvas,archive,463,0,77,maximum,maximum-77);
+            chatScrollbar.draw(canvas,archive,463,0,77,maximum,maximum-77-chatOffset);
             paint.setColor(0xff000000);canvas.drawLine(0,77,479,77,paint);
             chatText(canvas,dialogue.length>0?"Click to continue":"Click to open chat",4,90,455,12,0xff000080);
             canvas.restore();
