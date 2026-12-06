@@ -244,7 +244,7 @@ static void unpack(StreamLoader streamLoader) {
         if(slotBitmaps[slot]==null)slotBitmaps[slot]=decodeSprite(media,slotSprites[slot]);
         return slotBitmaps[slot];
     }
-    private static android.graphics.Bitmap decodeSprite(StreamLoader media,String ref){
+    static android.graphics.Bitmap decodeSprite(StreamLoader media,String ref){
         if(ref==null||ref.isEmpty()||media==null)return null;
         int comma=ref.lastIndexOf(',');
         if(comma<1)return null;
@@ -336,6 +336,18 @@ static void unpack(StreamLoader streamLoader) {
         final OriginalInterface widget;
         final int x,y;
         Positioned(OriginalInterface widget,int x,int y){this.widget=widget;this.x=x;this.y=y;}
+    }
+    static java.util.List<Positioned> scrollContainers(int root,java.util.Map<Integer,Integer> horizontal,java.util.Map<Integer,Integer> vertical){
+        java.util.List<Positioned> result=new java.util.ArrayList<>();
+        scrollContainers(root,0,0,result,new java.util.HashSet<Integer>(),horizontal,vertical);
+        return result;
+    }
+    private static void scrollContainers(int id,int x,int y,java.util.List<Positioned> result,java.util.Set<Integer> path,java.util.Map<Integer,Integer> horizontal,java.util.Map<Integer,Integer> vertical){
+        if(interfaceCache==null||id<0||id>=interfaceCache.length||interfaceCache[id]==null||!path.add(id))return;
+        OriginalInterface w=interfaceCache[id];x+=horizontal.getOrDefault(id,0);y+=vertical.getOrDefault(id,0);
+        if(w.type==0&&w.scrollMax>w.height)result.add(new Positioned(w,x,y));
+        if(w.children!=null)for(int i=0;i<w.children.length;i++)scrollContainers(w.children[i],x+w.childX[i],y+w.childY[i],result,path,horizontal,vertical);
+        path.remove(id);
     }
     static java.util.List<Positioned> layout(int root,java.util.Map<Integer,Integer> horizontal,java.util.Map<Integer,Integer> vertical){
         java.util.List<Positioned> result=new java.util.ArrayList<>();
