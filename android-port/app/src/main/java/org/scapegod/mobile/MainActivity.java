@@ -148,7 +148,18 @@ public class MainActivity extends Activity {
  private String movementNotice="Ready";
  private int interfaceId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("UI (-?\\d+)$").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-2;}
  private void cancelWalk(String reason){destination=null;walk.set(null);stepRetries=0;previousStepX=-1;previousStepY=-1;movementNotice=reason;}
- private void reconcileMovement(){if(!status.startsWith("WORLD:"))return;if(worldBlocked())cancelWalk(interfaceId()==3559?"Character creation": "Interface open");else if(destination==null&&(movementNotice.equals("Character creation")||movementNotice.equals("Interface open")))movementNotice="Ready";}
+ private int syncX=-1,syncY=-1,syncPlane=-1,sceneGeneration;
+ private void reconcileMovement(){if(!status.startsWith("WORLD:"))return;
+ java.util.regex.Matcher position=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);
+ if(position.find()){
+     int x=Integer.parseInt(position.group(1)),y=Integer.parseInt(position.group(2)),plane=Integer.parseInt(position.group(3));
+     if(syncPlane>=0&&(plane!=syncPlane||Math.abs(x-syncX)>2||Math.abs(y-syncY)>2)){
+         cancelWalk("Ready");worldAction.set(null);selectedSpell=0;selectedItemSlot=-1;selectedItemId=-1;
+         menuLabels=null;worldMenuCommands=null;sceneTargets=java.util.Collections.emptyList();sceneGeneration++;
+         lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;map=null;minimap=null;
+     }
+     syncX=x;syncY=y;syncPlane=plane;
+ }if(worldBlocked())cancelWalk(interfaceId()==3559?"Character creation": "Interface open");else if(destination==null&&(movementNotice.equals("Character creation")||movementNotice.equals("Interface open")))movementNotice="Ready";}
 
  private int previousStepX=-1,previousStepY=-1,stepRetries;
  private void advanceWalk(){if(destination==null||!checking||!status.startsWith("WORLD:")||worldBlocked())return; java.util.regex.Matcher m=java.util.regex.Pattern.compile("Player (\\d+),(\\d+) \\| Plane ([0-3])").matcher(status);if(!m.find())return;int x=Integer.parseInt(m.group(1)),y=Integer.parseInt(m.group(2)),p=Integer.parseInt(m.group(3));if(p!=destination[2]||(x==destination[0]&&y==destination[1])){cancelWalk("Ready");return;}long now=android.os.SystemClock.elapsedRealtime();if(now-lastStep<600||walk.get()!=null)return;if(x==previousStepX&&y==previousStepY){if(++stepRetries>=3){cancelWalk("Path blocked - tap another tile");return;}}else{stepRetries=0;previousStepX=x;previousStepY=y;}lastStep=now;walk.set(new int[]{x+Integer.signum(destination[0]-x),y+Integer.signum(destination[1]-y),p});}
@@ -1476,7 +1487,7 @@ public class MainActivity extends Activity {
  }
  private void checkServer(String host,int port,String username,String password){checking=true;status="Checking server connection (may take 90 seconds)...";render();
  questScroll.clear();panels.reset();audio.resetSession();panelAction.set(null);contactAction.set(null);lastXpRevision=0;xpUntil=0;flashAcknowledged=-1;selectedItemSlot=-1;
- cancelWalk("Ready");lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;actor=null;chatHistory.clear();mobileHud.resetChatScroll();lastNotice="";walk.set(null);action.set(null);worldAction.set(null);rendering.execute(()->scene=null);sceneTargets=java.util.Collections.emptyList();stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
+ cancelWalk("Ready");syncX=-1;syncY=-1;syncPlane=-1;sceneGeneration++;lastPoseX=-1;lastPoseY=-1;lastPosePlane=-1;actor=null;chatHistory.clear();mobileHud.resetChatScroll();lastNotice="";walk.set(null);action.set(null);worldAction.set(null);rendering.execute(()->scene=null);sceneTargets=java.util.Collections.emptyList();stop=new java.util.concurrent.atomic.AtomicBoolean();final java.util.concurrent.atomic.AtomicBoolean token=stop;
  new Thread(()->{try{AccountLogin.session(host,username,password,(message,pose)->runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&stop==token){status=message;actor=pose;mobileHud.setChatContacts(actor==null?null:actor.widgets,username);sessionUi();captureChat();reconcileMovement();advanceWalk();refreshMap();render();}}),token,walk,action,worldAction,panelAction,contactAction,audio);}catch(Exception e){runOnUiThread(()->{if(isFinishing()||isDestroyed()||stop!=token)return;status="Session failed: "+e.getClass().getSimpleName();render();});}finally{runOnUiThread(()->{if(isFinishing()||isDestroyed()||stop!=token)return;checking=false;walk.set(null);action.set(null);worldAction.set(null);panelAction.set(null);contactAction.set(null);destination=null;panels.reset();audio.resetSession();if(token.get()&&!status.startsWith("Packet error")&&!status.startsWith("Server closed")&&!status.startsWith("Connection lost"))status="Session disconnected";if(!isFinishing())render();});}}).start();}
  @Override protected void onResume(){super.onResume();foreground=true;if(audio!=null)audio.foreground(true);if(view!=null)refreshMap();}
  @Override protected void onPause(){foreground=false;if(audio!=null)audio.foreground(false);super.onPause();}
@@ -1504,6 +1515,7 @@ public class MainActivity extends Activity {
  if(width<2||height<2)return;
  mapLoading=true;
  final java.util.concurrent.atomic.AtomicBoolean session=stop;
+ final int generation=sceneGeneration;
  rendering.execute(()->{
  Bitmap next=null,mini=null;
  java.util.List<OriginalScene.Target> targets=java.util.Collections.emptyList();
@@ -1530,7 +1542,7 @@ public class MainActivity extends Activity {
  final java.util.List<OriginalScene.Target> resultTargets=targets;
  runOnUiThread(()->{
  mapLoading=false;
- if(isDestroyed()||stop!=session||!checking){
+ if(isDestroyed()||stop!=session||!checking||generation!=sceneGeneration){
  if(result!=null)result.recycle();
  if(small!=null)small.recycle();
  if(!isDestroyed())refreshMap();
