@@ -66,7 +66,7 @@ final class ServerPanels {
     }
 
     private void open(){
-        if((panel==ServerUi.BANK||panel==ServerUi.SHOP)&&OriginalInterface.interfaceCache!=null){
+        if((panel==ServerUi.BANK||panel==ServerUi.SHOP||panel==ServerUi.TRADE)&&OriginalInterface.interfaceCache!=null){
             bankContent=new android.widget.LinearLayout(activity);bankContent.setOrientation(1);
             android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(bankContent);
             dialog=new AlertDialog.Builder(activity).setTitle(title()).setView(scroll).setNegativeButton("Close",(w,i)->close.run()).setOnCancelListener(w->close.run()).create();
@@ -188,9 +188,10 @@ final class ServerPanels {
     }
 
     private void bankRows(){
-        boolean shop=panel==ServerUi.SHOP;
-        int[] widgets=shop?new int[]{ServerUi.SHOP_ITEMS,ServerUi.SHOP_PACK}:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK};
+        boolean shop=panel==ServerUi.SHOP,trade=panel==ServerUi.TRADE;
+        int[] widgets=trade?new int[]{ServerUi.TRADE_OFFER,ServerUi.TRADE_OTHER,ServerUi.TRADE_PACK}:shop?new int[]{ServerUi.SHOP_ITEMS,ServerUi.SHOP_PACK}:new int[]{ServerUi.BANK_ITEMS,ServerUi.BANK_PACK};
         StringBuilder signature=new StringBuilder();
+        if(trade)signature.append(text(3417,"Trading")).append('|').append(text(3431,""));
         for(int widget:widgets)for(ServerUi.Stack item:snapshot.items(widget))signature.append(item==null?"-":item.id+":"+item.quantity).append(';');
         if(signature.toString().equals(bankSignature))return;
         bankSignature=signature.toString();bankContent.removeAllViews();
@@ -215,9 +216,13 @@ final class ServerPanels {
             if(drawn)bankContent.setBackground(new android.graphics.drawable.BitmapDrawable(activity.getResources(),background));
         }
 
+        if(trade){
+            android.widget.TextView status=new android.widget.TextView(activity);
+            status.setText(text(3417,"Trading")+"\n"+text(3431,""));bankContent.addView(status);
+        }
         for(int widget:widgets){
             android.widget.TextView heading=new android.widget.TextView(activity);
-            heading.setText(widget==ServerUi.SHOP_ITEMS?"Stock":widget==ServerUi.BANK_ITEMS?"Bank":"Inventory");bankContent.addView(heading);
+            heading.setText(widget==ServerUi.TRADE_OFFER?"Your offer":widget==ServerUi.TRADE_OTHER?"Other player’s offer":widget==ServerUi.SHOP_ITEMS?"Stock":widget==ServerUi.BANK_ITEMS?"Bank":"Inventory");bankContent.addView(heading);
             OriginalInterface[] cache=OriginalInterface.interfaceCache;
             OriginalInterface def=widget<cache.length?cache[widget]:null;
             int columns=def!=null&&def.width>0?def.width:4;
@@ -259,9 +264,12 @@ final class ServerPanels {
                     amount.setText(item.quantity<100000?Integer.toString(item.quantity):item.quantity<10000000?item.quantity/1000+"K":item.quantity/1000000+"M");
                     cell.addView(amount);
                 }
-                cell.setContentDescription(itemName.apply(item.id));cell.setOnClickListener(v->itemMenu(widget,slot,item));
+                cell.setContentDescription(itemName.apply(item.id));if(widget!=ServerUi.TRADE_OTHER)cell.setOnClickListener(v->itemMenu(widget,slot,item));
             }
             bankContent.addView(grid);
+        }
+        if(trade){
+            android.widget.Button accept=new android.widget.Button(activity);accept.setText("Accept offer");accept.setOnClickListener(v->send.accept(PanelAction.button(panel,13092)));bankContent.addView(accept);return;
         }
         if(shop)return;
         android.widget.Switch insert=new android.widget.Switch(activity);
