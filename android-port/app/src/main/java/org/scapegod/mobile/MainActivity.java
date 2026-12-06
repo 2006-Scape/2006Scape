@@ -443,6 +443,40 @@ public class MainActivity extends Activity {
  }
 
  private void equipmentBonuses(){
+     if(scene!=null&&actor!=null&&actor.widgets!=null&&actor.world!=null){
+         java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(ServerUi.EQUIPMENT_STATS,actor.widgets.offsets,actor.widgets.verticalOffsets);
+         if(!nodes.isEmpty()){
+             Bitmap panel=Bitmap.createBitmap(512,334,Bitmap.Config.ARGB_8888);
+             Canvas canvas=new Canvas(panel);
+             Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+             for(OriginalInterface.Positioned node:nodes){
+                 OriginalInterface w=node.widget;
+                 boolean selected=w.selected(this::setting,actor);
+                 if(w.type==5){
+                     Bitmap sprite=w.cachedSprite(scene.interfaceMedia(),selected);
+                     if(sprite!=null){paint.setColor(Color.WHITE);canvas.drawBitmap(sprite,node.x,node.y,paint);}
+                 }else if(w.type==3){
+                     paint.setColor(0xff000000|(selected?w.anInt219:w.textColor));
+                     paint.setStyle(w.aBoolean227?Paint.Style.FILL:Paint.Style.STROKE);
+                     canvas.drawRect(node.x,node.y,node.x+w.width,node.y+w.height,paint);
+                     paint.setStyle(Paint.Style.FILL);
+                 }else if(w.type==4){
+                     String line=actor.world.labels.getOrDefault(w.id,selected&&w.enabledText!=null&&!w.enabledText.isEmpty()?w.enabledText:w.disabledText);
+                     if(line==null)continue;
+                     paint.setColor(0xff000000|(selected?w.anInt219:w.textColor));
+                     paint.setTextSize(12);paint.setTextAlign(w.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);
+                     int y=node.y+12;
+                     for(String part:line.replace("\\n","\n").split("\n")){
+                         canvas.drawText(part.replaceAll("@[a-zA-Z0-9]{3}@",""),node.x+(w.aBoolean223?w.width/2f:0),y,paint);y+=13;
+                     }
+                 }
+             }
+             ImageView view=new ImageView(this);view.setImageBitmap(panel);view.setAdjustViewBounds(true);
+             new AlertDialog.Builder(this).setTitle("Equipment bonuses").setView(view)
+                 .setPositiveButton("Close",null).show();
+             return;
+         }
+     }
      java.util.List<String> bonuses=new java.util.ArrayList<>();
      if(actor!=null&&actor.world!=null&&actor.widgets!=null){
          for(OriginalInterface.Positioned node:OriginalInterface.layout(ServerUi.EQUIPMENT_STATS,actor.widgets.offsets,actor.widgets.verticalOffsets)){
