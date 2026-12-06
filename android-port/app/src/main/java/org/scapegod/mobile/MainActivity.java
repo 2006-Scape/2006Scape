@@ -711,7 +711,17 @@ public class MainActivity extends Activity {
      if(scene!=null&&actor!=null&&actor.widgets!=null&&actor.world!=null){
          java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(ServerUi.EQUIPMENT_STATS,actor.widgets.offsets,actor.widgets.verticalOffsets);
          if(!nodes.isEmpty()){
-             Bitmap panel=Bitmap.createBitmap(512,334,Bitmap.Config.ARGB_8888);
+             int panelWidth=512,panelHeight=334;
+             for(OriginalInterface.Positioned node:nodes){
+                 OriginalInterface w=node.widget;
+                 panelWidth=Math.max(panelWidth,node.x+Math.max(0,w.width));
+                 panelHeight=Math.max(panelHeight,node.y+Math.max(0,w.height));
+                 if(w.type==4){
+                     String line=actor.world.labels.getOrDefault(w.id,w.disabledText);
+                     if(line!=null)panelHeight=Math.max(panelHeight,node.y+13*line.replace("\\n","\n").split("\n").length+4);
+                 }
+             }
+             Bitmap panel=Bitmap.createBitmap(panelWidth,panelHeight,Bitmap.Config.ARGB_8888);
              Canvas canvas=new Canvas(panel);
              Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
              for(OriginalInterface.Positioned node:nodes){
@@ -740,7 +750,8 @@ public class MainActivity extends Activity {
                  }
              }
              ImageView view=new ImageView(this);view.setImageBitmap(panel);view.setAdjustViewBounds(true);
-             AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Equipment bonuses").setView(view)
+             ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(view,new ScrollView.LayoutParams(-1,-2));
+             AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Equipment bonuses").setView(scroll)
                  .setPositiveButton("Close",null).show();
              final Bitmap background=panel;
              final OriginalScene previewScene=scene;
