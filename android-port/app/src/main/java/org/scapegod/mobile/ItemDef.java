@@ -7,6 +7,7 @@ package org.scapegod.mobile;
 public final class ItemDef {
 
 	public static void nullLoader() {
+        inventorySpriteCache.clear();
 		mruNodes2 = null;
 		mruNodes1 = null;
 		streamIndices = null;
@@ -35,6 +36,7 @@ public final class ItemDef {
 	}
 
 	public static void unpackConfig(StreamLoader streamLoader) {
+        inventorySpriteCache.clear();
 		stream = new Stream(streamLoader.getDataForName("obj.dat"));
 		Stream stream = new Stream(streamLoader.getDataForName("obj.idx"));
 		totalItems = stream.readUnsignedWord();
@@ -2054,10 +2056,22 @@ public final class ItemDef {
 		stackable = true;
 	}
 
+    private static final java.util.LinkedHashMap<Long, int[]> inventorySpriteCache =
+        new java.util.LinkedHashMap<Long, int[]>(100, 0.75f, true) {
+            @Override protected boolean removeEldestEntry(java.util.Map.Entry<Long, int[]> eldest) {
+                return size() > 100;
+            }
+        };
+
     int[] inventoryPixels(int quantity,int outline){
         ItemDef def=this;
         if(stackIDs!=null&&quantity>1){int variant=-1;for(int i=0;i<10;i++)if(stackAmounts[i]!=0&&quantity>=stackAmounts[i])variant=stackIDs[i];if(variant!=-1)def=forID(variant);}
+        final long spriteKey = ((long) def.id << 32) | (outline & 0xffffffffL);
+        int[] cached = inventorySpriteCache.get(spriteKey);
+        if (cached != null) return cached.clone();
         Model model=def.method201(1);if(model==null)return null;
+        // Capture the note link before forID can reuse a definition slot.
+        final int noteItem = def.certTemplateID != -1 ? def.certID : -1;
         int[] image=new int[1024];
         // Preserve the scene raster target and clipping while projecting an item.
         final int[] previousPixels = DrawingArea.pixels, previousOffsets = Texture.lineOffsets;
@@ -2071,12 +2085,20 @@ public final class ItemDef {
         final boolean previousClip = Texture.aBoolean1462, previousGouraud = Texture.aBoolean1464;
         try {
         DrawingArea.initDrawingArea(32,32,image);Texture.method364();Texture.aBoolean1464=false;
-        int zoom=def.modelZoom;if(outline>0)zoom=(int)(zoom*1.04D);
+        int zoom=def.modelZoom;if(outline==-1)zoom=(int)(zoom*1.5D);else if(outline>0)zoom=(int)(zoom*1.04D);
         int y=Texture.anIntArray1470[def.modelRotation1]*zoom>>16,z=Texture.anIntArray1471[def.modelRotation1]*zoom>>16;
         model.method482(def.modelRotation2,def.anInt204,def.modelRotation1,def.modelOffset1,y+model.modelHeight/2+def.modelOffset2,z+def.modelOffset2);
         for(int x=31;x>=0;x--)for(int row=31;row>=0;row--){int p=x+row*32;if(image[p]==0&&((x>0&&image[p-1]>1)||(row>0&&image[p-32]>1)||(x<31&&image[p+1]>1)||(row<31&&image[p+32]>1)))image[p]=1;}
-        for(int x=31;x>=0;x--)for(int row=31;row>=0;row--){int p=x+row*32;if(image[p]!=0)continue;if(outline>0){if((x>0&&image[p-1]==1)||(row>0&&image[p-32]==1)||(x<31&&image[p+1]==1)||(row<31&&image[p+32]==1))image[p]=outline;}else if(x>0&&row>0&&image[p-33]>0)image[p]=0x302020;}
+        for(int x=31;x>=0;x--)for(int row=31;row>=0;row--){int p=x+row*32;if(image[p]!=0)continue;if(outline>0){if((x>0&&image[p-1]==1)||(row>0&&image[p-32]==1)||(x<31&&image[p+1]==1)||(row<31&&image[p+32]==1))image[p]=outline;}else if(outline==0&&x>0&&row>0&&image[p-33]>0)image[p]=0x302020;}
         for(int i=0;i<image.length;i++)if(image[i]!=0)image[i]|=0xff000000;
+        if (noteItem >= 0) {
+            if (noteItem == def.id) return null;
+            int[] overlay = forID(noteItem).inventoryPixels(10, -1);
+            if (overlay == null) return null;
+            for (int i = 0; i < image.length; i++)
+                if (overlay[i] != 0) image[i] = overlay[i];
+        }
+        inventorySpriteCache.put(spriteKey, image.clone());
         return image;
         } finally {
             DrawingArea.pixels = previousPixels;
