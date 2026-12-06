@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
 
  private int chatId(){java.util.regex.Matcher m=java.util.regex.Pattern.compile("Chat (-?\\d+)").matcher(status);return m.find()?Integer.parseInt(m.group(1)):-1;}
  private String[] chatLines(){String[] fields=status.split(" \\| ",-1);for(int i=0;i+1<fields.length;i++)if(fields[i].startsWith("Chat "))return fields[i+1].split("~",-1);return new String[0];}
- private boolean worldBlocked(){return interfaceId()!=-1||DialogueProtocol.blocksWorld(chatId());}
+ private boolean worldBlocked(){return (interfaceId()!=-1&&interfaceId()!=5596)||DialogueProtocol.blocksWorld(chatId());}
  private boolean dialogueOpen(){return DialogueProtocol.isDialogue(chatId());}
  private int portraitNpc(){
      if(actor==null||actor.widgets==null)return -1;
@@ -919,16 +919,17 @@ public class MainActivity extends Activity {
          instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudOptions());
  // Castle Wars uses server-owned walkable interfaces, not a blocking dialog.
  if(actor!=null&&actor.widgets!=null&&actor.world!=null){
-     int overlay=actor.widgets.walkable;
-     int[] ids=overlay==6673?new int[]{6570,6572,6664}:overlay==11146?new int[]{11147,11148,11155}:null;
+     int overlay=interfaceId()==5596?5596:actor.widgets.walkable;
+     int[] ids=overlay==6673?new int[]{6570,6572,6664}:overlay==11146?new int[]{11147,11148,11155}:overlay==5596?new int[]{11935,11937,11938}:null;
      if(ids!=null){
          p.setColor(0xe6221b12);c.drawRoundRect(12,52,280,143,7,7,p);
          p.setTextAlign(Paint.Align.LEFT);p.setTypeface(Typeface.DEFAULT_BOLD);
          p.setTextSize(15);p.setColor(0xffefca76);
-         c.drawText(overlay==6673?"Castle Wars - Waiting room":"Castle Wars - Match",22,72,p);
+         c.drawText(overlay==6673?"Castle Wars - Waiting room":overlay==5596?"Fishing Trawler":"Castle Wars - Match",22,72,p);
          p.setTypeface(Typeface.DEFAULT);p.setTextSize(12);p.setColor(0xfff5ead4);
          for(int i=0;i<ids.length;i++){
              String line=actor.world.labels.getOrDefault(ids[i],"");
+             if(overlay==5596)line=new String[]{"Net: ","Fish caught: ","Time: "}[i]+line.replaceAll("@[a-zA-Z0-9]{3}@","");
              c.drawText(line,22,91+i*19,p);
          }
      }
