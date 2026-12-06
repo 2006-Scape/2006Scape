@@ -48,7 +48,8 @@ public final class WebSocketServiceChannelInitializer extends ChannelInitializer
                     ctx.fireChannelRead(request.retain());
                     return;
                 }
-                boolean root = "/".equals(request.uri()) || "/health".equals(request.uri());
+                String path = new QueryStringDecoder(request.uri()).path();
+                boolean root = path.isEmpty() || "/".equals(path) || "/health".equals(path);
                 boolean get = HttpMethod.GET.equals(request.method()) || HttpMethod.HEAD.equals(request.method());
                 HttpResponseStatus status = !get ? HttpResponseStatus.METHOD_NOT_ALLOWED : root ? HttpResponseStatus.OK : HttpResponseStatus.NOT_FOUND;
                 byte[] body = (root && get ? "Scapegod server online. Connect using the Scapegod game client." : status.toString()).getBytes(StandardCharsets.UTF_8);
