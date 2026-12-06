@@ -28,6 +28,7 @@ final class LiveWorld {
         Entity copy() {
             Entity copy = new Entity(kind, index);
             copy.id=id; copy.x=x; copy.y=y; copy.direction=direction; copy.motion=motion;
+            copy.repeatResetElapsed=repeatResetElapsed; copy.repeatRevision=repeatRevision;
             copy.animation=animation; copy.delay=delay; copy.revision=revision; copy.appearance=appearance;
             copy.hitType=hitType;copy.target=target;copy.overheadText=overheadText;copy.overheadRevision=overheadRevision;
             copy.damage=damage; copy.hp=hp; copy.maxHp=maxHp; copy.hitRevision=hitRevision;
@@ -43,6 +44,7 @@ final class LiveWorld {
         }
 
         private long sequenceReceived;
+        int repeatResetElapsed = -1, repeatRevision;
         void sequence(int id, int delay) {
             int next = id == 65535 ? -1 : id;
             Animation[] sequences = Animation.anims;
@@ -51,13 +53,16 @@ final class LiveWorld {
                     && sequences[animation] != null) {
                 int elapsed = (int)Math.min(Integer.MAX_VALUE,
                         Math.max(0L, (now - sequenceReceived) / 20_000_000L)) - this.delay;
-                boolean active = elapsed < 0 || OriginalScene.actionFrameAt(animation, elapsed) != -1;
+                boolean active = elapsed < 0 || OriginalScene.actionFrameAt(animation, elapsed, repeatResetElapsed) != -1;
                 if (active && next >= 0 && next < sequences.length && sequences[next] != null) {
                     if (next == animation) {
                         int mode = sequences[next].anInt365;
                         if (mode == 0) return;
-                        // Mode 2 requires a separate repeat-counter reset in the renderer.
-                        if (mode == 2) return;
+                        if (mode == 2) {
+                            repeatResetElapsed = Math.max(0, elapsed);
+                            repeatRevision++;
+                            return;
+                        }
                     } else if (sequences[next].anInt359 < sequences[animation].anInt359) {
                         return;
                     }
@@ -66,6 +71,7 @@ final class LiveWorld {
             animation = next;
             this.delay = delay;
             sequenceReceived = now;
+            repeatResetElapsed = -1;
             revision++;
         }
 
