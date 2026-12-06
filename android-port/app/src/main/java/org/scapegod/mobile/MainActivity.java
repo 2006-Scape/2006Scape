@@ -1571,12 +1571,14 @@ public class MainActivity extends Activity {
  if(pose==null||pose.world==null)return image;
  Canvas canvas=new Canvas(image);
  Paint dot=new Paint();
+ int localTeam=OriginalScene.playerTeam(pose.appearance);
  for(LiveWorld.Entity entity:pose.world.entities){
      float px=(entity.x-x+radius)*4+2,py=(y-entity.y+radius)*4+2;
      int type=entity.kind==LiveWorld.NPC?1:2;
      if(entity.kind==LiveWorld.PLAYER&&entity.appearance!=null&&pose.widgets!=null){
          long name=ContactAction.encodeName(entity.appearance.name);
          if(pose.widgets.friends.getOrDefault(name,0)>0)type=3;
+         else if(localTeam!=0&&localTeam==OriginalScene.playerTeam(entity.appearance))type=4;
      }
      drawMapDot(canvas,px,py,type,dot);
  }
@@ -1588,14 +1590,14 @@ public class MainActivity extends Activity {
  return image;
  }
 
- private final Bitmap[] originalMapDots=new Bitmap[4];
+ private final Bitmap[] originalMapDots=new Bitmap[5];
  private void drawMapDot(Canvas canvas,float x,float y,int type,Paint paint){
      if(originalMapDots[type]==null&&scene!=null&&scene.interfaceMedia()!=null)
          originalMapDots[type]=OriginalInterface.decodeSprite(scene.interfaceMedia(),"mapdots,"+type);
      Bitmap sprite=originalMapDots[type];
      if(sprite!=null)canvas.drawBitmap(sprite,x-sprite.getWidth()/2f,y-sprite.getHeight()/2f,null);
      else{
-         paint.setColor(type==0?0xfff17d66:type==1?0xffffce5c:type==3?0xff00ff00:0xfff1f1ef);
+         paint.setColor(type==0?0xfff17d66:type==1?0xffffce5c:type==3?0xff00ff00:type==4?0xff00ffff:0xfff1f1ef);
          canvas.drawCircle(x,y,type==0?1:1.5f,paint);
      }
  }
