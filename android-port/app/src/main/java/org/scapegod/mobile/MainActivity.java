@@ -108,17 +108,35 @@ public class MainActivity extends Activity {
      }
      p.setColor(Color.BLACK);c.drawText("Cancel",275,y+112,p);p.setTextAlign(Paint.Align.LEFT);
  }
- private void composePublicChat(){
-     android.widget.EditText input=new android.widget.EditText(this);
-     input.setSingleLine(true);input.setHint("Enter message");
-     input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
-     AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Public chat").setView(input)
-         .setPositiveButton("Send",(d,w)->{
-             ContactAction message=ContactAction.publicChat(input.getText().toString().trim());
-             if(!message.contents.isEmpty())contactAction.set(message);
-         }).setNegativeButton("Cancel",null).create();
-     dialog.setOnShowListener(d->{input.requestFocus();dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);});
-     dialog.show();
+ private android.widget.EditText chatEditor;
+ private android.widget.PopupWindow chatKeyboard;
+ private void composePublicChat(){beginChatEntry(0,false,true);}
+ private void beginChatEntry(long recipient,boolean ignores,boolean publicChat){
+     if(!inWorld()||worldBlocked()||dialogueOpen())return;
+     if(chatKeyboard!=null)chatKeyboard.dismiss();
+     if(chatCollapsed){chatCollapsed=false;view.collapseChat(false);}
+     android.widget.EditText editor=new android.widget.EditText(this);
+     chatEditor=editor;editor.setSingleLine(true);
+     editor.setTextColor(0xff000080);editor.setBackgroundColor(0xffc6b79a);
+     editor.setHint(publicChat?"Enter message":recipient==0?"Enter player name":"Message "+ContactAction.decodeName(recipient));
+     editor.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(!publicChat&&recipient==0?12:80)});
+     editor.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
+     android.widget.PopupWindow popup=new android.widget.PopupWindow(editor,Math.max(1,view.getWidth()*550/765),Math.round(42*getResources().getDisplayMetrics().density),true);
+     chatKeyboard=popup;popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xffc6b79a));
+     popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
+     popup.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+     popup.setOnDismissListener(()->{if(chatKeyboard==popup){chatKeyboard=null;chatEditor=null;render();}});
+     editor.setOnEditorActionListener((v,id,event)->{
+         if(id!=android.view.inputmethod.EditorInfo.IME_ACTION_SEND&&(event==null||event.getKeyCode()!=android.view.KeyEvent.KEYCODE_ENTER||event.getAction()!=android.view.KeyEvent.ACTION_DOWN))return false;
+         String value=editor.getText().toString().trim();
+         if(!inWorld()||worldBlocked()||dialogueOpen()){popup.dismiss();return true;}
+         if(value.isEmpty()||(!publicChat&&recipient==0&&!value.matches("[A-Za-z0-9 _]{1,12}"))){editor.setError("Enter a valid "+(!publicChat&&recipient==0?"player name":"message"));return true;}
+         contactAction.set(publicChat?ContactAction.publicChat(value):new ContactAction(recipient==0?(ignores?133:188):126,recipient==0?ContactAction.encodeName(value):recipient,value));
+         popup.dismiss();return true;
+     });
+     popup.showAtLocation(view,android.view.Gravity.BOTTOM|android.view.Gravity.LEFT,0,0);
+     editor.requestFocus();editor.post(()->{if(chatKeyboard==popup)((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(editor,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});
+     render();
  }
  private void showChat(){
      new AlertDialog.Builder(this).setTitle("Game messages")
@@ -1069,24 +1087,7 @@ public class MainActivity extends Activity {
      }
  }
 
- private void contactField(long recipient,boolean ignores){
-     EditText field=new EditText(this);field.setSingleLine();
-     field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(recipient==0?12:80)});
-     AlertDialog dialog=new AlertDialog.Builder(this).setTitle(recipient==0?"Player name":"Private message")
-             .setView(field).setNegativeButton("Cancel",null).setPositiveButton("Send",null).create();
-     dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
-         String value=field.getText().toString().trim();
-         if(value.isEmpty()||(recipient==0&&!value.matches("[A-Za-z0-9 _]{1,12}"))){
-             field.setError("Enter "+(recipient==0?"a valid player name":"a message"));return;
-         }
-         if(!inWorld()||worldBlocked()||dialogueOpen()){dialog.dismiss();return;}
-         contactAction.set(new ContactAction(recipient==0?(ignores?133:188):126,
-                 recipient==0?ContactAction.encodeName(value):recipient,value));
-         dialog.dismiss();
-     }));
-     dialog.show();
- }
-
+ private void contactField(long recipient,boolean ignores){beginChatEntry(recipient,ignores,false);}
  private boolean inWorld() {
      return checking && status.startsWith("WORLD:");
  }
@@ -1134,7 +1135,7 @@ public class MainActivity extends Activity {
          }
          if(!dialogueOpen()&&mobileHud.scrollChat(x,y,0,mobileHud.visibleChatCount(chatHistory),true)){render();return;}
          if (dialogueOpen() && interfaceId() == -1) tutorialDialog();
-         else showChat();
+         else composePublicChat();
          return;
      }
      if(button==1&&questScrollTap(x,y))return;
