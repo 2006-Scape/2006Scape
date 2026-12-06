@@ -344,9 +344,16 @@ final class OriginalScene {
         }
         int transform = sequence.anIntArray353[frame];
         Model pose = Model.aModel_1621;
-        pose.method464(avatar, Class36.method532(transform));
-        pose.method470(transform);
+        int movementFrame = useAction && motion != 0 ? frameAt(movement, tick, true) : -1;
+        pose.method464(avatar, Class36.method532(transform) & Class36.method532(movementFrame));
+        if (transform != -1 && movementFrame != -1) {
+            pose.method471(sequence.anIntArray357, movementFrame, transform);
+        } else if (transform != -1) {
+            pose.method470(transform);
+        }
         pose.method466();
+        pose.anIntArrayArray1658 = null;
+        pose.anIntArrayArray1657 = null;
         return pose;
     }
 
@@ -459,9 +466,17 @@ final class OriginalScene {
         int sequence=entity.motion==2?appearance.run:entity.motion==1?appearance.walk:appearance.stand;
         int frame=action==-1?frameAt(sequence,tick-state.motionStart,true):action;
         Model pose=Model.aModel_1621;
-        pose.method464(base,Class36.method532(frame));
-        pose.method470(frame);
+        int movementFrame = action != -1 && entity.motion != 0
+                ? frameAt(sequence,tick-state.motionStart,true) : -1;
+        pose.method464(base,Class36.method532(frame) & Class36.method532(movementFrame));
+        if(frame != -1 && movementFrame != -1) {
+            pose.method471(Animation.anims[entity.animation].anIntArray357,movementFrame,frame);
+        } else if(frame != -1) {
+            pose.method470(frame);
+        }
         pose.method466();
+        pose.anIntArrayArray1658 = null;
+        pose.anIntArrayArray1657 = null;
         return pose;
     }
 
