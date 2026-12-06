@@ -1593,7 +1593,7 @@ public class MainActivity extends Activity {
          MobileHud.Item item=MobileHud.slot(slots,i);if(item==null){Bitmap empty=scene==null?null:w.slotSprite(scene.interfaceMedia(),i);if(empty!=null){p.setColor(Color.WHITE);c.drawBitmap(empty,sx,sy,p);}continue;}
          Bitmap icon=itemIcon(item.id);if(icon!=null){p.setColor(Color.WHITE);c.drawBitmap(icon,null,new android.graphics.Rect(sx,sy,sx+32,sy+32),p);}
          if(hudTab==HudLayout.Tab.INVENTORY&&selectedItemSlot==i&&selectedItemId==item.id){p.setColor(Color.WHITE);p.setStyle(Paint.Style.STROKE);c.drawRect(sx,sy,sx+32,sy+32,p);p.setStyle(Paint.Style.FILL);}
-         if(item.quantity!=1){String amount=item.quantity<100000?Integer.toString(item.quantity):item.quantity<10000000?item.quantity/1000+"K":item.quantity/1000000+"M";p.setTextSize(11);p.setTextAlign(Paint.Align.LEFT);p.setColor(Color.BLACK);c.drawText(amount,sx+1,sy+10,p);p.setColor(0xffffff00);c.drawText(amount,sx,sy+9,p);}
+         if(item.quantity!=1){String amount=item.quantity<100000?Integer.toString(item.quantity):item.quantity<10000000?item.quantity/1000+"K":item.quantity/1000000+"M";p.setTextSize(11);p.setTextAlign(Paint.Align.LEFT);p.setColor(Color.BLACK);c.drawText(amount,sx+1,sy+10,p);p.setColor(item.quantity<100000?0xffffff00:item.quantity<10000000?0xffffffff:0xff00ff80);c.drawText(amount,sx,sy+9,p);}
      }
      c.restore();
  }
