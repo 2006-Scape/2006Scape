@@ -255,6 +255,28 @@ final class MobileHud {
         }
     }
 
+    private void originalChatLine(Canvas canvas,String line,int baseline,StreamLoader archive){
+        int color=0xff000000;
+        if(line.endsWith(":tradereq:")&&line.indexOf(':')>0){line=line.substring(0,line.indexOf(':'))+" wishes to trade with you.";color=0xff800080;}
+        else if(line.endsWith(":duelreq:")&&line.indexOf(':')>0){line=line.substring(0,line.indexOf(':'))+" wishes to duel with you.";color=0xff7e3200;}
+        else if(line.endsWith(":chalreq:")&&line.indexOf(':')>0){int split=line.indexOf(':');line=line.substring(0,split)+" "+line.substring(split+1,line.length()-9);color=0xff7e3200;}
+        if(line.startsWith("From ")&&line.indexOf(':')>5){
+            int split=line.indexOf(':');String sender=line.substring(5,split);
+            int x=4;
+            Bitmap prefix=cacheFont==null?null:cacheFont.draw(1,false,"From ",0xff000000);
+            if(prefix!=null){canvas.drawBitmap(prefix,x,baseline-prefix.getHeight(),null);x+=prefix.getWidth()-3;}
+            else {chatText(canvas,"From ",x,baseline,455,12,0xff000000);x+=28;}
+            if(sender.startsWith("@cr1@")||sender.startsWith("@cr2@")){
+                Bitmap crown=OriginalInterface.decodeSprite(archive,sender.startsWith("@cr1@")?"mod_icons,0":"mod_icons,1");
+                if(crown!=null){canvas.drawBitmap(crown,x,baseline-12,null);x+=14;}
+                sender=sender.substring(5);
+            }
+            Bitmap name=cacheFont==null?null:cacheFont.draw(1,false,sender+": ",0xff000000);
+            if(name!=null){canvas.drawBitmap(name,x,baseline-name.getHeight(),null);x+=name.getWidth()-3;}
+            else {chatText(canvas,sender+": ",x,baseline,455-x,12,0xff000000);x+=sender.length()*6+8;}
+            chatText(canvas,line.substring(split+1).trim(),x,baseline,455-x,12,0xff800000);
+        }else chatText(canvas,line,4,baseline,455,12,color);
+    }
     private void chat(Canvas canvas, ArrayDeque<String> messages, String instruction, String sceneError, String[] dialogue) {
         HudLayout.Box box = HudLayout.CHAT;
         StreamLoader archive=chatMedia==null?null:chatMedia.get();
@@ -268,7 +290,7 @@ final class MobileHud {
             }else if(!sceneError.isEmpty())chatText(canvas,sceneError,4,70,455,12,0xff000000);
             else{
                 Iterator<String> entries=messages.descendingIterator();
-                for(int i=0;i<5&&entries.hasNext();i++)chatText(canvas,entries.next(),4,70-i*14,455,12,0xff000000);
+                for(int i=0;i<5&&entries.hasNext();i++)originalChatLine(canvas,entries.next(),70-i*14,archive);
             }
             canvas.restore();
             int maximum=Math.max(78,messages.size()*14+7);
