@@ -258,6 +258,7 @@ final class OriginalScene {
             Animation.unpackConfig(config);
             SpotAnim.unpackConfig(config);
             SpotAnim.aMRUNodes_415.unlinkAll();
+            OriginalInterface.unpack(archive(index,3));
             minimapArchive=archive(index,4);
             try{destinationFlag=new Background(minimapArchive,"mapmarker",0);}catch(RuntimeException unavailable){destinationFlag=null;}
             destinationPlane=-1;
