@@ -15,6 +15,12 @@ import java.util.Iterator;
 final class MobileHud {
     interface CacheFont {Bitmap draw(int font,boolean shadow,String label,int color);}
     private CacheFont cacheFont;
+    private java.util.function.Supplier<StreamLoader> chatMedia;
+    private StreamLoader chatArchive;
+    private Bitmap chatBackground;
+    private final OriginalScrollbar chatScrollbar=new OriginalScrollbar();
+    void setChatMedia(java.util.function.Supplier<StreamLoader> source){chatMedia=source;}
+
     void setCacheFont(CacheFont font){cacheFont=font;}
     private void chatText(Canvas canvas,String label,float x,float y,float width,float size,int color){
         Bitmap glyphs=cacheFont==null?null:cacheFont.draw(1,false,label,color);
@@ -251,6 +257,26 @@ final class MobileHud {
 
     private void chat(Canvas canvas, ArrayDeque<String> messages, String instruction, String sceneError, String[] dialogue) {
         HudLayout.Box box = HudLayout.CHAT;
+        StreamLoader archive=chatMedia==null?null:chatMedia.get();
+        if(archive!=chatArchive){chatArchive=archive;chatBackground=OriginalInterface.decodeSprite(archive,"chatback,0");}
+        if(chatBackground!=null){
+            canvas.save();canvas.translate(box.x,box.y);canvas.scale(box.width/479f,box.height/96f);
+            canvas.drawBitmap(chatBackground,null,new android.graphics.Rect(0,0,479,96),null);
+            canvas.save();canvas.clipRect(0,0,463,77);
+            if(dialogue.length>0){
+                for(int i=0;i<Math.min(5,dialogue.length);i++)chatText(canvas,dialogue[i],4,14+i*14,455,12,0xff000000);
+            }else if(!sceneError.isEmpty())chatText(canvas,sceneError,4,70,455,12,0xff000000);
+            else{
+                Iterator<String> entries=messages.descendingIterator();
+                for(int i=0;i<5&&entries.hasNext();i++)chatText(canvas,entries.next(),4,70-i*14,455,12,0xff000000);
+            }
+            canvas.restore();
+            int maximum=Math.max(78,messages.size()*14+7);
+            chatScrollbar.draw(canvas,archive,463,0,77,maximum,maximum-77);
+            paint.setColor(0xff000000);canvas.drawLine(0,77,479,77,paint);
+            chatText(canvas,dialogue.length>0?"Click to continue":"Click to open chat",4,90,455,12,0xff000080);
+            canvas.restore();
+        }else{
         panel(canvas, box.x, box.y, box.width, box.height, 10, 0xff382d23, 0xff221d18, BRONZE);
         text(canvas, dialogue.length > 0 ? "Dialogue" : "Game chat", box.x + 14, box.y + 25, 17, GOLD, Paint.Align.LEFT, true);
         text(canvas, dialogue.length > 0 ? "Open ›" : "History ›", box.x + box.width - 13, box.y + 25,
@@ -275,6 +301,8 @@ final class MobileHud {
         }
         if (!instruction.isEmpty()) {
             chatText(canvas, instruction, box.x + 14, box.y + 101, box.width - 28, 13, GOLD);
+        }
+
         }
 
         HudLayout.Box logout = HudLayout.LOGOUT;
