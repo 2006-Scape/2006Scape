@@ -1255,8 +1255,12 @@ public class MainActivity extends Activity {
      }
  }
  if(!target.overheadText.isEmpty()){
-     paint.setColor(Color.BLACK);canvas.drawText(target.overheadText,x+1,y-53,paint);
-     paint.setColor(0xffffff00);canvas.drawText(target.overheadText,x,y-54,paint);
+     Bitmap speech=scene==null?null:scene.overheadSpeech(target);
+     if(speech!=null)canvas.drawBitmap(speech,x-speech.getWidth()/2f,y-54-speech.getHeight()+32,null);
+     else{
+         paint.setColor(Color.BLACK);canvas.drawText(target.overheadText,x+1,y-53,paint);
+         paint.setColor(0xffffff00);canvas.drawText(target.overheadText,x,y-54,paint);
+     }
  }
  long combatCycle=System.nanoTime()/20_000_000L;
  if(target.healthUntil>combatCycle&&target.maxHp>0){
