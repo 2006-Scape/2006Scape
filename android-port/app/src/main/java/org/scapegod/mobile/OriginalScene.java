@@ -22,7 +22,34 @@ final class OriginalScene {
     private int sceneObjectRevision = -1;
     private final Map<Integer,Background> mapSprites=new HashMap<>();
     private StreamLoader minimapArchive;
+    private TextDrawingArea[] interfaceFonts;
     StreamLoader interfaceMedia(){return minimapArchive;}
+    private final java.util.LinkedHashMap<String,android.graphics.Bitmap> fontImages=new java.util.LinkedHashMap<String,android.graphics.Bitmap>(128,0.75f,true){
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String,android.graphics.Bitmap> entry){return size()>512;}
+    };
+    android.graphics.Bitmap interfaceText(OriginalInterface widget,String label,int color){
+        synchronized(OriginalScene.class){
+            if(interfaceFonts==null||widget.fontIndex<0||widget.fontIndex>=interfaceFonts.length||label==null||label.isEmpty())return null;
+            TextDrawingArea font=interfaceFonts[widget.fontIndex];
+            label=label.replaceAll("[^\\x00-\\xFF]","?");
+            String key=widget.fontIndex+":"+color+":"+widget.aBoolean268+":"+label;
+            android.graphics.Bitmap cached=fontImages.get(key);if(cached!=null)return cached;
+            int width=Math.max(2,font.getTextWidth(label)+3),height=font.anInt1497+4;
+            if(width>4096||height>128)return null;
+            int[] old=DrawingArea.pixels;int ow=DrawingArea.width,oh=DrawingArea.height,tx=DrawingArea.topX,ty=DrawingArea.topY,bx=DrawingArea.bottomX,by=DrawingArea.bottomY,cx=DrawingArea.centerX,cy=DrawingArea.centerY,a=DrawingArea.anInt1387;
+            int[] image=new int[width*height];java.util.Arrays.fill(image,0x010203);
+            try{
+                DrawingArea.initDrawingArea(height,width,image);
+                font.textLeftShadow(widget.aBoolean268,0,color&0xffffff,label,font.anInt1497);
+                for(int i=0;i<image.length;i++)image[i]=image[i]==0x010203?0:image[i]|0xff000000;
+                android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(image,width,height,android.graphics.Bitmap.Config.ARGB_8888);
+                fontImages.put(key,bitmap);return bitmap;
+            }finally{
+                DrawingArea.pixels=old;DrawingArea.width=ow;DrawingArea.height=oh;DrawingArea.topX=tx;DrawingArea.topY=ty;DrawingArea.bottomX=bx;DrawingArea.bottomY=by;DrawingArea.centerX=cx;DrawingArea.centerY=cy;DrawingArea.anInt1387=a;
+            }
+        }
+    }
+
     private Background destinationFlag;
     private final Background[] clickCrosses=new Background[8];
     private int crossX,crossY,crossTick=-10000,crossType;
@@ -259,6 +286,10 @@ final class OriginalScene {
             Animation.unpackConfig(config);
             SpotAnim.unpackConfig(config);
             SpotAnim.aMRUNodes_415.unlinkAll();
+            try{
+                StreamLoader title=archive(index,1);
+                interfaceFonts=new TextDrawingArea[]{new TextDrawingArea(false,"p11_full",title),new TextDrawingArea(false,"p12_full",title),new TextDrawingArea(false,"b12_full",title),new TextDrawingArea(true,"q8_full",title)};
+            }catch(RuntimeException|IOException unavailable){interfaceFonts=null;}
             OriginalInterface.unpack(archive(index,3));
             minimapArchive=archive(index,4);
             try{destinationFlag=new Background(minimapArchive,"mapmarker",0);}catch(RuntimeException unavailable){destinationFlag=null;}
