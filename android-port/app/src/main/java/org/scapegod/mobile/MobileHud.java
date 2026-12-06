@@ -30,6 +30,12 @@ final class MobileHud {
         chatIgnored=snapshot==null?java.util.Collections.emptySet():snapshot.ignored;
         chatSelf=ContactAction.encodeName(username==null?"":username);
     }
+    boolean visibleOverhead(OriginalScene.Target target){
+        if(target.kind==LiveWorld.NPC)return true;
+        if(target.kind!=LiveWorld.PLAYER)return false;
+        long name=target.name.isEmpty()?chatSelf:ContactAction.encodeName(target.name);
+        return chatModes[0]==0||chatModes[0]==3||chatModes[0]==1&&(name==chatSelf||chatFriends.contains(name));
+    }
     private boolean visibleChat(String line){
         int mode=-1,start=0,end=line.indexOf(':');
         if(line.startsWith("@pub@")){mode=0;start=5;end=line.indexOf(':',start);}
