@@ -472,8 +472,30 @@ public class MainActivity extends Activity {
                  }
              }
              ImageView view=new ImageView(this);view.setImageBitmap(panel);view.setAdjustViewBounds(true);
-             new AlertDialog.Builder(this).setTitle("Equipment bonuses").setView(view)
+             AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Equipment bonuses").setView(view)
                  .setPositiveButton("Close",null).show();
+             final Bitmap background=panel;
+             final OriginalScene previewScene=scene;
+             Runnable refresh=new Runnable(){
+                 public void run(){
+                     if(!dialog.isShowing()||isDestroyed())return;
+                     final WorldState.Actor current=actor;
+                     rendering.execute(()->{
+                         Bitmap frame=background.copy(Bitmap.Config.ARGB_8888,true);
+                         Canvas output=new Canvas(frame);
+                         for(OriginalInterface.Positioned node:nodes){
+                             OriginalInterface w=node.widget;
+                             if(w.type!=6||w.width<=0||w.height<=0||w.width>512||w.height>334)continue;
+                             try{
+                                 int[] image=previewScene.equipmentPreview(current,w,w.width,w.height);
+                                 if(image!=null)output.drawBitmap(Bitmap.createBitmap(image,w.width,w.height,Bitmap.Config.ARGB_8888),node.x,node.y,null);
+                             }catch(java.io.IOException|RuntimeException ignored){}
+                         }
+                         runOnUiThread(()->{if(dialog.isShowing()&&!isDestroyed()){view.setImageBitmap(frame);view.postDelayed(this,100);}});
+                     });
+                 }
+             };
+             view.post(refresh);
              return;
          }
      }
