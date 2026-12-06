@@ -152,7 +152,47 @@ public class MainActivity extends Activity {
      return actor.widgets.portraits.getOrDefault(widget,-1);
  }
 
+ private Bitmap dialoguePortrait;
+ private int dialoguePortraitId=-1;
+ private boolean dialoguePortraitBusy;
+ private long dialoguePortraitTick;
+ private boolean viewportDialogue(){
+     int id=chatId();return id!=6179&&dialogueOpen()&&actor!=null&&actor.widgets!=null&&scene!=null&&scene.interfaceMedia()!=null&&!OriginalInterface.layout(id,actor.widgets.offsets,actor.widgets.verticalOffsets).isEmpty();
+ }
+ private boolean dialogueTap(int x,int y){
+     if(!viewportDialogue()||x>=550||y<GameSurface.WORLD_HEIGHT)return false;
+     int id=chatId();
+     if(DialogueProtocol.hasOptions(id)){
+         for(OriginalInterface.Positioned n:OriginalInterface.layout(id,actor.widgets.offsets,actor.widgets.verticalOffsets)){
+             if(DialogueProtocol.option(id,n.widget.id)&&x>=n.x&&x<n.x+n.widget.width&&y-GameSurface.WORLD_HEIGHT>=n.y&&y-GameSurface.WORLD_HEIGHT<n.y+Math.max(16,n.widget.height)){action.set(new int[]{id,n.widget.id});return true;}
+         }
+     }else action.set(new int[]{id,0});
+     return true;
+ }
+ private void drawDialogue(Canvas c,Paint p){
+     if(!viewportDialogue()){dialoguePortrait=null;dialoguePortraitId=-1;return;}
+     int id=chatId();if(dialoguePortraitId!=id){dialoguePortrait=null;dialoguePortraitId=id;}
+     String[] lines=chatLines();int[] fields=DialogueProtocol.textFields(id);
+     c.save();c.clipRect(0,GameSurface.WORLD_HEIGHT,550,GameSurface.WORLD_HEIGHT+120);c.translate(0,GameSurface.WORLD_HEIGHT);
+     p.setColor(0xffc6b79a);c.drawRect(0,0,550,120,p);
+     for(OriginalInterface.Positioned n:OriginalInterface.layout(id,actor.widgets.offsets,actor.widgets.verticalOffsets)){
+         OriginalInterface w=n.widget;Bitmap image=null;
+         if(w.type==5)image=w.cachedSprite(scene.interfaceMedia(),false);
+         else if(w.type==4){String label=w.disabledText;for(int j=0;j<fields.length&&j<lines.length;j++)if(fields[j]==w.id)label=lines[j];if(label!=null&&!label.isEmpty())image=scene.interfaceText(w,label,0xff000000|w.textColor);}
+         else if(w.type==6){
+             int npc=portraitNpc();PlayerAppearance appearance=actor.appearance;
+             long now=android.os.SystemClock.elapsedRealtime();
+             if(!dialoguePortraitBusy&&now-dialoguePortraitTick>=100&&(npc>=0||appearance!=null)){
+                 dialoguePortraitBusy=true;dialoguePortraitTick=now;final int sequence=w.anInt257;
+                 rendering.execute(()->{Bitmap result=null;try{int[] pixels=npc>=0?scene.npcPortrait(npc,80,sequence,renderCycle()):scene.playerPortrait(appearance,80,sequence,renderCycle());if(pixels!=null)result=Bitmap.createBitmap(pixels,80,80,Bitmap.Config.ARGB_8888);}catch(Exception ignored){}finally{final Bitmap ready=result;runOnUiThread(()->{dialoguePortraitBusy=false;if(chatId()==id){dialoguePortrait=ready;render();}});}});
+             }
+             if(dialoguePortrait!=null){p.setColor(Color.WHITE);c.drawBitmap(dialoguePortrait,null,new android.graphics.Rect(n.x,n.y,n.x+w.width,n.y+w.height),p);}
+         }
+         if(image!=null){p.setColor(Color.WHITE);c.drawBitmap(image,n.x+(w.type==4&&w.aBoolean223?(w.width-image.getWidth())/2f:0),n.y,p);}
+     }c.restore();
+ }
  private void tutorialDialog(){
+     if(viewportDialogue()){if(chatCollapsed){chatCollapsed=false;view.collapseChat(false);}render();return;}
      int id=chatId();
      String[] lines=chatLines();
      if(actor!=null&&actor.widgets!=null&&OriginalInterface.interfaceCache!=null&&id>=0&&id<OriginalInterface.interfaceCache.length&&OriginalInterface.interfaceCache[id]!=null&&scene!=null&&scene.interfaceMedia()!=null&&showCachedDialogue(id,lines))return;
@@ -1059,6 +1099,7 @@ public class MainActivity extends Activity {
 
  private void handleTap(int x, int y, int button) {
      if(amountTap(x,y))return;
+     if(button==1&&dialogueTap(x,y))return;
      if (menuLabels != null) {
          chooseItemMenu(x, y);
          return;
@@ -1856,7 +1897,7 @@ public class MainActivity extends Activity {
  }
 
  if (world && menuLabels != null) mobileHud.drawMenu(c, menuX, menuY, menuTitle, menuLabels);
- if(world)drawAmount(c,p);
+ if(world){drawDialogue(c,p);drawAmount(c,p);}
  view.submitFrame(hud,world,map,renderedTop);
  }
  private void itemMenu(int slot, int y, boolean gear) {
