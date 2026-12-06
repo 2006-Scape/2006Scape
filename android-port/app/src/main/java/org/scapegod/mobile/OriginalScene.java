@@ -28,11 +28,14 @@ final class OriginalScene {
         @Override protected boolean removeEldestEntry(java.util.Map.Entry<String,android.graphics.Bitmap> entry){return size()>512;}
     };
     android.graphics.Bitmap interfaceText(OriginalInterface widget,String label,int color){
+        return cacheText(widget.fontIndex,widget.aBoolean268,label,color);
+    }
+    android.graphics.Bitmap cacheText(int fontIndex,boolean shadow,String label,int color){
         synchronized(OriginalScene.class){
-            if(interfaceFonts==null||widget.fontIndex<0||widget.fontIndex>=interfaceFonts.length||label==null||label.isEmpty())return null;
-            TextDrawingArea font=interfaceFonts[widget.fontIndex];
+            if(interfaceFonts==null||fontIndex<0||fontIndex>=interfaceFonts.length||label==null||label.isEmpty())return null;
+            TextDrawingArea font=interfaceFonts[fontIndex];
             label=label.replaceAll("[^\\x00-\\xFF]","?");
-            String key=widget.fontIndex+":"+color+":"+widget.aBoolean268+":"+label;
+            String key=fontIndex+":"+color+":"+shadow+":"+label;
             android.graphics.Bitmap cached=fontImages.get(key);if(cached!=null)return cached;
             int width=Math.max(2,font.getTextWidth(label)+3),height=font.anInt1497+4;
             if(width>4096||height>128)return null;
@@ -40,7 +43,7 @@ final class OriginalScene {
             int[] image=new int[width*height];java.util.Arrays.fill(image,0x010203);
             try{
                 DrawingArea.initDrawingArea(height,width,image);
-                font.textLeftShadow(widget.aBoolean268,0,color&0xffffff,label,font.anInt1497);
+                font.textLeftShadow(shadow,0,color&0xffffff,label,font.anInt1497);
                 for(int i=0;i<image.length;i++)image[i]=image[i]==0x010203?0:image[i]|0xff000000;
                 android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(image,width,height,android.graphics.Bitmap.Config.ARGB_8888);
                 fontImages.put(key,bitmap);return bitmap;
