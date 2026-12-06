@@ -1331,7 +1331,8 @@ public class MainActivity extends Activity {
      String[] controls=java.util.Arrays.copyOf(WorldInterfaces.STYLE_NAMES,5);
      int energy=0;
      for(int i=1;i<=10;i++)if(actor.widgets.offsets.getOrDefault(special[2]-i,0)>=500)energy+=10;
-     controls[4]="Special · "+energy+"%";
+     String specialLabel=actor.world==null?null:actor.world.labels.get(special[2]+1);
+     controls[4]=specialLabel!=null&&specialLabel.contains("%")?specialLabel.replaceAll("@[a-zA-Z0-9]{3}@",""):"Special · "+energy+"%";
      return controls;
  case PRAYER:return new String[]{"Open prayer list"};
  case MAGIC:return new String[]{"Combat spells","Teleports"};
