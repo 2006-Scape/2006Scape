@@ -51,6 +51,11 @@ final class AccountLogin {
  if(opcode==27)amountPending=true;
  audio.packet(opcode,payload);
  world.packet(opcode,payload);
+ while(!world.live.publicChat.isEmpty()){
+     message=world.live.publicChat.removeFirst();
+     report("WORLD:"+world.summary()+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);
+ }
+
  for(int[] sound:world.live.areaSounds){
      if(world.x>=0&&world.y>=0&&Math.abs(world.baseX+world.x-sound[0])<=sound[3]&&Math.abs(world.baseY+world.y-sound[1])<=sound[3])audio.areaEffect(sound[2],sound[4]);
  }
