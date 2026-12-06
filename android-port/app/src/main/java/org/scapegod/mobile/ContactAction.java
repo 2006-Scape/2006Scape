@@ -25,7 +25,11 @@ final class ContactAction {
         }
         return result.reverse().toString();
     }
+    static ContactAction chatModes(int publicMode,int privateMode,int tradeMode){
+        return new ContactAction(95,(publicMode<<16)|(privateMode<<8)|tradeMode,"");
+    }
     byte[] encode(int key){
+        if(opcode==95)return new byte[]{(byte)(95+key),(byte)(name>>>16),(byte)(name>>>8),(byte)name};
         Stream out=new Stream(new byte[100]);
         out.writeWordBigEndian(opcode+key);
         if(opcode==126)out.writeWordBigEndian(0);
