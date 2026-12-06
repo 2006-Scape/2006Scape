@@ -24,6 +24,9 @@ final class OriginalScene {
     private StreamLoader minimapArchive;
     private final Map<Long, Motion> actorMotion = new HashMap<>();
     private final Map<PlayerAppearance, Model> remoteModels = new java.util.WeakHashMap<>();
+    private final Map<Long, Model> appearanceModels = new java.util.LinkedHashMap<Long, Model>(260, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Long, Model> entry) { return size() > 260; }
+    };
     private final Map<Integer, Model> lootModels = new HashMap<>();
     private List<Target> targets = new ArrayList<>();
     private int[] minimap, fullMinimap;
@@ -206,6 +209,7 @@ final class OriginalScene {
             viewportWidth = 0;
             avatar = null;
             remoteModels.clear();
+            appearanceModels.clear();
             lootModels.clear();
         }
     }
@@ -387,7 +391,30 @@ final class OriginalScene {
         return buildAvatar(appearance, gear, wornParts, null);
     }
 
+    private static long appearanceKey(PlayerAppearance appearance, Animation override) {
+        long key = 0L;
+        for (int part : appearance.parts) {
+            key <<= 4;
+            if (part >= 256) key += part - 256;
+        }
+        if (appearance.parts[0] >= 256) key += (appearance.parts[0] - 256) >> 4;
+        if (appearance.parts[1] >= 256) key += (appearance.parts[1] - 256) >> 8;
+        for (int color : appearance.colors) key = (key << 3) + color;
+        key = (key << 1) + appearance.gender;
+        if (override != null) {
+            if (override.anInt360 >= 0) key += (long)(override.anInt360 - appearance.parts[5]) << 40;
+            if (override.anInt361 >= 0) key += (long)(override.anInt361 - appearance.parts[3]) << 48;
+        }
+        return key;
+    }
+
     private Model buildAvatar(PlayerAppearance appearance,int[] gear,int[][] wornParts, Animation override) {
+        boolean cacheable = appearance != null && appearance.parts[0] != 65535;
+        long key = cacheable ? appearanceKey(appearance, override) : 0L;
+        if (cacheable) {
+            Model cached = appearanceModels.get(key);
+            if (cached != null) return cached;
+        }
         List<Model> parts = new ArrayList<>();
         if (appearance != null && appearance.parts[0] != 65535) {
             for (int i = 0; i < appearance.parts.length; i++) {
@@ -455,6 +482,7 @@ final class OriginalScene {
         }
         avatar.method469();
         avatar.method479(64, 850, -30, -50, -30, true);
+        if (cacheable) appearanceModels.put(key, avatar);
         return avatar;
     }
 
