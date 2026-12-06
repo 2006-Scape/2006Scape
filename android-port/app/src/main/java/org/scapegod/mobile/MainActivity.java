@@ -1075,6 +1075,7 @@ public class MainActivity extends Activity {
          HudLayout.Tab selected = HudLayout.tabAt(x, y);
          if (button == 1 && selected != null) {
              auxiliaryTab=-1;
+             cachedTooltip=-1;
              hudTab = selected;
              ackTab(selected.serverTab);
              render();
@@ -1144,22 +1145,12 @@ public class MainActivity extends Activity {
      worldAction.set(new WorldAction(130,0,0,0,-1,0));
  }
 
+ private int cachedTooltip=-1;
+ private HudLayout.Tab cachedTooltipTab;
  private void inspectCachedTooltip(OriginalInterface widget){
-     OriginalInterface[] cache=OriginalInterface.interfaceCache;
-     StringBuilder details=new StringBuilder();
-     if(cache!=null&&widget.anInt230>=0&&widget.anInt230<cache.length&&cache[widget.anInt230]!=null){
-         for(OriginalInterface.Positioned node:OriginalInterface.layout(widget.anInt230,java.util.Collections.emptyMap(),java.util.Collections.emptyMap())){
-             OriginalInterface w=node.widget;
-             if(w.type!=4&&w.type!=8)continue;
-             String line=w.selected(this::setting,actor)&&w.enabledText!=null&&!w.enabledText.isEmpty()?w.enabledText:w.disabledText;
-             if(actor!=null&&actor.world!=null)line=actor.world.labels.getOrDefault(w.id,line);
-             if(line!=null&&!line.trim().isEmpty())details.append(line.replaceAll("@[a-zA-Z0-9]{3}@","").replace("\\n","\n")).append('\n');
-         }
-     }
-     String title=widget.spellName!=null&&!widget.spellName.isEmpty()?widget.spellName:widget.tooltip;
-     if(title==null||title.isEmpty())title="Details";
-     if(details.length()==0&&widget.tooltip!=null)details.append(widget.tooltip.replaceAll("@[a-zA-Z0-9]{3}@",""));
-     new AlertDialog.Builder(this).setTitle(title.replaceAll("@[a-zA-Z0-9]{3}@","")).setMessage(details.toString().trim()).setPositiveButton("Close",null).show();
+     cachedTooltip=cachedTooltip==widget.anInt230?-1:widget.anInt230;
+     cachedTooltipTab=hudTab;
+     render();
  }
  private void inspectOriginalSpell(OriginalInterface spell){
      StringBuilder description=new StringBuilder();
@@ -1733,6 +1724,23 @@ public class MainActivity extends Activity {
                  c.drawBitmap(originalText,node.x+(widget.aBoolean223?(widget.width-originalText.getWidth())/2f:0),node.y,p);
              }else c.drawText(label,node.x+(widget.aBoolean223?widget.width/2f:0),node.y+12,p);
              p.setTextAlign(Paint.Align.LEFT);
+         }
+     }
+     if(cachedTooltip>=0&&cachedTooltipTab==hudTab&&!worldBlocked()&&!dialogueOpen()){
+         for(OriginalInterface.Positioned node:OriginalInterface.layout(cachedTooltip,java.util.Collections.emptyMap(),java.util.Collections.emptyMap())){
+             OriginalInterface w=node.widget;
+             int x=node.x,y=node.y+145;
+             boolean selected=w.selected(this::setting,actor);
+             if(w.type==5){Bitmap sprite=w.cachedSprite(scene.interfaceMedia(),selected);if(sprite!=null){p.setColor(Color.WHITE);c.drawBitmap(sprite,x,y,p);}}
+             else if(w.type==3){p.setColor(0xff000000|w.textColor);p.setStyle(w.aBoolean227?Paint.Style.FILL:Paint.Style.STROKE);c.drawRect(x,y,x+w.width,y+w.height,p);p.setStyle(Paint.Style.FILL);}
+             else if(w.type==4||w.type==8){
+                 String label=selected&&w.enabledText!=null&&!w.enabledText.isEmpty()?w.enabledText:w.disabledText;
+                 if(actor!=null&&actor.world!=null)label=actor.world.labels.getOrDefault(w.id,label);
+                 label=w.resolveText(label,this::setting,actor);
+                 if(label==null)continue;
+                 Bitmap glyph=scene.interfaceText(w,label,0xff000000|(selected?w.anInt219:w.textColor));
+                 if(glyph!=null){p.setColor(Color.WHITE);c.drawBitmap(glyph,x+(w.aBoolean223?(w.width-glyph.getWidth())/2f:0),y,p);}
+             }
          }
      }
      for(OriginalInterface.Positioned node:questContainers()){
