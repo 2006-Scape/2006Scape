@@ -246,4 +246,20 @@ static void unpack(StreamLoader streamLoader) {
             return android.graphics.Bitmap.createBitmap(pixels,bg.anInt1452,bg.anInt1453,android.graphics.Bitmap.Config.ARGB_8888);
         }catch(RuntimeException ex){return null;}
     }
+    private android.graphics.Bitmap disabledBitmap,enabledBitmap;
+    android.graphics.Bitmap cachedSprite(StreamLoader media,boolean enabled){
+        if(enabled){if(enabledBitmap==null)enabledBitmap=sprite(media,true);return enabledBitmap;}
+        if(disabledBitmap==null)disabledBitmap=sprite(media,false);return disabledBitmap;
+    }
+    boolean selected(java.util.function.IntUnaryOperator settings){
+        if(anIntArray245==null||valueIndexArray==null)return false;
+        for(int i=0;i<anIntArray245.length;i++){
+            if(i>=valueIndexArray.length)return false;
+            int[] code=valueIndexArray[i];
+            if(code.length!=3||code[0]!=5||code[2]!=0)return false;
+            int j=settings.applyAsInt(code[1]),k=anIntArray212[i],op=anIntArray245[i];
+            if(op==2?j>=k:op==3?j<=k:op==4?j==k:j!=k)return false;
+        }
+        return true;
+    }
 }
