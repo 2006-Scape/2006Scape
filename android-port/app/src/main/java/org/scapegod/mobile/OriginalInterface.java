@@ -345,7 +345,16 @@ static void unpack(StreamLoader streamLoader) {
     private static void scrollContainers(int id,int x,int y,java.util.List<Positioned> result,java.util.Set<Integer> path,java.util.Map<Integer,Integer> horizontal,java.util.Map<Integer,Integer> vertical){
         if(interfaceCache==null||id<0||id>=interfaceCache.length||interfaceCache[id]==null||!path.add(id))return;
         OriginalInterface w=interfaceCache[id];if(w.type==0&&w.aBoolean266&&path.size()>1){path.remove(id);return;}x+=horizontal.getOrDefault(id,0);y+=vertical.getOrDefault(id,0);
-        if(w.type==0&&w.scrollMax>w.height)result.add(new Positioned(w,x,y));
+        if(w.type==0&&w.scrollMax>w.height){
+            // Some cache lists declare a scroll extent shorter than their last text row.
+            if(w.children!=null)for(int i=0;i<w.children.length;i++){
+                int child=w.children[i];
+                if(child<0||child>=interfaceCache.length||interfaceCache[child]==null)continue;
+                OriginalInterface entry=interfaceCache[child];
+                if(entry.type==4)w.scrollMax=Math.max(w.scrollMax,w.childY[i]+vertical.getOrDefault(child,0)+14);
+            }
+            result.add(new Positioned(w,x,y));
+        }
         if(w.children!=null)for(int i=0;i<w.children.length;i++)scrollContainers(w.children[i],x+w.childX[i],y+w.childY[i],result,path,horizontal,vertical);
         path.remove(id);
     }
