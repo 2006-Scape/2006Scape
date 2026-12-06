@@ -111,6 +111,7 @@ final class LiveWorld {
     private final Map<Integer,Integer> settings = new LinkedHashMap<>();
     private final Map<Integer,String> labels = new LinkedHashMap<>();
     private int zoneX, zoneY, objectRevision, localIndex = -1;
+    final List<int[]> areaSounds=new ArrayList<>();
 
     int config(int id){return settings.getOrDefault(id,0);}
 
@@ -293,7 +294,7 @@ final class LiveWorld {
             int x=baseX+s.method427(), y=baseY+s.method428();
             zoneX=x;zoneY=y;
             items.removeIf(item -> item.plane==plane && item.x>=x && item.x<x+8 && item.y>=y && item.y<y+8);
-        } else if (op==4 || op==117 || op==44 || op==84 || op==101 || op==151 || op==156 || op==215) {
+        } else if (op==105 || op==4 || op==117 || op==44 || op==84 || op==101 || op==151 || op==156 || op==215) {
             zone(op,s,plane);
         }
     }
@@ -345,7 +346,11 @@ final class LiveWorld {
                 if(id!=65535&&graphics.size()<512)graphics.add(new GroundGraphic(zoneX+(pos>>4&7),zoneY+(pos&7),plane,id,height,delay));
                 break;
             }
-            case 105: s.currentOffset+=4; break;
+            case 105: {
+                int pos=s.readUnsignedByte(),id=s.readUnsignedWord(),info=s.readUnsignedByte();
+                if(areaSounds.size()<50)areaSounds.add(new int[]{zoneX+(pos>>4&7),zoneY+(pos&7),id,info>>4&15,info&7});
+                break;
+            }
             case 117: {
                 int pos=s.readUnsignedByte(),x=zoneX+(pos>>4&7),y=zoneY+(pos&7);
                 int endX=x+s.readSignedByte(),endY=y+s.readSignedByte();
