@@ -917,6 +917,22 @@ public class MainActivity extends Activity {
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
          instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudOptions());
+ // Castle Wars uses server-owned walkable interfaces, not a blocking dialog.
+ if(actor!=null&&actor.widgets!=null&&actor.world!=null){
+     int overlay=actor.widgets.walkable;
+     int[] ids=overlay==6673?new int[]{6570,6572,6664}:overlay==11146?new int[]{11147,11148,11155}:null;
+     if(ids!=null){
+         p.setColor(0xe6221b12);c.drawRoundRect(12,52,280,143,7,7,p);
+         p.setTextAlign(Paint.Align.LEFT);p.setTypeface(Typeface.DEFAULT_BOLD);
+         p.setTextSize(15);p.setColor(0xffefca76);
+         c.drawText(overlay==6673?"Castle Wars - Waiting room":"Castle Wars - Match",22,72,p);
+         p.setTypeface(Typeface.DEFAULT);p.setTextSize(12);p.setColor(0xfff5ead4);
+         for(int i=0;i<ids.length;i++){
+             String line=actor.world.labels.getOrDefault(ids[i],"");
+             c.drawText(line,22,91+i*19,p);
+         }
+     }
+ }
  if(android.os.SystemClock.elapsedRealtime()<xpUntil){
      p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(17);
      p.setColor(0xdd211b15);c.drawRoundRect(134,11,401,44,8,8,p);
