@@ -1234,7 +1234,43 @@ public class MainActivity extends Activity {
  dot.setColor(0xfff17d66);
  canvas.drawCircle((item.x-x+radius)*4+2,(y-item.y+radius)*4+2,1,dot);
  }
+ drawMapHint(canvas,x,y,radius,pose);
  return image;
+ }
+
+ private Bitmap mapHintMarker,mapHintEdge;
+ private void drawMapHint(Canvas canvas,int x,int y,int radius,WorldState.Actor pose){
+     if(pose.widgets==null||scene==null||OriginalScene.tick%20>=10)return;
+     ServerUi.Snapshot hint=pose.widgets;
+     int dx=0,dy=0;
+     if(hint.hintType==2){
+         dx=(hint.hintX-x)*4+hint.hintOffsetX/32-2;
+         dy=(hint.hintY-y)*4+hint.hintOffsetY/32-2;
+     }else if(hint.hintType==1||hint.hintType==10){
+         LiveWorld.Entity found=null;
+         for(LiveWorld.Entity e:pose.world.entities){
+             if(e.index==hint.hintIndex&&e.kind==(hint.hintType==1?LiveWorld.NPC:LiveWorld.PLAYER)){found=e;break;}
+         }
+         if(found==null)return;
+         dx=(found.x-x)*4;dy=(found.y-y)*4;
+     }else return;
+     int distance=dx*dx+dy*dy;
+     if(distance>=90000)return;
+     if(mapHintMarker==null)mapHintMarker=OriginalInterface.decodeSprite(scene.interfaceMedia(),"mapmarker,1");
+     if(mapHintEdge==null)mapHintEdge=OriginalInterface.decodeSprite(scene.interfaceMedia(),"mapedge,0");
+     float center=radius*4+2;
+     // The current mobile map is north-up; adapt the original edge ellipse to its bitmap bounds.
+     if(distance>4225||Math.abs(dx)>center-6||Math.abs(dy)>center-6){
+         if(mapHintEdge==null)return;
+         double angle=Math.atan2(dx,dy);
+         float edgeX=center+(float)Math.sin(angle)*(center-6);
+         float edgeY=center-(float)Math.cos(angle)*(center-6);
+         canvas.save();canvas.translate(edgeX,edgeY);canvas.rotate((float)Math.toDegrees(angle));
+         float scale=Math.min(1f,center/65f);
+         canvas.scale(scale,scale);canvas.drawBitmap(mapHintEdge,-mapHintEdge.getWidth()/2f,-mapHintEdge.getHeight()/2f,null);canvas.restore();
+     }else if(mapHintMarker!=null){
+         canvas.drawBitmap(mapHintMarker,center+dx-mapHintMarker.getWidth()/2f,center-dy-mapHintMarker.getHeight()/2f,null);
+     }
  }
 
  private void drawCombat(Bitmap frame,java.util.List<OriginalScene.Target> targets){
