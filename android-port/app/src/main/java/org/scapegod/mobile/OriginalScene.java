@@ -1074,22 +1074,23 @@ final class OriginalScene {
                         @Override public Model getRotatedModel() {Model model=remoteModel(entity,npc,state);if(model!=null)state.modelHeight=model.modelHeight;return attachGraphic(model,entity,state);}
                     },false);
         }
-        java.util.HashSet<Long> occupied=new java.util.HashSet<>();
-        for(LiveWorld.TileEntity item:live.items) {
+        java.util.Map<Long,LiveWorld.TileEntity> piles=new java.util.LinkedHashMap<>();
+        java.util.Map<Long,Long> pileValues=new java.util.HashMap<>();
+        for(LiveWorld.TileEntity item:live.items){
             int tx=item.x-baseX,ty=item.y-baseY;
             if(item.plane!=plane||tx<1||ty<1||tx>=103||ty>=103)continue;
+            ItemDef def=ItemDef.forID(item.id);
+            if(def==null)continue;
+            long value=def.value;
+            if(def.stackable)value*=Math.max(1L,(long)item.quantity+1);
             long key=((long)tx<<16)|ty;
-            if(!occupied.add(key))continue;
-            Integer id=groundModels.get(item.id);
-            if(id==null)continue;
-            Model model=lootModels.get(id);
-            if(model==null) {
-                model=Model.method462(id);
-                if(model==null)continue;
-                model.method479(64,768,-50,-10,-50,true);
-                lootModels.put(id,model);
-            }
-            int x=tx*128+64,y=ty*128+64;
+            if(!piles.containsKey(key)||value>pileValues.get(key)){piles.put(key,item);pileValues.put(key,value);}
+        }
+        for(LiveWorld.TileEntity item:piles.values()){
+            ItemDef def=ItemDef.forID(item.id);
+            Model model=def==null?null:def.method201(Math.max(1,item.quantity));
+            if(model==null)continue;
+            int x=(item.x-baseX)*128+64,y=(item.y-baseY)*128+64;
             world.method285(plane,0,groundHeight(x,y,plane),-1,y,35,x,model,false);
         }
         actorMotion.values().removeIf(state -> tick-state.lastSeen>500);
