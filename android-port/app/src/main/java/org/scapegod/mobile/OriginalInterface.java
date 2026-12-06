@@ -267,17 +267,18 @@ static void unpack(StreamLoader streamLoader) {
         final int x,y;
         Positioned(OriginalInterface widget,int x,int y){this.widget=widget;this.x=x;this.y=y;}
     }
-    static java.util.List<Positioned> layout(int root){
+    static java.util.List<Positioned> layout(int root,java.util.Map<Integer,Integer> horizontal,java.util.Map<Integer,Integer> vertical){
         java.util.List<Positioned> result=new java.util.ArrayList<>();
-        layout(root,0,0,result,new java.util.HashSet<Integer>());
+        layout(root,0,0,result,new java.util.HashSet<Integer>(),horizontal,vertical);
         return result;
     }
-    private static void layout(int id,int x,int y,java.util.List<Positioned> result,java.util.Set<Integer> path){
+    private static void layout(int id,int x,int y,java.util.List<Positioned> result,java.util.Set<Integer> path,java.util.Map<Integer,Integer> horizontal,java.util.Map<Integer,Integer> vertical){
         OriginalInterface[] cache=interfaceCache;
         if(cache==null||id<0||id>=cache.length||cache[id]==null||!path.add(id))return;
         OriginalInterface w=cache[id];
+        x+=horizontal.getOrDefault(id,0);y+=vertical.getOrDefault(id,0);
         if(w.type!=0)result.add(new Positioned(w,x,y));
-        if(w.children!=null)for(int i=0;i<w.children.length;i++)layout(w.children[i],x+w.childX[i],y+w.childY[i],result,path);
+        if(w.children!=null)for(int i=0;i<w.children.length;i++)layout(w.children[i],x+w.childX[i],y+w.childY[i],result,path,horizontal,vertical);
         path.remove(id);
     }
 }
