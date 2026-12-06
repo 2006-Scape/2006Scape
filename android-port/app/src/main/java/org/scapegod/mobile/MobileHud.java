@@ -109,7 +109,7 @@ final class MobileHud {
     }
 
     private StreamLoader sidebarArchive;
-    private Bitmap sidebarBackground, tabHighlight, tabTop, tabBottom, compass;
+    private Bitmap sidebarBackground, tabHighlight, tabTop, tabBottom, compass, mapBackground;
     private int cameraYaw;
     void setCameraYaw(int yaw){cameraYaw=yaw&2047;}
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -133,6 +133,7 @@ final class MobileHud {
             tabTop=media==null?null:OriginalInterface.decodeSprite(media,"backhmid1,0");
             tabBottom=media==null?null:OriginalInterface.decodeSprite(media,"backhmid2,0");
             compass=media==null?null:OriginalInterface.decodeSprite(media,"compass,0");
+            mapBackground=media==null?null:OriginalInterface.decodeSprite(media,"mapback,0");
         }
         if(tab!=HudLayout.Tab.MAP&&sidebarBackground!=null){
             paint.setColor(0xffffffff);
@@ -199,10 +200,15 @@ final class MobileHud {
         HudLayout.Box box = HudLayout.MAP;
         float cx = box.x + box.width / 2f;
         float cy = box.y + box.height / 2f;
-        paint.setColor(0xff161411);
-        canvas.drawCircle(cx, cy, 81, paint);
-        paint.setColor(BRONZE);
-        canvas.drawCircle(cx, cy, 79, paint);
+        if(mapBackground!=null){
+            paint.setColor(0xffffffff);
+            canvas.drawBitmap(mapBackground,null,new android.graphics.Rect(box.x,box.y,box.x+box.width,box.y+box.height),paint);
+        }else{
+            paint.setColor(0xff161411);
+            canvas.drawCircle(cx, cy, 81, paint);
+            paint.setColor(BRONZE);
+            canvas.drawCircle(cx, cy, 79, paint);
+        }
         paint.setColor(0xff252d21);
         canvas.drawCircle(cx, cy, 74, paint);
         if (minimap != null) {
