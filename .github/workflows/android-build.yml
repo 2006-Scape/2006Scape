@@ -28,6 +28,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Package original game cache
+        run: |
+          CACHE="$(find . -type f -name main_file_cache.dat -not -path './android-port/*' -print -quit)"
+          test -n "$CACHE" || { echo "Original cache missing from repository checkout"; exit 1; }
+          SRC="$(dirname "$CACHE")"
+          DEST=android-port/app/src/main/assets/cache
+          mkdir -p "$DEST"
+          cp "$SRC"/main_file_cache.* "$DEST/"
+          test -s "$DEST/main_file_cache.dat"
+          for i in 0 1 2 3 4; do test -s "$DEST/main_file_cache.idx$i"; done
       - name: Compile Android and run unit tests
         working-directory: android-port
         run: gradle --no-daemon assembleDebug testDebugUnitTest
