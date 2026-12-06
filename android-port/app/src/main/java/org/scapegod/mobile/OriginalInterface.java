@@ -8,6 +8,7 @@ int[][] valueIndexArray;
 byte aByte254;
 String[] actions;
 String spriteDisabled,spriteEnabled;
+String[] slotSprites;
 String disabledText,enabledText,selectedActionName,spellName,tooltip;
 static void unpack(StreamLoader streamLoader) {
 
@@ -88,6 +89,7 @@ static void unpack(StreamLoader streamLoader) {
 				rsInterface.invSpritePadY = stream.readUnsignedByte();
 				rsInterface.spritesX = new int[20];
 				rsInterface.spritesY = new int[20];
+                rsInterface.slotSprites = new String[20];
 
 				for (int j2 = 0; j2 < 20; j2++) {
 					int k3 = stream.readUnsignedByte();
@@ -95,6 +97,7 @@ static void unpack(StreamLoader streamLoader) {
 						rsInterface.spritesX[j2] = stream.readSignedWord();
 						rsInterface.spritesY[j2] = stream.readSignedWord();
 						String s1 = stream.readString();
+                        rsInterface.slotSprites[j2]=s1;
 						
 					}
 				}
@@ -231,7 +234,15 @@ static void unpack(StreamLoader streamLoader) {
         if(w.children!=null)for(int child:w.children)collect(child,result,seen);
     }
     android.graphics.Bitmap sprite(StreamLoader media,boolean enabled){
-        String ref=enabled?spriteEnabled:spriteDisabled;
+        return decodeSprite(media,enabled?spriteEnabled:spriteDisabled);
+    }
+    private final android.graphics.Bitmap[] slotBitmaps=new android.graphics.Bitmap[20];
+    android.graphics.Bitmap slotSprite(StreamLoader media,int slot){
+        if(slotSprites==null||slot<0||slot>=20||slotSprites[slot]==null)return null;
+        if(slotBitmaps[slot]==null)slotBitmaps[slot]=decodeSprite(media,slotSprites[slot]);
+        return slotBitmaps[slot];
+    }
+    private static android.graphics.Bitmap decodeSprite(StreamLoader media,String ref){
         if(ref==null||ref.isEmpty()||media==null)return null;
         int comma=ref.lastIndexOf(',');
         if(comma<1)return null;
