@@ -886,8 +886,13 @@ public class MainActivity extends Activity {
  paint.setColor(0xff68b84e);
  canvas.drawRect(x-17,y-9,x-17+34f*Math.min(target.hp,target.maxHp)/target.maxHp,y-5,paint);
  if(target.hitAge>=65)continue;
- paint.setColor(target.damage==0?0xff224a83:0xff962b24);
- canvas.drawCircle(x,y+10,9,paint);
+ Bitmap hit=assets!=null&&target.hitType>=0&&target.hitType<assets.hitsplats.length?assets.hitsplats[target.hitType]:null;
+ if(hit!=null){
+     canvas.drawBitmap(hit,x-hit.getWidth()/2f,y+10-hit.getHeight()/2f,paint);
+ }else{
+     paint.setColor(target.hitType==2?0xff387a32:target.damage==0?0xff224a83:0xff962b24);
+     canvas.drawCircle(x,y+10,9,paint);
+ }
  paint.setColor(Color.WHITE);
  canvas.drawText(Integer.toString(target.damage),x,y+14,paint);
  }
