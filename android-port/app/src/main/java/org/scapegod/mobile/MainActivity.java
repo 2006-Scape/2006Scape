@@ -787,6 +787,28 @@ public class MainActivity extends Activity {
              .putBoolean("invertCamera",invertCamera).putBoolean("batterySaver",frameDelay>=120).apply();
  }
 
+ private boolean socialContactTap(int x,int y){
+     if(actor==null||actor.widgets==null)return false;
+     boolean ignores=auxiliaryTab==9;
+     java.util.List<Long> names=new java.util.ArrayList<>(ignores?actor.widgets.ignored:actor.widgets.friends.keySet());
+     if(!ignores)names.sort((a,b)->Boolean.compare(actor.widgets.friends.getOrDefault(b,0)>0,actor.widgets.friends.getOrDefault(a,0)>0));
+     java.util.List<OriginalInterface.Positioned> nodes=combatLayout();
+     for(int i=nodes.size()-1;i>=0;i--){
+         OriginalInterface.Positioned node=nodes.get(i);OriginalInterface w=node.widget;
+         if(w.type!=4)continue;
+         float left=COMBAT_X+node.x*COMBAT_SCALE,top=COMBAT_Y+node.y*COMBAT_SCALE;
+         if(x<left||x>=left+w.width*COMBAT_SCALE||y<top||y>=top+w.height*COMBAT_SCALE)continue;
+         int t=w.anInt214,index=-1;
+         if(ignores){if(t>=401&&t<=500)index=t-401;}
+         else if(t>=1&&t<=100)index=t-1;
+         else if(t>=101&&t<=200)index=t-101;
+         else if(t>=701&&t<=800)index=t-601;
+         else if(t>=801&&t<=900)index=t-701;
+         if(index>=0&&index<names.size()){contactOptions(names.get(index),ignores);return true;}
+     }
+     return false;
+ }
+
  private String socialWidgetText(OriginalInterface widget,String fallback){
      if(actor==null||actor.widgets==null)return fallback;
      int type=widget.anInt214;
@@ -930,7 +952,7 @@ public class MainActivity extends Activity {
          } else if(button==1 && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
                  && !worldBlocked()){
              if((auxiliaryTab==8||auxiliaryTab==9)&&y>=42&&y<295){
-                 if(!dialogueOpen())showContacts(auxiliaryTab==9);
+                 if(!dialogueOpen()&&!socialContactTap(x,y))showContacts(auxiliaryTab==9);
                  return;
              }
              if(originalSidebar()&&!combatLayout().isEmpty()){
