@@ -1172,9 +1172,16 @@ public class MainActivity extends Activity {
              ackTab(selected.serverTab);
              render();
          } else if (button == 1 && hudTab == HudLayout.Tab.MAP && HudLayout.MAP.contains(x, y)) {
-             overhead = !overhead;
-             render();
-             refreshMap();
+             HudLayout.Box box=HudLayout.MAP;
+             float dx=x-(box.x+box.width/2f),dy=y-(box.y+box.height/2f);
+             if(x<box.x+33&&y<box.y+33){cameraYaw=0;render();refreshMap();}
+             else if(dx*dx+dy*dy<=74*74&&renderedX>=0&&inWorld()&&!worldBlocked()){
+                 double angle=cameraYaw*Math.PI/1024.0;
+                 double east=dx*Math.cos(angle)-dy*Math.sin(angle);
+                 double south=dx*Math.sin(angle)+dy*Math.cos(angle);
+                 setDestination(new int[]{renderedX+(int)Math.round(east*8.5/74),renderedY-(int)Math.round(south*8.5/74),renderedPlane},renderedX,renderedY);
+                 render();
+             }
          } else if (button == 1 && hudTab == HudLayout.Tab.MAP && HudLayout.ROTATE.contains(x, y)) {
              rotateCamera(1);
          } else if(button==1 && HudLayout.MORE.contains(x,y)){
