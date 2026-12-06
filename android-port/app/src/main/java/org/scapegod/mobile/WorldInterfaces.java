@@ -29,6 +29,7 @@ final class WorldInterfaces {
         {28172,7340},
         {28178,7346},
         {28173,7341},
+        {28175,7343},
         {28169,7337},
         {28167,7335},
         {28176,7344},
@@ -45,7 +46,8 @@ final class WorldInterfaces {
         "Doric's Quest",
         "Imp Catcher",
         "The Knight's Sword",
-        "Pirates Treasure",
+        "Pirate's Treasure",
+        "Romeo and Juliet",
         "Restless Ghost",
         "Rune Mysteries",
         "Sheep Shearer",
@@ -61,7 +63,10 @@ final class WorldInterfaces {
         String[] names=QUEST_NAMES.clone();
         if(labels!=null)for(int i=0;i<names.length;i++) {
             String label=labels.get(QUEST[i][1]);
-            if(label!=null&&!label.isEmpty())names[i]=label;
+            if(label!=null&&!label.isEmpty()) {
+                String state=label.startsWith("@gre@")?"Completed":label.startsWith("@yel@")?"In progress":"Not started";
+                names[i]=label.replaceAll("@[a-zA-Z0-9]{3}@","")+" — "+state;
+            }
         }
         return names;
     }
