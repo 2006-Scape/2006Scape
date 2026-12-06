@@ -1043,6 +1043,8 @@ public class MainActivity extends Activity {
          int sy=inventoryNode.y+(i/w.width)*(32+w.invSpritePadY)+(i<20&&w.spritesY!=null?w.spritesY[i]:0);
          MobileHud.Item item=MobileHud.slot(slots,i);if(item==null)continue;
          Bitmap icon=itemIcon(item.id);if(icon!=null){p.setColor(Color.WHITE);c.drawBitmap(icon,null,new android.graphics.Rect(sx,sy,sx+32,sy+32),p);}
+         if(selectedItemSlot==i&&selectedItemId==item.id){p.setColor(Color.WHITE);p.setStyle(Paint.Style.STROKE);c.drawRect(sx,sy,sx+32,sy+32,p);p.setStyle(Paint.Style.FILL);}
+         if(item.quantity!=1){String amount=item.quantity<100000?Integer.toString(item.quantity):item.quantity<10000000?item.quantity/1000+"K":item.quantity/1000000+"M";p.setTextSize(11);p.setTextAlign(Paint.Align.LEFT);p.setColor(Color.BLACK);c.drawText(amount,sx+1,sy+10,p);p.setColor(0xffffff00);c.drawText(amount,sx,sy+9,p);}
      }
      c.restore();
  }
