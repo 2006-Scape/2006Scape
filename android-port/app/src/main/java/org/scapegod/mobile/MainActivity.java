@@ -614,6 +614,16 @@ public class MainActivity extends Activity {
              showSkill(HudLayout.skillAt(x,y));
          } else if(button==1 && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
                  && !worldBlocked()){
+             if(hudTab==HudLayout.Tab.COMBAT&&!combatLayout().isEmpty()){
+                 java.util.List<OriginalInterface.Positioned> layout=combatLayout();
+                 for(int i=layout.size()-1;i>=0;i--){
+                     OriginalInterface.Positioned node=layout.get(i);OriginalInterface w=node.widget;
+                     if(w.atActionType!=1&&w.atActionType!=4&&w.atActionType!=5)continue;
+                     float left=COMBAT_X+node.x*COMBAT_SCALE,top=COMBAT_Y+node.y*COMBAT_SCALE;
+                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){worldAction.set(WorldAction.button(w.id));break;}
+                 }
+                 return;
+             }
              String[] options=hudOptions();
              for(int i=0;i<options.length;i++)if(HudLayout.option(i).contains(x,y)){
                  interfaceOption(i);
@@ -652,6 +662,12 @@ public class MainActivity extends Activity {
      worldAction.set(new WorldAction(130,0,0,0,-1,0));
  }
 
+ private java.util.List<OriginalInterface.Positioned> combatLayout(){
+     if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
+     return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(0,-1));
+ }
+ private static final float COMBAT_SCALE=0.94f;
+ private static final int COMBAT_X=557,COMBAT_Y=42;
  private java.util.List<OriginalInterface> combatButtons(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
      return OriginalInterface.buttons(actor.widgets.sidebars.getOrDefault(0,-1));
@@ -947,19 +963,27 @@ public class MainActivity extends Activity {
      instruction="Wilderness · "+actor.world.labels.getOrDefault(199,"PvP area");
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
-         instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudOptions());
+         instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudTab==HudLayout.Tab.COMBAT&&!combatLayout().isEmpty()?new String[0]:hudOptions());
  if(hudTab==HudLayout.Tab.COMBAT&&scene!=null){
-     java.util.List<OriginalInterface> buttons=combatButtons();
-     for(int i=0;i<buttons.size();i++){
-         OriginalInterface widget=buttons.get(i);
-         Bitmap sprite=widget.cachedSprite(scene.interfaceMedia(),widget.selected(this::setting));
-         if(sprite==null)continue;
-         HudLayout.Box box=HudLayout.option(i);
-         float scale=Math.min((float)box.width/sprite.getWidth(),(float)box.height/sprite.getHeight());
-         float w=sprite.getWidth()*scale,h=sprite.getHeight()*scale;
-         p.setColor(Color.WHITE);
-         c.drawBitmap(sprite,null,new RectF(box.x+(box.width-w)/2,box.y+(box.height-h)/2,box.x+(box.width+w)/2,box.y+(box.height+h)/2),p);
+     c.save();c.clipRect(550,42,759,295);
+     c.translate(COMBAT_X,COMBAT_Y);c.scale(COMBAT_SCALE,COMBAT_SCALE);
+     for(OriginalInterface.Positioned node:combatLayout()){
+         OriginalInterface widget=node.widget;
+         boolean selected=widget.selected(this::setting);
+         if(widget.type==5){
+             Bitmap sprite=widget.cachedSprite(scene.interfaceMedia(),selected);
+             if(sprite!=null){p.setColor(Color.WHITE);c.drawBitmap(sprite,node.x,node.y,p);}
+         }else if(widget.type==4){
+             String label=selected&&widget.enabledText!=null&&!widget.enabledText.isEmpty()?widget.enabledText:widget.disabledText;
+             if(actor!=null&&actor.world!=null)label=actor.world.labels.getOrDefault(widget.id,label);
+             if(label==null)continue;
+             p.setColor(0xff000000|(selected?widget.anInt219:widget.textColor));p.setTextSize(12);
+             p.setTextAlign(widget.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);
+             c.drawText(label,node.x+(widget.aBoolean223?widget.width/2f:0),node.y+12,p);
+             p.setTextAlign(Paint.Align.LEFT);
+         }
      }
+     c.restore();
  }
  // Read the existing Pest Control server messages without changing game rules.
  java.util.regex.Matcher pcPosition=java.util.regex.Pattern.compile("Player (\\d+),(\\d+)").matcher(status);
