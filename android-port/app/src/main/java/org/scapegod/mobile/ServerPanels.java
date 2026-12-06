@@ -179,6 +179,31 @@ final class ServerPanels {
             if(slot<items.length&&items[slot]!=null&&items[slot].id==bankMenuId)send.accept(PanelAction.item(new int[]{145,117,43,129,135}[choice],panel,bankMenuWidget,slot,bankMenuId));
         }return true;
     }
+    private int bankDragSlot=-1,bankDragId;
+    private int bankSlotAt(int x,int y){
+        if(panel!=ServerUi.BANK||snapshot==null||dialog!=null||!viewportBank())return -1;
+        x-=19;y-=4;
+        for(OriginalInterface.Positioned n:bankNodes()){
+            OriginalInterface w=n.widget;
+            if(w.id==ServerUi.BANK_ITEMS&&w.type==2&&x>=n.x&&x<n.x+w.width*(32+w.invSpritePadX)&&y>=n.y&&y<n.y+bankHeight(n))
+                return (y-n.y+bankScroll)/(32+w.invSpritePadY)*w.width+(x-n.x)/(32+w.invSpritePadX);
+        }return -1;
+    }
+    android.graphics.Bitmap bankDragIcon(int x,int y){
+        bankDragSlot=-1;if(bankMenuSlot>=0)return null;
+        int slot=bankSlotAt(x,y);if(slot<0)return null;
+        ServerUi.Stack[] items=snapshot.items(ServerUi.BANK_ITEMS);
+        if(slot>=items.length||items[slot]==null||itemIcon==null)return null;
+        android.graphics.Bitmap icon=itemIcon.apply(items[slot].id);
+        if(icon!=null){bankDragSlot=slot;bankDragId=items[slot].id;}return icon;
+    }
+    void bankDrop(int x,int y){
+        int from=bankDragSlot;bankDragSlot=-1;int to=bankSlotAt(x,y);
+        if(from<0||to<0||from==to)return;
+        ServerUi.Stack[] items=snapshot.items(ServerUi.BANK_ITEMS);
+        if(from>=items.length||to>=items.length||items[from]==null||items[from].id!=bankDragId)return;
+        send.accept(PanelAction.rearrange(from,bankDragId,to,bankInsert&&items[to]!=null));
+    }
     boolean bankTap(int x,int y){
         if(panel!=ServerUi.BANK||snapshot==null||!viewportBank()||dialog!=null)return false;
         x-=19;y-=4;
