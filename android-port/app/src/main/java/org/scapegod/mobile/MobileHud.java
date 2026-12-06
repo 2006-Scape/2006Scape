@@ -320,7 +320,7 @@ final class MobileHud {
             int split=line.indexOf(':');String sender=line.substring(publicMessage?0:5,split);
             int x=4;
             Bitmap prefix=publicMessage||cacheFont==null?null:cacheFont.draw(1,false,"From ",0xff000000);
-            if(prefix!=null){canvas.drawBitmap(prefix,x,baseline-prefix.getHeight(),null);x+=prefix.getWidth()-3;}
+            if(prefix!=null){canvas.drawBitmap(prefix,x,baseline-prefix.getHeight()+3,null);x+=prefix.getWidth()-3;}
             else if(!publicMessage){chatText(canvas,"From ",x,baseline,455,12,0xff000000);x+=28;}
             if(sender.startsWith("@cr1@")||sender.startsWith("@cr2@")){
                 Bitmap crown=OriginalInterface.decodeSprite(archive,sender.startsWith("@cr1@")?"mod_icons,0":"mod_icons,1");
@@ -328,7 +328,7 @@ final class MobileHud {
                 sender=sender.substring(5);
             }
             Bitmap name=cacheFont==null?null:cacheFont.draw(1,false,sender+": ",0xff000000);
-            if(name!=null){canvas.drawBitmap(name,x,baseline-name.getHeight(),null);x+=name.getWidth()-3;}
+            if(name!=null){canvas.drawBitmap(name,x,baseline-name.getHeight()+3,null);x+=name.getWidth()-3;}
             else {chatText(canvas,sender+": ",x,baseline,455-x,12,0xff000000);x+=sender.length()*6+8;}
             chatText(canvas,line.substring(split+1).trim(),x,baseline,455-x,12,publicMessage?0xff0000ff:0xff800000);
         }else chatText(canvas,line,4,baseline,455,12,color);
@@ -350,7 +350,7 @@ final class MobileHud {
     private void drawChatModes(Canvas canvas,HudLayout.Box box){
         if(chatModeBackground==null)return;
         canvas.save();canvas.translate(box.x,CHAT_BAR_Y);canvas.scale(box.width/516f,CHAT_BAR_HEIGHT/32f);
-        canvas.drawBitmap(chatModeBackground,null,new android.graphics.Rect(0,-14,516,32),null);
+        canvas.drawBitmap(chatModeBackground,null,new android.graphics.Rect(0,0,516,32),null);
         String[] labels={"Public chat","Private chat","Trade/compete"},modes={"On","Friends","Off","Hide"};
         int[] centers={55,184,324},colors={0xff00ff00,0xffffff00,0xffff0000,0xff00ffff};
         for(int i=0;i<3;i++){modeLabel(canvas,labels[i],centers[i],14,0xffffffff);modeLabel(canvas,modes[chatModes[i]],centers[i],27,colors[chatModes[i]]);}
@@ -370,7 +370,7 @@ final class MobileHud {
             else{
                 Iterator<String> entries=messages.descendingIterator();
                 chatOffset=Math.max(0,Math.min(Math.max(78,visibleChatCount(messages)*14+7)-77,chatOffset));
-                for(int i=0;entries.hasNext();){String line=entries.next();if(!visibleChat(line))continue;int baseline=70-i++*14+chatOffset;if(baseline>0&&baseline<110)originalChatLine(canvas,line,baseline,archive);}
+                for(int i=0;entries.hasNext();){String line=entries.next();if(!visibleChat(line))continue;int baseline=70-i++*14+chatOffset;if(baseline>=14&&baseline<=74)originalChatLine(canvas,line,baseline,archive);}
             }
             canvas.restore();
             int maximum=Math.max(78,visibleChatCount(messages)*14+7);
