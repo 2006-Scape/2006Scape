@@ -227,58 +227,49 @@ public class MainActivity extends Activity {
      dialog.show();return true;
  }
 
+ private int[] creationValues;
+ private Bitmap creationBitmap;
+ private boolean creationBusy,creationSubmitted;
+ private final int[][] creationMale={{0,8},{10,17},{18,25},{26,31},{33,34},{36,40},{42,43},{0,11},{0,15},{0,15},{0,5},{0,7}};
+ private final int[][] creationFemale={{45,54},{-1,-1},{56,60},{61,65},{67,68},{70,77},{79,80},{0,11},{0,15},{0,15},{0,5},{0,7}};
+ private OriginalInterface creationRoot(){OriginalInterface[] cache=OriginalInterface.interfaceCache;return cache!=null&&cache.length>3559?cache[3559]:null;}
  private void appearanceDialog(){
-     if(appearanceOpen)return;
-     if(scene==null||scene.interfaceMedia()==null||OriginalInterface.interfaceCache==null||OriginalInterface.interfaceCache.length<=3559||OriginalInterface.interfaceCache[3559]==null){fallbackAppearanceDialog();return;}
-     OriginalInterface root=OriginalInterface.interfaceCache[3559];
-     java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(3559,java.util.Collections.emptyMap(),java.util.Collections.emptyMap());
-     if(nodes.isEmpty()){fallbackAppearanceDialog();return;}
-     int[][] male={{0,8},{10,17},{18,25},{26,31},{33,34},{36,40},{42,43},{0,11},{0,15},{0,15},{0,5},{0,7}};
-     int[][] female={{45,54},{-1,-1},{56,60},{61,65},{67,68},{70,77},{79,80},{0,11},{0,15},{0,15},{0,5},{0,7}};
-     int[] values=new int[13];for(int i=0;i<12;i++)values[i+1]=male[i][0];
-     float scale=Math.min((getResources().getDisplayMetrics().widthPixels-32f)/Math.max(1,root.width),(getResources().getDisplayMetrics().heightPixels-48f)/Math.max(1,root.height));
-     android.widget.FrameLayout panel=new android.widget.FrameLayout(this);
-     panel.setMinimumWidth(Math.round(root.width*scale));panel.setMinimumHeight(Math.round(root.height*scale));
-     panel.setBackgroundColor(0xff30291e);
-     AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
-     java.util.Map<Integer,ImageView> genderButtons=new java.util.HashMap<>();
-     ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-     boolean hasPreview=false,hasConfirm=false;
-     for(OriginalInterface.Positioned node:nodes){
-         OriginalInterface w=node.widget;android.view.View view=null;int code=w.anInt214;
-         if(w.type==5){
-             Bitmap bitmap=w.cachedSprite(scene.interfaceMedia(),false);
-             if(bitmap!=null){ImageView image=new ImageView(this);image.setImageBitmap(bitmap);image.setScaleType(ImageView.ScaleType.FIT_XY);view=image;if(code==324||code==325)genderButtons.put(code,image);}
-         }else if(w.type==4&&w.disabledText!=null&&!w.disabledText.isEmpty())view=cachedTextView(w,w.disabledText,0xff000000|w.textColor,scale);
-         else if(w.type==3){view=new android.view.View(this);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();if(w.aBoolean227)bg.setColor(0xff000000|w.textColor);else bg.setStroke(1,0xff000000|w.textColor);view.setBackground(bg);}
-         else if(w.type==6&&code==327){view=preview;hasPreview=true;}
-         if(view==null&&code>=300&&code<=326)view=new android.view.View(this);
-         if(view==null)continue;
-         if(code>=300&&code<=326){
-             if(code==326)hasConfirm=true;
-             view.setOnClickListener(v->{
-                 if(code==326){action.set(values.clone());dialog.dismiss();return;}
-                 if(code==324||code==325){int gender=code-324;if(values[0]!=gender){values[0]=gender;int[][] ranges=gender==0?male:female;for(int i=0;i<7;i++)values[i+1]=ranges[i][0];}
-                     for(java.util.Map.Entry<Integer,ImageView> entry:genderButtons.entrySet())entry.getValue().setAlpha(entry.getKey()==code?1f:0.65f);
-                 }else if(code>=300&&code<=323){int i=(code-300)/2;int[] range=(values[0]==0?male:female)[i];int n=range[1]-range[0]+1;values[i+1]=range[0]+Math.floorMod(values[i+1]-range[0]+(code%2==0?-1:1),n);}
-             });
-         }
-         android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(Math.max(1,Math.round(w.width*scale)),Math.max(1,Math.round(w.height*scale)));
-         lp.leftMargin=Math.round(node.x*scale);lp.topMargin=Math.round(node.y*scale);panel.addView(view,lp);
+     if(creationRoot()==null||scene==null){fallbackAppearanceDialog();return;}
+     if(creationValues==null){creationValues=new int[13];for(int i=0;i<12;i++)creationValues[i+1]=creationMale[i][0];}
+     render();
+ }
+ private float creationScale(){OriginalInterface root=creationRoot();return Math.min(530f/Math.max(1,root.width), (GameSurface.WORLD_HEIGHT-8f)/Math.max(1,root.height));}
+ private boolean creationTap(int x,int y){
+     if(creationRoot()==null||scene==null)return false;
+     if(creationValues==null)appearanceDialog();
+     if(creationSubmitted)return true;
+     float scale=creationScale(),left=(550-creationRoot().width*scale)/2,top=4;
+     for(OriginalInterface.Positioned node:OriginalInterface.layout(3559,java.util.Collections.emptyMap(),java.util.Collections.emptyMap())){
+         OriginalInterface w=node.widget;int code=w.anInt214;
+         if(code<300||code>326||x<left+node.x*scale||x>=left+(node.x+w.width)*scale||y<top+node.y*scale||y>=top+(node.y+w.height)*scale)continue;
+         if(code==326){creationSubmitted=true;action.set(creationValues.clone());}
+         else if(code==324||code==325){int gender=code-324;if(creationValues[0]!=gender){creationValues[0]=gender;int[][] ranges=gender==0?creationMale:creationFemale;for(int i=0;i<7;i++)creationValues[i+1]=ranges[i][0];}}
+         else {int i=(code-300)/2;int[] range=(creationValues[0]==0?creationMale:creationFemale)[i];creationValues[i+1]=range[0]+Math.floorMod(creationValues[i+1]-range[0]+(code%2==0?-1:1),range[1]-range[0]+1);}
+         render();break;
+     }return true;
+ }
+ private void drawCreation(android.graphics.Canvas c,Paint p){
+     if(interfaceId()!=3559){creationValues=null;creationBitmap=null;creationSubmitted=false;return;}
+     OriginalInterface root=creationRoot();if(root==null||scene==null)return;
+     if(creationValues==null){creationValues=new int[13];for(int i=0;i<12;i++)creationValues[i+1]=creationMale[i][0];}
+     float scale=creationScale();c.save();c.translate((550-root.width*scale)/2,4);c.scale(scale,scale);
+     p.setColor(0xff30291e);c.drawRect(0,0,root.width,root.height,p);
+     for(OriginalInterface.Positioned node:OriginalInterface.layout(3559,java.util.Collections.emptyMap(),java.util.Collections.emptyMap())){
+         OriginalInterface w=node.widget;Bitmap bitmap=null;
+         if(w.type==5)bitmap=w.cachedSprite(scene.interfaceMedia(),false);
+         else if(w.type==4&&w.disabledText!=null)bitmap=scene.interfaceText(w,w.disabledText,0xff000000|w.textColor);
+         else if(w.type==6&&w.anInt214==327)bitmap=creationBitmap;
+         else if(w.type==3){p.setColor(0xff000000|w.textColor);p.setStyle(w.aBoolean227?Paint.Style.FILL:Paint.Style.STROKE);c.drawRect(node.x,node.y,node.x+w.width,node.y+w.height,p);p.setStyle(Paint.Style.FILL);}
+         if(bitmap!=null){p.setColor(Color.WHITE);if(w.type==6)c.drawBitmap(bitmap,null,new android.graphics.Rect(node.x,node.y,node.x+w.width,node.y+w.height),p);else c.drawBitmap(bitmap,node.x+(w.type==4&&w.aBoolean223?(w.width-bitmap.getWidth())/2f:0),node.y,p);}
+     }c.restore();
+     if(!creationBusy&&!creationSubmitted){creationBusy=true;int[] values=creationValues.clone();int yaw=(int)(Math.sin(android.os.SystemClock.elapsedRealtime()/1000.0)*256)&2047;
+         rendering.execute(()->{Bitmap bitmap=null;try{int[] pixels=scene.creationPreview(values,160,yaw);if(pixels!=null)bitmap=Bitmap.createBitmap(pixels,160,160,Bitmap.Config.ARGB_8888);}catch(Exception e){android.util.Log.d("Scapegod","Creation preview",e);}final Bitmap result=bitmap;runOnUiThread(()->{creationBusy=false;if(interfaceId()==3559){creationBitmap=result;new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(interfaceId()==3559)render();},100);}});});
      }
-     if(!hasPreview||!hasConfirm){fallbackAppearanceDialog();return;}
-     appearanceOpen=true;dialog.setOnDismissListener(d->appearanceOpen=false);dialog.show();
-     if(dialog.getWindow()!=null)dialog.getWindow().setLayout(Math.round(root.width*scale),Math.round(root.height*scale));
-     final long started=android.os.SystemClock.elapsedRealtime();
-     preview.post(new Runnable(){public void run(){
-         if(!dialog.isShowing()||scene==null)return;
-         int[] selection=values.clone();int yaw=(int)(Math.sin((android.os.SystemClock.elapsedRealtime()-started)/1000.0)*256)&2047;
-         rendering.execute(()->{try{
-             int[] image=scene.creationPreview(selection,160,yaw);
-             if(image!=null){Bitmap bitmap=Bitmap.createBitmap(image,160,160,Bitmap.Config.ARGB_8888);runOnUiThread(()->{if(dialog.isShowing())preview.setImageBitmap(bitmap);});}
-         }catch(Exception error){android.util.Log.d("Scapegod","Creation preview unavailable",error);}
-         finally{runOnUiThread(()->{if(dialog.isShowing())preview.postDelayed(this,100);});}});
-     }});
  }
  private void fallbackAppearanceDialog(){
  if(appearanceOpen)return;appearanceOpen=true;
@@ -1128,7 +1119,7 @@ public class MainActivity extends Activity {
      if (interfaceId() == 15244) {
          action.set(new int[]{15108});
      } else if (interfaceId() == 3559) {
-         appearanceDialog();
+         if(!creationTap(x,y))appearanceDialog();
      } else if (interfaceId() == 8134) {
          showJournal();
      } else if (interfaceId() == -1 && DialogueProtocol.blocksWorld(chatId()) && dialogueOpen()) {
@@ -1739,6 +1730,7 @@ public class MainActivity extends Activity {
      }
      c.restore();
  }
+ drawCreation(c,p);
  // Read the existing Pest Control server messages without changing game rules.
  java.util.regex.Matcher pcPosition=java.util.regex.Pattern.compile("Player (\\d+),(\\d+)").matcher(status);
  if(pcPosition.find()){
