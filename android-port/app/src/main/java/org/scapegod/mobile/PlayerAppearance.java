@@ -4,7 +4,7 @@ package org.scapegod.mobile;
 final class PlayerAppearance {
     final int gender, prayerIcon, skullIcon;
     final String name;
-    final int npcId;
+    final int npcId,combatLevel;
     final int[] parts = new int[12];
     final int[] colors = new int[5];
     final int stand;
@@ -40,6 +40,7 @@ final class PlayerAppearance {
         run = stream.readUnsignedWord();
         npcId = morph;
         long encoded = data.length - stream.currentOffset >= 8 ? stream.readQWord() : 0;
+        combatLevel=data.length>stream.currentOffset?stream.readUnsignedByte():-1;
         StringBuilder decoded = new StringBuilder();
         while (encoded > 0) {
             decoded.append("_abcdefghijklmnopqrstuvwxyz0123456789".charAt((int)(encoded % 37)));
