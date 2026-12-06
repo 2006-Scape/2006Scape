@@ -487,8 +487,9 @@ final class OriginalScene {
     }
 
     static int frameAt(int animation,int ticks,boolean loop) {
-        if (animation<0 || animation>=Animation.anims.length || ticks<0) return -1;
+        if (Animation.anims==null || animation<0 || animation>=Animation.anims.length || ticks<0) return -1;
         Animation seq=Animation.anims[animation];
+        if(seq==null || seq.anInt352<=0)return -1;
         int duration=0;
         for(int i=0;i<seq.anInt352;i++) duration+=seq.method258(i)+1;
         if(duration==0 || (!loop && ticks>=duration)) return -1;
@@ -678,7 +679,10 @@ final class OriginalScene {
             Model base=graphic.getModel();
             if(base==null)continue;
             Model model=new Model(true,Class36.method532(frame),false,base);
-            if(frame!=-1){model.method469();model.method470(frame);}
+            if(frame!=-1){
+                model.method469();model.method470(frame);
+                model.anIntArrayArray1658=null;model.anIntArrayArray1657=null;
+            }
             model.method478(graphic.anInt410,graphic.anInt410,graphic.anInt411);
             for(int r=0;r<graphic.anInt412/90&&r<3;r++)model.method473();
             model.method479(64+graphic.anInt413,850+graphic.anInt414,-30,-50,-30,true);
@@ -757,9 +761,13 @@ final class OriginalScene {
                         tx=(e.x-baseX)*128+64;ty=(e.y-baseY)*128+64;break;
                     }
                 }
-                if(tx>=0&&ty>=0&&tx<103*128&&ty<103*128)
-                    projectile.method455(last+1,ty,groundHeight(tx,ty,plane)-p.endHeight,tx);
-                projectile.method456(age-last);
+                // Advance one original client cycle at a time; only homing projectiles retarget.
+                for (int cycle = last + 1; cycle <= age; cycle++) {
+                    if (p.target != 0 && tx >= 0 && ty >= 0 && tx < 103*128 && ty < 103*128
+                            && (cycle > p.delay || tx != sx || ty != sy))
+                        projectile.method455(cycle,ty,groundHeight(tx,ty,plane)-p.endHeight,tx);
+                    projectile.method456(1);
+                }
                 projectileAges.put(p,age);
             }
             int px=(int)projectile.aDouble1585,py=(int)projectile.aDouble1586;
