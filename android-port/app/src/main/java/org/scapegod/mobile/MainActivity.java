@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
          render();
      }
  }
- private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;java.util.List<Runnable> commands=worldMenuCommands;worldMenuCommands=null;menuLabels=null;if(x>=menuX&&x<menuX+mobileHud.menuWidth(labels)&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){if(commands!=null){if(row<commands.size()&&inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(row).run();render();return;}int op=menuOps[row];if(op==-10||op==-11){if(inWorld()&&!worldBlocked()&&!dialogueOpen()){if(op==-10)contactField(menuContact,false);else contactAction.set(new ContactAction(menuContactIgnore?59:215,menuContact,""));}}else if(op==-2){selectedItemSlot=menuSlot;selectedItemId=menuId;}else if(op==-1){examineItem(menuId);}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
+ private void chooseItemMenu(int x,int y){int row=(y-menuY-MobileHud.MENU_HEADER)/MobileHud.MENU_ROW;String[] labels=menuLabels;java.util.List<Runnable> commands=worldMenuCommands;worldMenuCommands=null;menuLabels=null;if(x>=menuX&&x<menuX+mobileHud.menuWidth(labels)&&y>=menuY+MobileHud.MENU_HEADER&&row>=0&&row<labels.length){if(commands!=null){if(row<commands.size()&&inWorld()&&!worldBlocked()&&!dialogueOpen())commands.get(row).run();render();return;}int op=menuOps[row];if(op==-10||op==-11){if(inWorld()&&!worldBlocked()&&!dialogueOpen()){if(op==-10)contactField(menuContact,false);else contactAction.set(new ContactAction(menuContactIgnore?59:215,menuContact,""));}}else if(op==-2){MobileHud.Item source=MobileHud.slot(MobileHud.field(status,"Inventory ").split(","),menuSlot);if(inWorld()&&!worldBlocked()&&!dialogueOpen()&&source!=null&&source.id==menuId){selectedSpell=0;selectedItemSlot=menuSlot;selectedItemId=menuId;}}else if(op==-1){examineItem(menuId);}else if(op>0){final int[] packet={op,menuSlot,menuId,menuGear?1688:3214};if(op==87)new AlertDialog.Builder(this).setMessage("Drop "+itemInfo(menuId).name+"?").setNegativeButton("Cancel",null).setPositiveButton("Drop",(d,w)->action.set(packet)).show();else action.set(packet);}}render();}
  private WorldState.Actor actor;
  private int[][] appearanceGear(PlayerAppearance appearance){
  if(appearance==null)return new int[0][];
@@ -1549,7 +1549,11 @@ public class MainActivity extends Activity {
          : interfaceId()==8134 ? "Tap the world to open the journal"
          : chatId()==6179 ? ""
          : dialogueOpen() ? "Tap the chatbox to continue" : worldBlocked()?"Tap the world to close the open interface":selectedSpell!=0?"Tap an NPC to cast":"";
- if(selectedItemSlot>=0)instruction="Use "+itemInfo(selectedItemId).name+" on an item or object";
+ if(selectedItemSlot>=0){
+     MobileHud.Item source=MobileHud.slot(MobileHud.field(status,"Inventory ").split(","),selectedItemSlot);
+     if(source==null||source.id!=selectedItemId){selectedItemSlot=-1;selectedItemId=-1;}
+     else instruction="Use "+itemInfo(selectedItemId).name+" on an item or object";
+ }
  else if(instruction.isEmpty()&&actor!=null&&actor.widgets!=null){
      int flashed=actor.widgets.flashTab;
      if(flashed>=0&&actor.widgets.flashRevision!=flashAcknowledged)
