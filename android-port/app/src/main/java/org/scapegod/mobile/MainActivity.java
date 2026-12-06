@@ -465,7 +465,12 @@ public class MainActivity extends Activity {
      return 0;
  }
  private boolean deferredAttack(OriginalScene.Target target,int option){
-     return (target.kind==LiveWorld.NPC||target.kind==LiveWorld.PLAYER)&&"Attack".equalsIgnoreCase(target.actions[option])&&actor!=null&&actor.appearance!=null&&actor.appearance.combatLevel>=0&&target.combatLevel>actor.appearance.combatLevel;
+     if((target.kind!=LiveWorld.NPC&&target.kind!=LiveWorld.PLAYER)||!"Attack".equalsIgnoreCase(target.actions[option])||actor==null||actor.appearance==null)return false;
+     if(target.kind==LiveWorld.PLAYER){
+         int localTeam=OriginalScene.playerTeam(actor.appearance);
+         if(localTeam!=0&&target.team!=0)return localTeam==target.team;
+     }
+     return actor.appearance.combatLevel>=0&&target.combatLevel>actor.appearance.combatLevel;
  }
  private java.util.List<Integer> orderedWorldOptions(OriginalScene.Target target){
      java.util.List<Integer> options=new java.util.ArrayList<>();
