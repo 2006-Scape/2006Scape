@@ -24,7 +24,7 @@ final class ServerUi {
 
     static final class Snapshot {
         final Map<Integer,Stack[]> containers;
-        final Map<Integer,Integer> portraits, offsets, sidebars;
+        final Map<Integer,Integer> portraits, offsets, verticalOffsets, sidebars;
         final Map<Integer,String> playerOptions;
         final int walkable;
         private final int[] experience;
@@ -35,6 +35,7 @@ final class ServerUi {
             containers=Collections.unmodifiableMap(new LinkedHashMap<>(owner.containers));
             sidebars=Collections.unmodifiableMap(new LinkedHashMap<>(owner.sidebars));
             offsets=Collections.unmodifiableMap(new LinkedHashMap<>(owner.offsets));
+            verticalOffsets=Collections.unmodifiableMap(new LinkedHashMap<>(owner.verticalOffsets));
             playerOptions=Collections.unmodifiableMap(new LinkedHashMap<>(owner.playerOptions));
             walkable=owner.walkable;
             experience=owner.xp.clone();
@@ -56,7 +57,7 @@ final class ServerUi {
     private final Map<Integer,Stack[]> containers=new LinkedHashMap<>();
     private int walkable=-1;
     private final Map<Integer,Integer> sidebars=new LinkedHashMap<>();
-    private final Map<Integer,Integer> offsets=new LinkedHashMap<>();
+    private final Map<Integer,Integer> offsets=new LinkedHashMap<>(),verticalOffsets=new LinkedHashMap<>();
     private final Map<Integer,String> playerOptions=new LinkedHashMap<>();
     private final Map<Integer,Integer> portraits=new LinkedHashMap<>();
     private final Map<Long,Integer> friends=new LinkedHashMap<>();
@@ -95,8 +96,9 @@ final class ServerUi {
                     break;
                 case 70:
                     int offset=stream.readSignedWord();
-                    stream.method437();
-                    offsets.put(stream.method434(),offset);
+                    int vertical=stream.method437();
+                    int widgetId=stream.method434();
+                    offsets.put(widgetId,offset);verticalOffsets.put(widgetId,vertical);
                     break;
                 case 104:
                     int option=stream.method427();
