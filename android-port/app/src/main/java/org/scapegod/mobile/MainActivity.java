@@ -614,7 +614,7 @@ public class MainActivity extends Activity {
              showSkill(HudLayout.skillAt(x,y));
          } else if(button==1 && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
                  && !worldBlocked()){
-             if(hudTab==HudLayout.Tab.COMBAT&&!combatLayout().isEmpty()){
+             if(originalSidebar()&&!combatLayout().isEmpty()){
                  java.util.List<OriginalInterface.Positioned> layout=combatLayout();
                  for(int i=layout.size()-1;i>=0;i--){
                      OriginalInterface.Positioned node=layout.get(i);OriginalInterface w=node.widget;
@@ -662,9 +662,10 @@ public class MainActivity extends Activity {
      worldAction.set(new WorldAction(130,0,0,0,-1,0));
  }
 
+ private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER;}
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
-     return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(0,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
+     return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
  }
  private static final float COMBAT_SCALE=0.94f;
  private static final int COMBAT_X=557,COMBAT_Y=42;
@@ -963,8 +964,8 @@ public class MainActivity extends Activity {
      instruction="Wilderness · "+actor.world.labels.getOrDefault(199,"PvP area");
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
-         instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudTab==HudLayout.Tab.COMBAT&&!combatLayout().isEmpty()?new String[0]:hudOptions());
- if(hudTab==HudLayout.Tab.COMBAT&&scene!=null){
+         instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, originalSidebar()&&!combatLayout().isEmpty()?new String[0]:hudOptions());
+ if(originalSidebar()&&scene!=null){
      c.save();c.clipRect(550,42,759,295);
      c.translate(COMBAT_X,COMBAT_Y);c.scale(COMBAT_SCALE,COMBAT_SCALE);
      for(OriginalInterface.Positioned node:combatLayout()){
