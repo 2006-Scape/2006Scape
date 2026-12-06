@@ -111,6 +111,8 @@ final class MobileHud {
     private StreamLoader sidebarArchive;
     private Bitmap sidebarBackground, tabHighlight, tabTop, tabBottom, compass, mapBackground;
     private int cameraYaw;
+    private String prayerPoints="—", runEnergy="—";
+    void setPlayerStatus(String prayer,String energy){prayerPoints=prayer;runEnergy=energy;}
     void setCameraYaw(int yaw){cameraYaw=yaw&2047;}
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
@@ -234,7 +236,9 @@ final class MobileHud {
             canvas.restore();
         }else text(canvas, "N", cx, box.y + 19, 13, TEXT, Paint.Align.CENTER, true);
         text(canvas, hp.isEmpty() || hp.equals("0") ? "HP —" : "HP " + hp,
-                558, 221, 13, TEXT, Paint.Align.LEFT, true);
+                558, 221, 11, TEXT, Paint.Align.LEFT, true);
+        text(canvas,"Prayer "+prayerPoints,654,221,11,TEXT,Paint.Align.CENTER,true);
+        text(canvas,"Run "+runEnergy,750,221,11,TEXT,Paint.Align.RIGHT,true);
         text(canvas, overhead ? "Tap map to return to 3D" : "Tap map to expand",
                 654, 242, 12, MUTED, Paint.Align.CENTER, false);
 
