@@ -1118,6 +1118,13 @@ public class MainActivity extends Activity {
      MobileHud.Item item = MobileHud.slot(MobileHud.field(status, prefix).split(","), slot);
      if (item == null) return;
 
+     if(!gear&&selectedSpell!=0){
+         OriginalInterface[] cache=OriginalInterface.interfaceCache;
+         if(cache!=null&&selectedSpell<cache.length&&cache[selectedSpell]!=null&&(cache[selectedSpell].spellUsableOn&16)!=0){
+             panelAction.set(PanelAction.castOnItem(slot,item.id,selectedSpell));selectedSpell=0;render();
+         }
+         return;
+     }
      if(!gear&&selectedItemSlot>=0){
          if(selectedItemSlot!=slot)panelAction.set(PanelAction.useOnItem(selectedItemSlot,selectedItemId,slot,item.id));
          selectedItemSlot=-1;
