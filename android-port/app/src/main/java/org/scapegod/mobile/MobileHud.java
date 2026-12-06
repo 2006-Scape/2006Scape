@@ -289,25 +289,38 @@ final class MobileHud {
         text(canvas,label,box.x+box.width/2f,box.y+box.height/2f+5,14,TEXT,Paint.Align.CENTER,true);
     }
 
+    int menuWidth(String[] labels){
+        int width=menuLabelWidth("Choose Option");
+        if(labels!=null)for(String label:labels)width=Math.max(width,menuLabelWidth(label));
+        return Math.min(765,Math.max(100,width+8));
+    }
+    private int menuLabelWidth(String label){
+        Bitmap glyphs=cacheFont==null?null:cacheFont.draw(2,false,label,0xffffffff);
+        if(glyphs!=null)return glyphs.getWidth()-3;
+        paint.setTypeface(Typeface.DEFAULT);paint.setTextSize(14);
+        return (int)Math.ceil(paint.measureText(label.replaceAll("@[a-zA-Z0-9]{3}@","")));
+    }
+
     void drawMenu(Canvas canvas, int x, int y, String title, String[] labels) {
+        int width=menuWidth(labels);
         int height=MENU_HEADER+labels.length*MENU_ROW;
         paint.setStyle(Paint.Style.FILL);paint.setColor(0xff5d5447);
-        canvas.drawRect(x,y,x+MENU_WIDTH,y+height,paint);
+        canvas.drawRect(x,y,x+width,y+height,paint);
         paint.setColor(0xff000000);
-        canvas.drawRect(x+1,y+1,x+MENU_WIDTH-1,y+MENU_HEADER-2,paint);
+        canvas.drawRect(x+1,y+1,x+width-1,y+MENU_HEADER-2,paint);
         paint.setStyle(Paint.Style.STROKE);
-        canvas.drawRect(x+1,y+MENU_HEADER,x+MENU_WIDTH-1,y+height-1,paint);
+        canvas.drawRect(x+1,y+MENU_HEADER,x+width-1,y+height-1,paint);
         paint.setStyle(Paint.Style.FILL);
-        menuText(canvas,"Choose Option",x+3,y+MENU_HEADER-8,0xff5d5447,false);
+        menuText(canvas,"Choose Option",x+3,y+MENU_HEADER-8,0xff5d5447,false,width);
         for(int i=0;i<labels.length;i++){
-            menuText(canvas,labels[i],x+3,y+MENU_HEADER+i*MENU_ROW+20,0xffffffff,true);
+            menuText(canvas,labels[i],x+3,y+MENU_HEADER+i*MENU_ROW+20,0xffffffff,true,width);
         }
     }
 
-    private void menuText(Canvas canvas,String label,int x,int baseline,int color,boolean shadow){
+    private void menuText(Canvas canvas,String label,int x,int baseline,int color,boolean shadow,int width){
         Bitmap glyphs=cacheFont==null?null:cacheFont.draw(2,shadow,label,color);
-        if(glyphs==null){fitted(canvas,label,x,baseline,MENU_WIDTH-6,14,color);return;}
-        canvas.save();canvas.clipRect(x,baseline-glyphs.getHeight(),x+MENU_WIDTH-6,baseline+3);
+        if(glyphs==null){fitted(canvas,label,x,baseline,width-6,14,color);return;}
+        canvas.save();canvas.clipRect(x,baseline-glyphs.getHeight(),x+width-6,baseline+3);
         canvas.drawBitmap(glyphs,x,baseline-glyphs.getHeight()+3,null);canvas.restore();
     }
 
