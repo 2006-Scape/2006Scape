@@ -251,13 +251,45 @@ static void unpack(StreamLoader streamLoader) {
         if(enabled){if(enabledBitmap==null)enabledBitmap=sprite(media,true);return enabledBitmap;}
         if(disabledBitmap==null)disabledBitmap=sprite(media,false);return disabledBitmap;
     }
+    // Original extractInterfaceValues arithmetic and configuration opcodes.
+    private Integer configurationValue(int[] code,java.util.function.IntUnaryOperator settings){
+        int k=0,l=0,i1=0;
+        try{
+            while(l<code.length){
+                int j1=code[l++],k1=0,byte0=0;
+                switch(j1){
+                    case 0:return k;
+                    case 5:k1=settings.applyAsInt(code[l++]);break;
+                    case 7:k1=settings.applyAsInt(code[l++])*100/46875;break;
+                    case 13:k1=(settings.applyAsInt(code[l++]) & 1<<code[l++])==0?0:1;break;
+                    case 14:
+                        VarBit bit=VarBit.cache[code[l++]];
+                        k1=settings.applyAsInt(bit.anInt648)>>bit.anInt649 & OriginalScene.VARBIT_MASKS[bit.anInt650-bit.anInt649];
+                        break;
+                    case 15:byte0=1;break;
+                    case 16:byte0=2;break;
+                    case 17:byte0=3;break;
+                    case 20:k1=code[l++];break;
+                    default:return null;
+                }
+                if(byte0==0){
+                    if(i1==0)k+=k1;
+                    if(i1==1)k-=k1;
+                    if(i1==2&&k1!=0)k/=k1;
+                    if(i1==3)k*=k1;
+                    i1=0;
+                }else i1=byte0;
+            }
+        }catch(RuntimeException ex){return null;}
+        return null;
+    }
     boolean selected(java.util.function.IntUnaryOperator settings){
         if(anIntArray245==null||valueIndexArray==null)return false;
         for(int i=0;i<anIntArray245.length;i++){
             if(i>=valueIndexArray.length)return false;
-            int[] code=valueIndexArray[i];
-            if(code.length!=3||code[0]!=5||code[2]!=0)return false;
-            int j=settings.applyAsInt(code[1]),k=anIntArray212[i],op=anIntArray245[i];
+            Integer value=configurationValue(valueIndexArray[i],settings);
+            if(value==null)return false;
+            int j=value,k=anIntArray212[i],op=anIntArray245[i];
             if(op==2?j>=k:op==3?j<=k:op==4?j==k:j!=k)return false;
         }
         return true;
