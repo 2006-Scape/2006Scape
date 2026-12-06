@@ -1203,7 +1203,8 @@ final class OriginalScene {
         }
     }
 
-    int[] npcPortrait(int id,int size)throws IOException {
+    int[] npcPortrait(int id,int size)throws IOException {return npcPortrait(id,size,-1,0);}
+    int[] npcPortrait(int id,int size,int sequence,int elapsed)throws IOException {
         synchronized(OriginalScene.class) {
             if(active!=this||pixels==null)return null;
             try(RandomAccessFile data=open("dat");RandomAccessFile index=open("idx1")) {
@@ -1211,6 +1212,11 @@ final class OriginalScene {
                 EntityDef def=EntityDef.forID(id);
                 Model head=def==null?null:def.method160();
                 if(head==null)return null;
+                int frame=frameAt(sequence,elapsed,true);
+                if(frame!=-1){
+                    head.method469();
+                    head.method470(frame);
+                }
                 int minY=Integer.MAX_VALUE,maxY=Integer.MIN_VALUE,radius=1;
                 for(int i=0;i<head.anInt1626;i++){
                     int y=head.anIntArray1628[i];
