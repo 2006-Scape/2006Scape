@@ -508,6 +508,28 @@ final class OriginalScene {
         return time>=state.moveDuration?to:from+(to-from)*time/state.moveDuration;
     }
 
+    private void placeGroundGraphics(LiveWorld.Snapshot live,int plane){
+        if(live==null||SpotAnim.cache==null)return;
+        for(LiveWorld.GroundGraphic g:live.graphics){
+            int age=(int)((System.nanoTime()-g.received)/20_000_000L)-g.delay;
+            if(age<0||g.plane!=plane||g.id<0||g.id>=SpotAnim.cache.length)continue;
+            SpotAnim graphic=SpotAnim.cache[g.id];
+            if(graphic==null)continue;
+            int frame=frameAt(graphic.anInt406,age,false);
+            if(graphic.aAnimation_407!=null?frame==-1:age>30)continue;
+            int x=(g.x-baseX)*128+64,y=(g.y-baseY)*128+64;
+            if(x<0||y<0||x>=103*128||y>=103*128)continue;
+            Model base=graphic.getModel();
+            if(base==null)continue;
+            Model model=new Model(true,Class36.method532(frame),false,base);
+            if(frame!=-1){model.method469();model.method470(frame);}
+            model.method478(graphic.anInt410,graphic.anInt410,graphic.anInt411);
+            for(int r=0;r<graphic.anInt412/90&&r<3;r++)model.method473();
+            model.method479(64+graphic.anInt413,850+graphic.anInt414,-30,-50,-30,true);
+            world.method285(plane,0,groundHeight(x,y,plane)-g.height,-1,y,60,x,model,false);
+        }
+    }
+
     private void placeGraphic(LiveWorld.Entity entity,Motion state,int plane,int x,int y,int z){
         if(entity.graphic<0||entity.graphic>=SpotAnim.cache.length||tick<state.graphicStart)return;
         SpotAnim graphic=SpotAnim.cache[entity.graphic];
@@ -909,6 +931,7 @@ final class OriginalScene {
                 placeGraphic(actor.local,motion(actor.local),plane,playerX,playerY,elevation);
             placeLive(live,plane,x,y);
             placeProjectiles(live,plane,x,y);
+            placeGroundGraphics(live,plane);
             try {
                 world.method313(cameraX, cameraY, yaw, cameraZ,
                         visiblePlane(cameraX, cameraY, playerX, playerY, plane), pitch);
