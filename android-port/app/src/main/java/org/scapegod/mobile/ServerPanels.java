@@ -85,10 +85,55 @@ final class ServerPanels {
         amountRevision=0;
     }
 
+    private final class CacheScrollView extends android.widget.ScrollView {
+        private final OriginalScrollbar scrollbar=new OriginalScrollbar();
+        private final float density;
+        private boolean thumbDrag;
+        CacheScrollView(){
+            super(activity);density=activity.getResources().getDisplayMetrics().density;
+            setVerticalScrollBarEnabled(false);setPadding(0,0,Math.round(16*density),0);
+        }
+        private int contentHeight(){return getChildCount()==0?0:getChildAt(0).getHeight();}
+        @Override protected void dispatchDraw(android.graphics.Canvas canvas){
+            super.dispatchDraw(canvas);
+            int height=Math.round(getHeight()/density),maximum=Math.round(contentHeight()/density);
+            if(maximum<=height)return;
+            canvas.save();canvas.translate(getWidth()-16*density,getScrollY());canvas.scale(density,density);
+            scrollbar.draw(canvas,media==null?null:media.get(),0,0,height,maximum,Math.round(getScrollY()/density));
+            canvas.restore();
+        }
+        @Override public boolean onInterceptTouchEvent(android.view.MotionEvent event){
+            if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){
+                thumbDrag=event.getX()>=getWidth()-16*density&&contentHeight()>getHeight();
+                if(thumbDrag)return true;
+            }
+            return thumbDrag||super.onInterceptTouchEvent(event);
+        }
+        @Override public boolean onTouchEvent(android.view.MotionEvent event){
+            int action=event.getActionMasked();
+            if(action==android.view.MotionEvent.ACTION_DOWN&&event.getX()>=getWidth()-16*density&&contentHeight()>getHeight())thumbDrag=true;
+            if(!thumbDrag)return super.onTouchEvent(event);
+            if(action==android.view.MotionEvent.ACTION_DOWN||action==android.view.MotionEvent.ACTION_MOVE){
+                int height=Math.round(getHeight()/density),maximum=Math.round(contentHeight()/density);
+                float y=event.getY()/density;
+                int position=Math.round(getScrollY()/density);
+                if(y<16)position-=4;
+                else if(y>=height-16)position+=4;
+                else if(height>32&&maximum>height){
+                    int thumb=Math.min(height-32,Math.max(8,(height-32)*height/maximum));
+                    int track=height-32-thumb;
+                    if(track>0)position=Math.round((y-16-thumb/2f)*(maximum-height)/track);
+                }
+                scrollTo(0,Math.round(Math.max(0,Math.min(maximum-height,position))*density));invalidate();
+            }
+            if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)thumbDrag=false;
+            return true;
+        }
+    }
     private void open(){
         if((panel==ServerUi.BANK||panel==ServerUi.SHOP||panel==ServerUi.TRADE||panel==ServerUi.TRADE_CONFIRM||panel==12140)&&OriginalInterface.interfaceCache!=null){
             bankContent=new android.widget.LinearLayout(activity);bankContent.setOrientation(1);
-            android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(bankContent);
+            android.widget.ScrollView scroll=new CacheScrollView();scroll.addView(bankContent);
             dialog=new AlertDialog.Builder(activity).setTitle(title()).setView(scroll).setNegativeButton("Close",(w,i)->close.run()).setOnCancelListener(w->close.run()).create();
             bankSignature="";bankRows();dialog.show();return;
         }
