@@ -675,6 +675,22 @@ public class MainActivity extends Activity {
  }
 
  private void showEmotes(){
+     if(actor!=null&&actor.widgets!=null&&scene!=null){
+         int root=actor.widgets.sidebars.getOrDefault(12,-1);
+         java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(root,actor.widgets.offsets,actor.widgets.verticalOffsets);
+         java.util.ArrayList<OriginalInterface> buttons=new java.util.ArrayList<>();
+         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+         for(OriginalInterface.Positioned node:nodes){
+             OriginalInterface w=node.widget;
+             if(w.atActionType!=1||w.tooltip==null||w.tooltip.trim().isEmpty())continue;
+             buttons.add(w);labels.add(w.tooltip);
+         }
+         if(!buttons.isEmpty()){
+             new AlertDialog.Builder(this).setTitle("Emotes").setItems(labels.toArray(new String[0]),(dialog,which)->{
+                 if(inWorld()&&!worldBlocked()&&!dialogueOpen())worldAction.set(WorldAction.widgetButton(buttons.get(which).id));
+             }).show();return;
+         }
+     }
      String[] names={"Yes","No","Bow","Angry","Think","Wave","Shrug","Cheer","Beckon","Laugh",
              "Jump for joy","Yawn","Dance","Jig","Spin","Headbang"};
      int[] ids={168,169,164,167,162,163,13370,171,165,170,13366,13368,166,13363,13364,13365};
