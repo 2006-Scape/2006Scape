@@ -78,6 +78,8 @@ final class AccountLogin {
  if(!w.send(ByteString.of(contact.encode(outgoing.getNextKey()))))throw new IOException("Contact action send failed");
  world.widgets.sent(contact);
  if(contact.opcode==126)message="To "+ContactAction.decodeName(contact.name)+": "+contact.contents.replace('|','/');
+ if(contact.opcode==4)message="@pub@"+username+": "+TextInput.processText(contact.contents).replace('|','/');
+
  report("WORLD:"+world.summary()+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);
  }
  WorldAction interaction=worldAction.getAndSet(null);
