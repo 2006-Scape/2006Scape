@@ -377,6 +377,26 @@ public class MainActivity extends Activity {
          if (inWorld() && !overhead && menuLabels == null) rotateCamera(direction);
      }
 
+     @Override public boolean scrollSidebar(float x,float y,float dy){
+         if(!inWorld()||menuLabels!=null||hudTab!=HudLayout.Tab.QUESTS)return false;
+         float px=(x-COMBAT_X)/COMBAT_SCALE,py=(y-COMBAT_Y)/COMBAT_SCALE;
+         for(OriginalInterface.Positioned node:questContainers()){
+             OriginalInterface w=node.widget;
+             if(px<node.x||px>=node.x+w.width+16||py<node.y||py>=node.y+w.height)continue;
+             int max=w.scrollMax-w.height;
+             float delta=dy/COMBAT_SCALE;
+             if(px>=node.x+w.width){
+                 int thumb=Math.min(w.height-32,Math.max(8,(w.height-32)*w.height/w.scrollMax));
+                 int track=w.height-32-thumb;
+                 if(track>0)delta=-delta*max/track;else delta=0;
+             }
+             int current=questScroll.getOrDefault(w.id,0);
+             questScroll.put(w.id,Math.max(0,Math.min(max,current+Math.round(delta))));
+             render();return true;
+         }
+         return false;
+     }
+
      @Override public void drag(float dx,float dy) {
          if(inWorld()&&!overhead&&menuLabels==null){
              cameraYaw=(cameraYaw+Math.round(dx*1024*sensitivity))&2047;
