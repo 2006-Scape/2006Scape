@@ -409,24 +409,19 @@ final class OriginalScene {
                     }
                     continue;
                 }
-                if (id >= 256 && id < 512 && id - 256 < IDK.cache.length) {
+                if (id >= 256 && id < 512) {
+                    if (id - 256 >= IDK.cache.length) return null;
                     IDK kit = IDK.cache[id - 256];
-                    if (kit.method537()) {
-                        Model part = kit.method538();
-                        if (part != null) parts.add(part);
-                    }
-                } else if (i < wornParts.length && wornParts[i] != null) {
-                    int[] worn = wornParts[i];
-                    List<Model> itemParts = new ArrayList<>(3);
-                    for (int j = 1; j < worn.length; j++) {
-                        Model part = Model.method462(worn[j]);
-                        if (part != null) itemParts.add(part);
-                    }
-                    if (!itemParts.isEmpty()) {
-                        Model item = new Model(itemParts.size(), itemParts.toArray(new Model[0]));
-                        item.method475(0, worn[0], 0);
-                        parts.add(item);
-                    }
+                    if (!kit.method537()) return null;
+                    Model part = kit.method538();
+                    if (part != null) parts.add(part);
+                } else if (id >= 512) {
+                    int itemId = id - 512;
+                    if (itemId >= ItemDef.totalItems) return null;
+                    ItemDef item = ItemDef.forID(itemId);
+                    if (!item.method195(appearance.gender)) return null;
+                    Model part = item.method196(appearance.gender);
+                    if (part != null) parts.add(part);
                 }
             }
         }
