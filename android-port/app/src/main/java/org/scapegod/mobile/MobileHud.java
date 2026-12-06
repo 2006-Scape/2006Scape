@@ -66,7 +66,7 @@ final class MobileHud {
                 if(options!=null)inventory(canvas, field(status, "Inventory ").split(","));
                 break;
             case EQUIPMENT:
-                equipment(canvas, field(status, "Equipment ").split(","));
+                if(options!=null)equipment(canvas, field(status, "Equipment ").split(","));
                 break;
             default:
                 for(int i=0;i<options.length;i++){
