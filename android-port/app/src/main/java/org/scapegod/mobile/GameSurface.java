@@ -17,6 +17,8 @@ public final class GameSurface extends View {
         void pointer(int action, int x, int y, int button);
         void zoom(float factor);
         default void drag(float dx,float dy) {}
+        default Bitmap worldDragIcon(int x,int y){return null;}
+        default void worldDrop(int x,int y){}
         default Bitmap sidebarDragIcon(int x,int y){return null;}
         default void sidebarDrop(int x,int y,int toX,int toY) {}
         default boolean scrollSidebar(float x,float y,float dy){return false;}
@@ -41,7 +43,7 @@ public final class GameSurface extends View {
     private Input input;
     private boolean fullscreenWorld, overhead, multiTouch, chatCollapsed;
     private float startX, startY;
-    private boolean sidebarDragged;
+    private boolean sidebarDragged,worldDragged;
     private Bitmap dragIcon;
     private float dragX,dragY;
 
@@ -76,6 +78,8 @@ public final class GameSurface extends View {
                     return input.scrollSidebar(x,y,dy*footerSource().height()/footer.height());
                 }
                 if(!multiTouch&&fullscreenWorld&&input!=null&&viewport.contains(startX,startY)){
+                    if(!worldDragged){dragIcon=input.worldDragIcon((int)((startX-viewport.left)*WORLD_WIDTH/viewport.width()),(int)((startY-viewport.top)*WORLD_HEIGHT/viewport.height()));worldDragged=true;}
+                    if(dragIcon!=null){dragX=last.getX();dragY=last.getY();invalidate();return true;}
                     input.drag(dx/viewport.width(),dy/viewport.height());
                     return true;
                 }
@@ -219,7 +223,7 @@ public final class GameSurface extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {multiTouch = false;sidebarDragged=false;}
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {multiTouch = false;sidebarDragged=false;worldDragged=false;}
         if (event.getPointerCount() > 1 && !multiTouch) {
             multiTouch = true;
             MotionEvent cancel = MotionEvent.obtain(event);
@@ -229,6 +233,7 @@ public final class GameSurface extends View {
         }
         scale.onTouchEvent(event);
         if (!multiTouch) gestures.onTouchEvent(event);
+        if(event.getActionMasked()==MotionEvent.ACTION_UP&&!multiTouch&&worldDragged&&dragIcon!=null&&input!=null&&viewport.contains(event.getX(),event.getY()))input.worldDrop((int)((event.getX()-viewport.left)*WORLD_WIDTH/viewport.width()),(int)((event.getY()-viewport.top)*WORLD_HEIGHT/viewport.height()));
         if(event.getActionMasked()==MotionEvent.ACTION_UP&&!multiTouch&&sidebarDragged&&input!=null&&sidebar.contains(startX,startY)&&sidebar.contains(event.getX(),event.getY())){
             input.sidebarDrop(SIDEBAR.left+(int)((startX-sidebar.left)*SIDEBAR.width()/sidebar.width()),(int)((startY-sidebar.top)*SIDEBAR.height()/sidebar.height()),SIDEBAR.left+(int)((event.getX()-sidebar.left)*SIDEBAR.width()/sidebar.width()),(int)((event.getY()-sidebar.top)*SIDEBAR.height()/sidebar.height()));
         }
