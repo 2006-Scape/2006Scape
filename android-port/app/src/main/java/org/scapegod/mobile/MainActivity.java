@@ -1253,7 +1253,7 @@ public class MainActivity extends Activity {
      if(skull!=null&&target.skullIcon<2){canvas.drawBitmap(skull,target.headX-12,target.headY-offset,null);offset+=25;}
      if(prayer!=null&&(target.kind==LiveWorld.NPC||target.prayerIcon<7))canvas.drawBitmap(prayer,target.headX-12,target.headY-offset,null);
  }
- if(!target.overheadText.isEmpty()){
+ if(!target.overheadText.isEmpty()&&mobileHud.visibleOverhead(target)){
      Bitmap speech=scene==null?null:scene.overheadSpeech(target);
      if(speech!=null){
          int sx=target.speechX,sy=target.speechY,half=Math.max(1,(speech.getWidth()-24)/2),height=speech.getHeight()-64;
@@ -1287,8 +1287,16 @@ public class MainActivity extends Activity {
  Bitmap hit=assets!=null&&type>=0&&type<assets.hitsplats.length?assets.hitsplats[type]:null;
  if(hit!=null){
  paint.setColor(Color.WHITE);canvas.drawBitmap(hit,hx-12,hy-12,paint);
- paint.setColor(Color.BLACK);canvas.drawText(Integer.toString(target.hitAmounts[slot]),hx,hy+4,paint);
- paint.setColor(Color.WHITE);canvas.drawText(Integer.toString(target.hitAmounts[slot]),hx-1,hy+3,paint);
+ String damage=Integer.toString(target.hitAmounts[slot]);
+ Bitmap black=scene==null?null:scene.cacheText(0,false,damage,0xff000000);
+ Bitmap white=scene==null?null:scene.cacheText(0,false,damage,0xffffffff);
+ if(black!=null&&white!=null){
+     canvas.drawBitmap(black,hx-(black.getWidth()-3)/2f,hy+4-black.getHeight()+4,null);
+     canvas.drawBitmap(white,hx-1-(white.getWidth()-3)/2f,hy+3-white.getHeight()+4,null);
+ }else{
+     paint.setColor(Color.BLACK);canvas.drawText(damage,hx,hy+4,paint);
+     paint.setColor(Color.WHITE);canvas.drawText(damage,hx-1,hy+3,paint);
+ }
  }
  }
 
