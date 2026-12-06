@@ -344,7 +344,7 @@ static void unpack(StreamLoader streamLoader) {
     }
     private static void scrollContainers(int id,int x,int y,java.util.List<Positioned> result,java.util.Set<Integer> path,java.util.Map<Integer,Integer> horizontal,java.util.Map<Integer,Integer> vertical){
         if(interfaceCache==null||id<0||id>=interfaceCache.length||interfaceCache[id]==null||!path.add(id))return;
-        OriginalInterface w=interfaceCache[id];x+=horizontal.getOrDefault(id,0);y+=vertical.getOrDefault(id,0);
+        OriginalInterface w=interfaceCache[id];if(w.type==0&&w.aBoolean266&&path.size()>1){path.remove(id);return;}x+=horizontal.getOrDefault(id,0);y+=vertical.getOrDefault(id,0);
         if(w.type==0&&w.scrollMax>w.height)result.add(new Positioned(w,x,y));
         if(w.children!=null)for(int i=0;i<w.children.length;i++)scrollContainers(w.children[i],x+w.childX[i],y+w.childY[i],result,path,horizontal,vertical);
         path.remove(id);
@@ -356,7 +356,7 @@ static void unpack(StreamLoader streamLoader) {
     }
     private static void scrolledLayout(int id,int x,int y,java.util.List<Positioned> result,java.util.Set<Integer> path,java.util.Map<Integer,Integer> horizontal,java.util.Map<Integer,Integer> vertical,java.util.Map<Integer,Integer> scroll,int top,int bottom){
         if(interfaceCache==null||id<0||id>=interfaceCache.length||interfaceCache[id]==null||!path.add(id))return;
-        OriginalInterface w=interfaceCache[id];x+=horizontal.getOrDefault(id,0);y+=vertical.getOrDefault(id,0);
+        OriginalInterface w=interfaceCache[id];if(w.type==0&&w.aBoolean266&&path.size()>1){path.remove(id);return;}x+=horizontal.getOrDefault(id,0);y+=vertical.getOrDefault(id,0);
         if(w.type!=0){if(y>=top&&y+Math.max(1,w.height)<=bottom)result.add(new Positioned(w,x,y));}
         else if(w.children!=null){
             int offset=0;
@@ -374,6 +374,7 @@ static void unpack(StreamLoader streamLoader) {
         OriginalInterface[] cache=interfaceCache;
         if(cache==null||id<0||id>=cache.length||cache[id]==null||!path.add(id))return;
         OriginalInterface w=cache[id];
+        if(w.type==0&&w.aBoolean266&&path.size()>1){path.remove(id);return;}
         x+=horizontal.getOrDefault(id,0);y+=vertical.getOrDefault(id,0);
         if(w.type!=0)result.add(new Positioned(w,x,y));
         if(w.children!=null)for(int i=0;i<w.children.length;i++)layout(w.children[i],x+w.childX[i],y+w.childY[i],result,path,horizontal,vertical);
