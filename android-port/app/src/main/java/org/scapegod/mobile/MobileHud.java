@@ -219,6 +219,7 @@ final class MobileHud {
             canvas.clipPath(path);
             rect.set(cx - 74, cy - 74, cx + 74, cy + 74);
             paint.setFilterBitmap(false);
+            canvas.rotate(-cameraYaw*360f/2048f,cx,cy);
             canvas.drawBitmap(minimap, null, rect, paint);
             paint.setFilterBitmap(true);
             canvas.restore();
@@ -238,7 +239,7 @@ final class MobileHud {
                 558, 221, 11, TEXT, Paint.Align.LEFT, true);
         text(canvas,"Prayer "+prayerPoints,654,221,11,TEXT,Paint.Align.CENTER,true);
         text(canvas,"Run "+runEnergy,750,221,11,TEXT,Paint.Align.RIGHT,true);
-        text(canvas, overhead ? "Tap map to return to 3D" : "Tap map to expand",
+        text(canvas, "Tap map to walk",
                 654, 242, 12, MUTED, Paint.Align.CENTER, false);
 
         HudLayout.Box rotate = HudLayout.ROTATE;
