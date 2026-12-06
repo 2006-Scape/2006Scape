@@ -27,6 +27,7 @@ final class ServerUi {
         final Map<Integer,Integer> portraits, offsets, verticalOffsets, sidebars;
         final Map<Integer,String> playerOptions;
         final int walkable;
+        final int hintType,hintIndex,hintX,hintY,hintOffsetX,hintOffsetY,hintHeight;
         private final int[] experience;
         final Map<Long,Integer> friends;
         final Set<Long> ignored;
@@ -38,6 +39,7 @@ final class ServerUi {
             verticalOffsets=Collections.unmodifiableMap(new LinkedHashMap<>(owner.verticalOffsets));
             playerOptions=Collections.unmodifiableMap(new LinkedHashMap<>(owner.playerOptions));
             walkable=owner.walkable;
+            hintType=owner.hintType;hintIndex=owner.hintIndex;hintX=owner.hintX;hintY=owner.hintY;hintOffsetX=owner.hintOffsetX;hintOffsetY=owner.hintOffsetY;hintHeight=owner.hintHeight;
             experience=owner.xp.clone();
             for(int i=0;i<experience.length;i++)if(!owner.knownSkills.contains(i))experience[i]=-1;
             portraits=Collections.unmodifiableMap(new LinkedHashMap<>(owner.portraits));
@@ -56,6 +58,7 @@ final class ServerUi {
 
     private final Map<Integer,Stack[]> containers=new LinkedHashMap<>();
     private int walkable=-1;
+    private int hintType,hintIndex,hintX,hintY,hintOffsetX,hintOffsetY,hintHeight;
     private final Map<Integer,Integer> sidebars=new LinkedHashMap<>();
     private final Map<Integer,Integer> offsets=new LinkedHashMap<>(),verticalOffsets=new LinkedHashMap<>();
     private final Map<Integer,String> playerOptions=new LinkedHashMap<>();
@@ -76,6 +79,19 @@ final class ServerUi {
         Stream stream=new Stream(data);
         try {
             switch(opcode) {
+                case 254:
+                    if(data.length<1)return false;
+                    int type=stream.readUnsignedByte();
+                    if((type==1||type==10)&&data.length<3)return false;
+                    if(type>=2&&type<=6&&data.length<6)return false;
+                    hintType=type;hintIndex=-1;
+                    if(type==1||type==10)hintIndex=stream.readUnsignedWord();
+                    if(type>=2&&type<=6){
+                        hintOffsetX=type==3?0:type==4?128:64;
+                        hintOffsetY=type==5?0:type==6?128:64;
+                        hintType=2;hintX=stream.readUnsignedWord();hintY=stream.readUnsignedWord();hintHeight=stream.readUnsignedByte();
+                    }
+                    break;
                 case 53: case 34: case 72:
                     if(!container(opcode,stream))return false;
                     break;
