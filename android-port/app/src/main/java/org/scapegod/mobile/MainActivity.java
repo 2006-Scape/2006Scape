@@ -120,6 +120,20 @@ public class MainActivity extends Activity {
      }
  }
 
+ private android.view.View cachedTextView(OriginalInterface w,String label,int color,float scale){
+     Bitmap bitmap=scene==null?null:scene.interfaceText(w,label,color);
+     if(bitmap!=null){
+         ImageView image=new ImageView(this);image.setImageBitmap(bitmap);
+         image.setScaleType(w.aBoolean223?ImageView.ScaleType.FIT_CENTER:ImageView.ScaleType.FIT_START);
+         image.setContentDescription(label.replaceAll("@[a-zA-Z0-9]{3}@",""));
+         return image;
+     }
+     TextView text=new TextView(this);text.setText(label.replaceAll("@[a-zA-Z0-9]{3}@",""));text.setTextColor(color);
+     text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,12*scale);text.setIncludeFontPadding(false);
+     if(w.aBoolean223)text.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+     return text;
+ }
+
  private boolean showCachedDialogue(int id,String[] lines){
      java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(id,actor.widgets.offsets,actor.widgets.verticalOffsets);
      int[] fields=DialogueProtocol.textFields(id);
@@ -141,14 +155,10 @@ public class MainActivity extends Activity {
              Bitmap sprite=w.cachedSprite(scene.interfaceMedia(),false);
              if(sprite!=null){ImageView image=new ImageView(this);image.setImageBitmap(sprite);image.setScaleType(ImageView.ScaleType.FIT_XY);view=image;}
          }else if(w.type==4){
-             TextView text=new TextView(this);
              String label=index>=0?lines[index]:w.disabledText;
              if(label==null||label.isEmpty())continue;
-             text.setText(label.replaceAll("@[a-zA-Z0-9]{3}@",""));text.setTextColor(0xff000000|w.textColor);
-             text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,12*scale);text.setIncludeFontPadding(false);
-             if(w.aBoolean223)text.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-             view=text;
-             if(options&&index>=0){final int component=fields[index];text.setOnClickListener(v->{action.set(new int[]{id,component});dialog.dismiss();});choices++;}
+             view=cachedTextView(w,label,0xff000000|w.textColor,scale);
+             if(options&&index>=0){final int component=fields[index];view.setOnClickListener(v->{action.set(new int[]{id,component});dialog.dismiss();});choices++;}
          }else if(w.type==6&&(portraitNpc()>=0||((id==968||id==973||id==979||id==986)&&actor.appearance!=null))){
              ImageView head=new ImageView(this);view=head;final int npc=portraitNpc();
              final PlayerAppearance appearance=actor.appearance;
@@ -547,7 +557,10 @@ public class MainActivity extends Activity {
                      paint.setTextSize(12);paint.setTextAlign(w.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);
                      int y=node.y+12;
                      for(String part:line.replace("\\n","\n").split("\n")){
-                         canvas.drawText(part.replaceAll("@[a-zA-Z0-9]{3}@",""),node.x+(w.aBoolean223?w.width/2f:0),y,paint);y+=13;
+                         Bitmap glyphs=scene.interfaceText(w,part,paint.getColor());
+                         if(glyphs!=null)canvas.drawBitmap(glyphs,node.x+(w.aBoolean223?(w.width-glyphs.getWidth())/2f:0),y-12,null);
+                         else canvas.drawText(part.replaceAll("@[a-zA-Z0-9]{3}@",""),node.x+(w.aBoolean223?w.width/2f:0),y,paint);
+                         y+=13;
                      }
                  }
              }
@@ -1003,15 +1016,7 @@ public class MainActivity extends Activity {
              }else if(w.type==4){
                  String line=labels.getOrDefault(w.id,w.disabledText);
                  if(line==null||line.isEmpty())continue;
-                 TextView text=new TextView(this);
-                 int color=0xff000000|w.textColor;
-                 if(line.startsWith("@red@"))color=0xffff0000;
-                 else if(line.startsWith("@gre@"))color=0xff00ff00;
-                 else if(line.startsWith("@yel@"))color=0xffffff00;
-                 text.setText(line.replaceAll("@[a-zA-Z0-9]{3}@",""));text.setTextColor(color);
-                 text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,12*scale);text.setIncludeFontPadding(false);
-                 if(w.aBoolean223)text.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-                 view=text;
+                 view=cachedTextView(w,line,0xff000000|w.textColor,scale);
              }
              if(view!=null){
                  int h=Math.max(w.height,14);
