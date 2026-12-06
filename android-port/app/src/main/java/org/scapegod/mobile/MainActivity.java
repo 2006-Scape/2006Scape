@@ -1153,24 +1153,13 @@ public class MainActivity extends Activity {
      render();
  }
  private void inspectOriginalSpell(OriginalInterface spell){
-     StringBuilder description=new StringBuilder();
-     if(spell.anInt230>=0){
-         for(OriginalInterface.Positioned node:OriginalInterface.layout(spell.anInt230,java.util.Collections.emptyMap(),java.util.Collections.emptyMap())){
-             OriginalInterface w=node.widget;
-             if(w.type!=4)continue;
-             String line=w.selected(this::setting,actor)&&w.enabledText!=null&&!w.enabledText.isEmpty()?w.enabledText:w.disabledText;
-             if(actor!=null&&actor.world!=null)line=actor.world.labels.getOrDefault(w.id,line);
-             if(line!=null&&!line.isEmpty())description.append(line.replaceAll("@[a-zA-Z0-9]{3}@","")).append('\n');
-         }
-     }
-     for(Spellbook.Spell entry:Spellbook.SPELLS)if(entry.id==spell.id){
-         spellDetails(entry);return;
-     }
-     String name=spell.spellName==null||spell.spellName.isEmpty()?spell.selectedActionName:spell.spellName;
-     new AlertDialog.Builder(this).setTitle(name==null?"Spell":name)
-         .setMessage(description.toString().trim())
-         .setNegativeButton("Cancel",null)
-         .setPositiveButton("Select",(dialog,which)->selectedSpell=spell.id).show();
+     cachedTooltip=-1;
+     selectedItemSlot=-1;selectedItemId=-1;
+     if(selectedSpell==spell.id){selectedSpell=0;render();return;}
+     if(!spell.selected(this::setting,actor)){inspectCachedTooltip(spell);return;}
+     if(spell.spellUsableOn!=0){selectedSpell=spell.id;}
+     else {selectedSpell=0;worldAction.set(WorldAction.button(spell.id));}
+     render();
  }
  private OriginalInterface.Positioned inventoryLayout(){
      if(hudTab!=HudLayout.Tab.INVENTORY&&hudTab!=HudLayout.Tab.EQUIPMENT)return null;
@@ -1704,6 +1693,7 @@ public class MainActivity extends Activity {
          if(widget.type==5){
              Bitmap sprite=widget.cachedSprite(scene.interfaceMedia(),selected);
              if(sprite!=null){p.setColor(Color.WHITE);c.drawBitmap(sprite,node.x,node.y,p);}
+             if(hudTab==HudLayout.Tab.MAGIC&&selectedSpell==widget.id){p.setColor(Color.WHITE);p.setStyle(Paint.Style.STROKE);c.drawRect(node.x,node.y,node.x+widget.width,node.y+widget.height,p);p.setStyle(Paint.Style.FILL);}
          }else if(widget.type==4){
              String label=selected&&widget.enabledText!=null&&!widget.enabledText.isEmpty()?widget.enabledText:widget.disabledText;
              if(actor!=null&&actor.world!=null)label=actor.world.labels.getOrDefault(widget.id,label);
