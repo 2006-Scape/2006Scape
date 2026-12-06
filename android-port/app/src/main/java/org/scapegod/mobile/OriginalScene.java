@@ -58,6 +58,9 @@ final class OriginalScene {
         final String name;
         int prayerIcon=-1,skullIcon=-1,hitType;
         String overheadText="";
+        int[] hitAmounts=new int[4],hitTypes=new int[4];
+        long[] hitExpiry=new long[4];
+        long healthUntil;
         final String[] actions;
         Target(int kind,int id,int x,int y,int plane,int[] point,String name,String[] actions,
                int damage,int hp,int maxHp,int hitAge) {
@@ -1016,6 +1019,8 @@ final class OriginalScene {
         Target target=new Target(entity.kind,entity.index,entity.x,entity.y,plane,projection,name,
                 actions==null?null:actions.clone(),entity.damage,entity.hp,entity.maxHp,tick-state.hitStart);
         target.hitType=entity.hitType;
+        target.hitAmounts=entity.hitArray.clone();target.hitTypes=entity.hitMarkTypes.clone();
+        target.hitExpiry=entity.hitsLoopCycle.clone();target.healthUntil=entity.healthUntil;
         if(tick-state.overheadStart<150)target.overheadText=entity.overheadText;
         if(entity.appearance!=null){
             target.prayerIcon=entity.appearance.prayerIcon;
