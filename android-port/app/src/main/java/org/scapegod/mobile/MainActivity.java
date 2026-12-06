@@ -1243,6 +1243,12 @@ public class MainActivity extends Activity {
  paint.setTextSize(11);
  paint.setTextAlign(Paint.Align.CENTER);
  paint.setTypeface(Typeface.DEFAULT_BOLD);
+ ServerUi.Snapshot hints=actor==null?null:actor.widgets;
+ if(scene!=null&&hints!=null){
+     int[] point=scene.groundHint(hints);
+     Bitmap arrow=point==null?null:scene.hintSprite(0);
+     if(arrow!=null)canvas.drawBitmap(arrow,point[0]-12,point[1]-28,null);
+ }
  java.util.ArrayList<int[]> speechBounds=new java.util.ArrayList<>();
  for(OriginalScene.Target target:targets){
  int x=target.screenX,y=target.screenY;
@@ -1252,6 +1258,16 @@ public class MainActivity extends Activity {
      int offset=30;
      if(skull!=null&&target.skullIcon<2){canvas.drawBitmap(skull,target.headX-12,target.headY-offset,null);offset+=25;}
      if(prayer!=null&&(target.kind==LiveWorld.NPC||target.prayerIcon<7))canvas.drawBitmap(prayer,target.headX-12,target.headY-offset,null);
+ }
+ if(scene!=null&&hints!=null&&target.id==hints.hintIndex){
+     if(hints.hintType==1&&target.kind==LiveWorld.NPC&&OriginalScene.tick%20<10){
+         Bitmap arrow=scene.hintSprite(0);
+         if(arrow!=null)canvas.drawBitmap(arrow,target.headX-12,target.headY-28,null);
+     }else if(hints.hintType==10&&target.kind==LiveWorld.PLAYER){
+         Bitmap arrow=scene.hintSprite(1);
+         int offset=30+(target.skullIcon>=0&&target.skullIcon<2?25:0)+(target.prayerIcon>=0&&target.prayerIcon<7?18:0);
+         if(arrow!=null)canvas.drawBitmap(arrow,target.headX-12,target.headY-offset,null);
+     }
  }
  if(!target.overheadText.isEmpty()&&mobileHud.visibleOverhead(target)){
      Bitmap speech=scene==null?null:scene.overheadSpeech(target);
