@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
      if(DialogueProtocol.hasOptions(id)){
          int[] fields=DialogueProtocol.textFields(id);
          if(lines.length==fields.length)new AlertDialog.Builder(this).setTitle("Choose a response")
-             .setItems(lines,(dialog,choice)->action.set(new int[]{id,fields[choice]})).show();
+             .setItems(lines,(dialog,choice)->{if(chatId()==id)action.set(new int[]{id,fields[choice]});}).show();
      }else if(DialogueProtocol.isDialogue(id)){
          LinearLayout content=new LinearLayout(this);
          content.setOrientation(LinearLayout.VERTICAL);
@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
          text.setText(android.text.TextUtils.join("\n",lines).replaceAll("@[a-zA-Z0-9]{3}@",""));
          content.addView(text);
          new AlertDialog.Builder(this).setTitle("Game dialogue").setView(content)
-             .setPositiveButton("Continue",(dialog,choice)->action.set(new int[]{id,0}))
+             .setPositiveButton("Continue",(dialog,choice)->{if(chatId()==id)action.set(new int[]{id,0});})
              .setNegativeButton("Close",null).show();
      }
  }
@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
              String label=index>=0?lines[index]:w.disabledText;
              if(label==null||label.isEmpty())continue;
              view=cachedTextView(w,label,0xff000000|w.textColor,scale);
-             if(options&&index>=0){final int component=fields[index];view.setOnClickListener(v->{action.set(new int[]{id,component});dialog.dismiss();});choices++;}
+             if(options&&index>=0){final int component=fields[index];view.setOnClickListener(v->{if(chatId()==id)action.set(new int[]{id,component});dialog.dismiss();});choices++;}
          }else if(w.type==6&&(portraitNpc()>=0||((id==968||id==973||id==979||id==986)&&actor.appearance!=null))){
              ImageView head=new ImageView(this);view=head;final int npc=portraitNpc();
              final PlayerAppearance appearance=actor.appearance;
@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
          }
      }
      if(options&&choices!=fields.length)return false;
-     if(!options)dialog.setButton(AlertDialog.BUTTON_POSITIVE,"Continue",(d,which)->action.set(new int[]{id,0}));
+     if(!options)dialog.setButton(AlertDialog.BUTTON_POSITIVE,"Continue",(d,which)->{if(chatId()==id)action.set(new int[]{id,0});});
      dialog.show();return true;
  }
 
