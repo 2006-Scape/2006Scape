@@ -78,6 +78,36 @@ public class MainActivity extends Activity {
          render();showChatModes();
      }).setNegativeButton("Close",null).show();
  }
+ private int amountPanel=-1;
+ private String amountDigits="";
+ private void beginAmount(int id){amountPanel=id;amountDigits="";if(chatCollapsed){chatCollapsed=false;view.collapseChat(false);}render();}
+ private boolean amountTap(int x,int y){
+     if(amountPanel<0)return false;
+     if(interfaceId()!=amountPanel){amountPanel=-1;return false;}
+     if(y<GameSurface.WORLD_HEIGHT)return true;
+     int row=(y-GameSurface.WORLD_HEIGHT-45)/25;
+     if(y>=GameSurface.WORLD_HEIGHT+45&&row>=0&&row<2&&x>=20&&x<530){
+         int col=(x-20)/85;
+         if(col<5){int digit=row*5+col;if(amountDigits.length()<10)amountDigits+=digit;}
+         else if(row==0){if(!amountDigits.isEmpty())amountDigits=amountDigits.substring(0,amountDigits.length()-1);}
+         else {try{if(panels.submitAmount(amountPanel,Integer.parseInt(amountDigits)))amountPanel=-1;}catch(NumberFormatException ignored){}}
+     }else if(y>=GameSurface.WORLD_HEIGHT+95&&x<550)amountPanel=-1;
+     render();return true;
+ }
+ private void drawAmount(Canvas c,Paint p){
+     if(amountPanel<0)return;
+     if(interfaceId()!=amountPanel){amountPanel=-1;return;}
+     int y=GameSurface.WORLD_HEIGHT;
+     p.setColor(0xffc6b79a);c.drawRect(0,y,550,y+120,p);
+     p.setTextAlign(Paint.Align.CENTER);p.setColor(Color.BLACK);p.setTextSize(15);
+     c.drawText("Enter amount:",275,y+17,p);c.drawText(amountDigits+"*",275,y+36,p);
+     for(int row=0;row<2;row++)for(int col=0;col<6;col++){
+         int x=20+col*85,top=y+45+row*25;
+         p.setColor(0xff5d5447);c.drawRect(x,top,x+82,top+23,p);
+         p.setColor(Color.WHITE);c.drawText(col<5?Integer.toString(row*5+col):row==0?"Delete":"Enter",x+41,top+17,p);
+     }
+     p.setColor(Color.BLACK);c.drawText("Cancel",275,y+112,p);p.setTextAlign(Paint.Align.LEFT);
+ }
  private void composePublicChat(){
      android.widget.EditText input=new android.widget.EditText(this);
      input.setSingleLine(true);input.setHint("Enter message");
@@ -486,6 +516,7 @@ public class MainActivity extends Activity {
  public void onCreate(Bundle b){super.onCreate(b);immersive();view=new GameSurface(this);setContentView(view);
  audio=new MobileAudio(this);
  panels=new ServerPanels(this,id->itemInfo(id).name,panelAction::set,this::dismissWorldInterface);
+ panels.setAmountEntry(this::beginAmount);
  panels.setMenuHud(mobileHud);
  panels.setItemIcon(this::itemIcon);
  panels.setMedia(()->scene==null?null:scene.interfaceMedia());
@@ -1027,6 +1058,7 @@ public class MainActivity extends Activity {
  }
 
  private void handleTap(int x, int y, int button) {
+     if(amountTap(x,y))return;
      if (menuLabels != null) {
          chooseItemMenu(x, y);
          return;
@@ -1824,6 +1856,7 @@ public class MainActivity extends Activity {
  }
 
  if (world && menuLabels != null) mobileHud.drawMenu(c, menuX, menuY, menuTitle, menuLabels);
+ if(world)drawAmount(c,p);
  view.submitFrame(hud,world,map,renderedTop);
  }
  private void itemMenu(int slot, int y, boolean gear) {
