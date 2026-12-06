@@ -148,7 +148,7 @@ final class OriginalScene {
         final int kind,id,x,y,plane,screenX,screenY,depth,damage,hp,maxHp,hitAge;
         final String name;
         String description;
-        int prayerIcon=-1,skullIcon=-1,hitType,combatLevel=-1;
+        int prayerIcon=-1,skullIcon=-1,hitType,combatLevel=-1,team;
         String overheadText="";
         int overheadColor,overheadEffect,overheadAge,speechX,speechY,headX,headY,hitX,hitY;
         int[] hitAmounts=new int[4],hitTypes=new int[4];
@@ -1198,6 +1198,7 @@ final class OriginalScene {
             target.prayerIcon=entity.appearance.prayerIcon;
             target.skullIcon=entity.appearance.skullIcon;
             target.combatLevel=entity.appearance.combatLevel;
+            target.team=playerTeam(entity.appearance);
         }
         targets.add(target);
     }
