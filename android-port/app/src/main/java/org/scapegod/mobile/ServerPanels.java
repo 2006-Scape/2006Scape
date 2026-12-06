@@ -136,9 +136,12 @@ final class ServerPanels {
         return false;
     }
     boolean viewportInfo(int id){
-        if(id!=12140&&id!=1908&&id!=ServerUi.EQUIPMENT_STATS)return false;
+        if(id!=12140&&id!=1908&&id!=ServerUi.EQUIPMENT_STATS&&id!=ServerUi.PIN&&id!=ServerUi.PIN_SETTINGS)return false;
         if(OriginalInterface.interfaceCache==null||media==null||media.get()==null||fonts==null)return false;
-        return !OriginalInterface.layout(id,java.util.Collections.emptyMap(),java.util.Collections.emptyMap()).isEmpty();
+        java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(id,java.util.Collections.emptyMap(),java.util.Collections.emptyMap());
+        if(id==ServerUi.PIN){int digits=0;for(OriginalInterface.Positioned n:nodes)for(int label:ServerUi.PIN_LABELS)if(n.widget.id==label)digits++;return digits==ServerUi.PIN_LABELS.length;}
+        if(id==ServerUi.PIN_SETTINGS){for(OriginalInterface.Positioned n:nodes)if(n.widget.id==15078)return true;return false;}
+        return !nodes.isEmpty();
     }
     void drawInfo(android.graphics.Canvas c,android.graphics.Paint p){
         if(snapshot==null||dialog!=null||!viewportInfo(panel))return;
@@ -154,12 +157,20 @@ final class ServerPanels {
     boolean infoTap(int x,int y){
         if(snapshot==null||dialog!=null||!viewportInfo(panel))return false;
         x-=19;y-=4;
-        for(OriginalInterface.Positioned n:OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets)){
+        java.util.List<OriginalInterface.Positioned> nodes=OriginalInterface.layout(panel,snapshot.offsets,snapshot.verticalOffsets);
+        if(panel==ServerUi.PIN){
+            for(OriginalInterface.Positioned n:nodes)for(int i=0;i<ServerUi.PIN_LABELS.length;i++)if(n.widget.id==ServerUi.PIN_LABELS[i]){
+                String digit=text(n.widget.id,"");
+                if(digit.length()==1&&Character.isDigit(digit.charAt(0))&&x>=n.x-8&&x<n.x+Math.max(20,n.widget.width)+8&&y>=n.y-8&&y<n.y+Math.max(16,n.widget.height)+8){send.accept(PanelAction.button(panel,58025+i));return true;}
+            }
+        }
+        for(OriginalInterface.Positioned n:nodes){
             OriginalInterface w=n.widget;
             if(w.atActionType==0||x<n.x||y<n.y||x>=n.x+w.width||y>=n.y+w.height)continue;
             String tip=w.tooltip==null?"":w.tooltip.toLowerCase(java.util.Locale.ROOT);
             if(w.atActionType==3||tip.contains("close"))close.run();
-            else send.accept(PanelAction.button(panel,w.id));
+            else if(panel==ServerUi.PIN_SETTINGS&&w.id==15078)send.accept(PanelAction.button(panel,58230));
+            else if(panel!=ServerUi.PIN)send.accept(PanelAction.button(panel,w.id));
             return true;
         }return true;
     }
