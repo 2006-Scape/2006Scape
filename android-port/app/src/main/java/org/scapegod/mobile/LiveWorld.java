@@ -20,7 +20,7 @@ final class LiveWorld {
         long healthUntil;
 
         String overheadText="";
-        int overheadRevision;
+        int overheadRevision,overheadColor,overheadEffect;
         int graphic=-1,graphicHeight,graphicDelay,graphicRevision;
         PlayerAppearance appearance;
         final int[] smallX = new int[10], smallY = new int[10];
@@ -42,7 +42,7 @@ final class LiveWorld {
             copy.sequenceReceived=sequenceReceived;
             copy.repeatResetElapsed=repeatResetElapsed; copy.repeatRevision=repeatRevision;
             copy.animation=animation; copy.delay=delay; copy.revision=revision; copy.appearance=appearance;
-            copy.hitType=hitType;copy.target=target;copy.overheadText=overheadText;copy.overheadRevision=overheadRevision;
+            copy.hitType=hitType;copy.target=target;copy.overheadText=overheadText;copy.overheadRevision=overheadRevision;copy.overheadColor=overheadColor;copy.overheadEffect=overheadEffect;
             copy.damage=damage; copy.hp=hp; copy.maxHp=maxHp; copy.hitRevision=hitRevision;
             System.arraycopy(hitArray,0,copy.hitArray,0,4);
             System.arraycopy(hitMarkTypes,0,copy.hitMarkTypes,0,4);
@@ -300,7 +300,7 @@ final class LiveWorld {
         if ((mask&0x400)!=0) s.currentOffset+=9;
         if ((mask&0x100)!=0) player.graphic(s.method434(),s.readDWord());
         if ((mask&8)!=0) player.sequence(s.method434(),s.method427());
-        if ((mask&4)!=0) {player.overheadText=s.readString();player.overheadRevision++;}
+        if ((mask&4)!=0) {player.overheadText=s.readString();player.overheadColor=0;player.overheadEffect=0;player.overheadRevision++;}
         if ((mask&0x80)!=0) {
             int effects=s.method434();
             int rights=s.readUnsignedByte();
@@ -309,7 +309,7 @@ final class LiveWorld {
             byte[] encoded=new byte[length];
             s.method442(length,0,encoded);
             String spoken=TextInput.method525(length,new Stream(encoded));
-            player.overheadText=spoken;
+            player.overheadText=spoken;player.overheadColor=effects>>>8;player.overheadEffect=effects&255;
             player.overheadRevision++;
             if(player.appearance!=null&&!player.appearance.name.isEmpty()){
                 String name=player.appearance.name;
