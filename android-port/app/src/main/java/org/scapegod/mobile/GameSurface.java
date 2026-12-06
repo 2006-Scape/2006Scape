@@ -62,6 +62,11 @@ public final class GameSurface extends View {
                     float y=SIDEBAR.top+(startY-sidebar.top)*SIDEBAR.height()/sidebar.height();
                     return input.scrollSidebar(x,y,dy*SIDEBAR.height()/sidebar.height());
                 }
+                if(!multiTouch&&fullscreenWorld&&input!=null&&footer.contains(startX,startY)){
+                    float x=(startX-footer.left)*FOOTER.width()/footer.width();
+                    float y=footerSource().top+(startY-footer.top)*footerSource().height()/footer.height();
+                    return input.scrollSidebar(x,y,dy*footerSource().height()/footer.height());
+                }
                 if(!multiTouch&&fullscreenWorld&&input!=null&&viewport.contains(startX,startY)){
                     input.drag(dx/viewport.width(),dy/viewport.height());
                     return true;
