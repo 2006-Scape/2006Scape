@@ -1655,7 +1655,7 @@ public class MainActivity extends Activity {
  }
  long combatCycle=System.nanoTime()/20_000_000L;
  if(target.healthUntil>combatCycle&&target.maxHp>0){
- float filled=30f*Math.max(0,Math.min(target.hp,target.maxHp))/target.maxHp;
+ int filled=(int)(30L*Math.max(0,Math.min(target.hp,target.maxHp))/target.maxHp);
  paint.setColor(0xff00ff00);canvas.drawRect(target.headX-15,target.headY-3,target.headX-15+filled,target.headY+2,paint);
  paint.setColor(0xffff0000);canvas.drawRect(target.headX-15+filled,target.headY-3,target.headX+15,target.headY+2,paint);
  }
@@ -1670,10 +1670,10 @@ public class MainActivity extends Activity {
  Bitmap black=scene==null?null:scene.cacheText(0,false,damage,0xff000000);
  Bitmap white=scene==null?null:scene.cacheText(0,false,damage,0xffffffff);
  if(black!=null&&white!=null){
-     canvas.drawBitmap(black,hx-(black.getWidth()-3)/2f,hy+4-black.getHeight()+4,null);
-     canvas.drawBitmap(white,hx-1-(white.getWidth()-3)/2f,hy+3-white.getHeight()+4,null);
+     canvas.drawBitmap(black,hx-black.getWidth()/2f,hy+4-black.getHeight()+4,null);
+     canvas.drawBitmap(white,hx-1-white.getWidth()/2f,hy+3-white.getHeight()+4,null);
  }else{
-     paint.setColor(Color.BLACK);canvas.drawText(damage,hx,hy+4,paint);
+     paint.setTextAlign(Paint.Align.CENTER);paint.setColor(Color.BLACK);canvas.drawText(damage,hx,hy+4,paint);
      paint.setColor(Color.WHITE);canvas.drawText(damage,hx-1,hy+3,paint);
  }
  }
