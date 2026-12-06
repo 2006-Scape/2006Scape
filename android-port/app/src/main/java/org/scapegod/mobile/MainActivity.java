@@ -1281,7 +1281,11 @@ public class MainActivity extends Activity {
                  else if(label.startsWith("@gre@"))p.setColor(0xff00ff00);
                  label=label.replaceAll("@[a-zA-Z0-9]{3}@","");
              }
-             c.drawText(label,node.x+(widget.aBoolean223?widget.width/2f:0),node.y+12,p);
+             Bitmap originalText=scene.interfaceText(widget,label,p.getColor());
+             if(originalText!=null){
+                 p.setColor(Color.WHITE);
+                 c.drawBitmap(originalText,node.x+(widget.aBoolean223?(widget.width-originalText.getWidth())/2f:0),node.y,p);
+             }else c.drawText(label,node.x+(widget.aBoolean223?widget.width/2f:0),node.y+12,p);
              p.setTextAlign(Paint.Align.LEFT);
          }
      }
