@@ -22,6 +22,7 @@ final class LiveWorld {
         String overheadText="";
         int overheadRevision,overheadColor,overheadEffect;
         int graphic=-1,graphicHeight,graphicDelay,graphicRevision;
+        long graphicReceived;
         PlayerAppearance appearance;
         final int[] smallX = new int[10], smallY = new int[10];
         final boolean[] runningSteps = new boolean[10];
@@ -49,7 +50,7 @@ final class LiveWorld {
             System.arraycopy(hitsLoopCycle,0,copy.hitsLoopCycle,0,4);
             copy.healthUntil=healthUntil;
             copy.graphic=graphic;copy.graphicHeight=graphicHeight;copy.graphicDelay=graphicDelay;
-            copy.graphicRevision=graphicRevision;
+            copy.graphicRevision=graphicRevision;copy.graphicReceived=graphicReceived;
             return copy;
         }
 
@@ -109,7 +110,8 @@ final class LiveWorld {
 
         void graphic(int id,int packed){
             graphic=id==65535?-1:id;
-            graphicHeight=packed>>16;
+            graphicHeight=packed>>>16;
+            graphicReceived=System.nanoTime();
             graphicDelay=packed&65535;
             graphicRevision++;
         }
