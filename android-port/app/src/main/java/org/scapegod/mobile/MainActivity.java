@@ -969,7 +969,7 @@ public class MainActivity extends Activity {
      c.translate(COMBAT_X,COMBAT_Y);c.scale(COMBAT_SCALE,COMBAT_SCALE);
      for(OriginalInterface.Positioned node:combatLayout()){
          OriginalInterface widget=node.widget;
-         boolean selected=widget.selected(this::setting);
+         boolean selected=widget.selected(this::setting,actor);
          if(widget.type==5){
              Bitmap sprite=widget.cachedSprite(scene.interfaceMedia(),selected);
              if(sprite!=null){p.setColor(Color.WHITE);c.drawBitmap(sprite,node.x,node.y,p);}
