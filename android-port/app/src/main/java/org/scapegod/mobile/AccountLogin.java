@@ -85,6 +85,7 @@ final class AccountLogin {
  WorldAction interaction=worldAction.getAndSet(null);
  if(loggedIn&&interaction!=null&&(((interfaces.main==-1||interfaces.main==5596)&&!DialogueProtocol.blocksWorld(interfaces.chat)&&world.accepts(interaction))||interaction.opcode==130)){
  int sx=world.baseX+world.x,sy=world.baseY+world.y;
+ interaction=world.live.refreshTarget(interaction,world.baseX,world.baseY);
  int[][] approach=OriginalScene.interactionRoute(sx,sy,interaction);
  if(approach!=null&&approach.length>0&&!(approach.length==1&&approach[0][0]==sx&&approach[0][1]==sy)){
  int n=Math.min(25,approach.length),fx=approach[0][0],fy=approach[0][1];
