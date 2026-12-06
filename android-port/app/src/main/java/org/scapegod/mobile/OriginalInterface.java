@@ -357,7 +357,7 @@ static void unpack(StreamLoader streamLoader) {
     private static void scrolledLayout(int id,int x,int y,java.util.List<Positioned> result,java.util.Set<Integer> path,java.util.Map<Integer,Integer> horizontal,java.util.Map<Integer,Integer> vertical,java.util.Map<Integer,Integer> scroll,int top,int bottom){
         if(interfaceCache==null||id<0||id>=interfaceCache.length||interfaceCache[id]==null||!path.add(id))return;
         OriginalInterface w=interfaceCache[id];if(w.type==0&&w.aBoolean266&&path.size()>1){path.remove(id);return;}x+=horizontal.getOrDefault(id,0);y+=vertical.getOrDefault(id,0);
-        if(w.type!=0){if(y>=top&&y+Math.max(1,w.height)<=bottom)result.add(new Positioned(w,x,y));}
+        if(w.type!=0){int visibleHeight=w.type==4?Math.min(14,Math.max(1,w.height)):Math.max(1,w.height);if(y>=top&&y+visibleHeight<=bottom)result.add(new Positioned(w,x,y));}
         else if(w.children!=null){
             int offset=0;
             if(w.scrollMax>w.height){top=Math.max(top,y);bottom=Math.min(bottom,y+w.height);offset=Math.max(0,Math.min(w.scrollMax-w.height,scroll.getOrDefault(id,0)));}
