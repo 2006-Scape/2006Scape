@@ -1383,6 +1383,7 @@ public class MainActivity extends Activity {
  if(instruction.isEmpty()&&android.os.SystemClock.elapsedRealtime()<xpUntil)instruction=xpNotice;
  if(instruction.isEmpty()&&actor!=null&&actor.widgets!=null&&actor.widgets.walkable==197&&actor.world!=null)
      instruction="Wilderness · "+actor.world.labels.getOrDefault(199,"PvP area");
+ mobileHud.setCameraYaw(cameraYaw);
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
          instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, inventoryLayout()!=null?null:originalSidebar()&&!combatLayout().isEmpty()?new String[0]:hudOptions());
