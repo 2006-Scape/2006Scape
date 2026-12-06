@@ -217,4 +217,18 @@ static void unpack(StreamLoader streamLoader) {
 
 	}
 
+
+    static java.util.List<OriginalInterface> buttons(int root){
+        java.util.List<OriginalInterface> result=new java.util.ArrayList<>();
+        collect(root,result,new java.util.HashSet<Integer>());
+        return result;
+    }
+    private static void collect(int id,java.util.List<OriginalInterface> result,java.util.Set<Integer> seen){
+        OriginalInterface[] cache=interfaceCache;
+        if(cache==null||id<0||id>=cache.length||!seen.add(id))return;
+        OriginalInterface w=cache[id];
+        if(w==null)return;
+        if((w.atActionType==1||w.atActionType==4||w.atActionType==5)&&w.tooltip!=null&&!w.tooltip.isEmpty())result.add(w);
+        if(w.children!=null)for(int child:w.children)collect(child,result,seen);
+    }
 }
