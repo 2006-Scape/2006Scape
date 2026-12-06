@@ -549,7 +549,7 @@ public class NpcActions {
                 } else if (player.romeojuliet == 10) {
                     player.getDialogueHandler().sendDialogues(408, npcType);
                 } else if (player.romeojuliet == 30) {
-                    player.getDialogueHandler().sendDialogues(415, npcType);
+                    player.getDialogueHandler().sendDialogues(424, npcType);
                 } else if (player.romeojuliet == 40) {
                     player.getDialogueHandler().sendDialogues(431, npcType);
                 } else if (player.romeojuliet == 45) {
@@ -590,6 +590,9 @@ public class NpcActions {
                     player.getDialogueHandler().sendDialogues(410, npcType);
                 } else if (player.romeojuliet == 20) {
                     player.getDialogueHandler().sendDialogues(414, npcType);
+                    if (!player.getItemAssistant().playerHasItem(755, 1)) {
+                        player.getItemAssistant().addOrDropItem(755, 1);
+                    }
                 } else if (player.romeojuliet == 50) {
                     player.getDialogueHandler().sendDialogues(457, npcType);
                 } else if (player.romeojuliet == 60) {
