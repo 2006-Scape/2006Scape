@@ -1639,7 +1639,7 @@ public class MainActivity extends Activity {
      if(flashed>=0&&actor.widgets.flashRevision!=flashAcknowledged)
          instruction="Open "+HudLayout.TAB_PROMPTS[flashed<14?flashed:0];
  }
- if(instruction.isEmpty()&&android.os.SystemClock.elapsedRealtime()<xpUntil)instruction=xpNotice;
+ if(chatId()!=6179&&instruction.isEmpty()&&android.os.SystemClock.elapsedRealtime()<xpUntil)instruction=xpNotice;
  if(instruction.isEmpty()&&actor!=null&&actor.widgets!=null&&actor.widgets.walkable==197&&actor.world!=null)
      instruction="Wilderness · "+actor.world.labels.getOrDefault(199,"PvP area");
  mobileHud.setAuxiliaryTitle(auxiliaryTab==11?"Settings":auxiliaryTab==12?"Emotes":auxiliaryTab==13?"Music":auxiliaryTab==8?"Friends":auxiliaryTab==9?"Ignore list":null);
@@ -1672,7 +1672,8 @@ public class MainActivity extends Activity {
          String[] lines=chatLines();int[] fields=DialogueProtocol.textFields(6179);
          for(OriginalInterface.Positioned node:achievement){
              OriginalInterface w=node.widget;
-             if(w.type==5){
+             if(w.type==3){p.setColor(0xff000000|w.textColor);p.setStyle(w.aBoolean227?Paint.Style.FILL:Paint.Style.STROKE);c.drawRect(node.x,node.y,node.x+w.width,node.y+w.height,p);p.setStyle(Paint.Style.FILL);}
+             else if(w.type==5){
                  Bitmap sprite=w.cachedSprite(scene.interfaceMedia(),false);
                  if(sprite!=null){p.setColor(Color.WHITE);c.drawBitmap(sprite,node.x,node.y,p);}
              }else if(w.type==4){
@@ -1680,10 +1681,9 @@ public class MainActivity extends Activity {
                  for(int j=0;j<fields.length&&j<lines.length;j++)if(fields[j]==w.id)label=lines[j];
                  if(actor.world!=null)label=actor.world.labels.getOrDefault(w.id,label);
                  if(label==null||label.isEmpty())continue;
-                 p.setColor(0xff000000|w.textColor);p.setTextSize(12);
-                 p.setTextAlign(w.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);
-                 c.drawText(label.replaceAll("@[a-zA-Z0-9]{3}@",""),node.x+(w.aBoolean223?w.width/2f:0),node.y+12,p);
-                 p.setTextAlign(Paint.Align.LEFT);
+                 Bitmap glyph=scene.interfaceText(w,label,0xff000000|w.textColor);
+                 if(glyph!=null){p.setColor(Color.WHITE);c.drawBitmap(glyph,node.x+(w.aBoolean223?(w.width-glyph.getWidth())/2f:0),node.y,p);}
+                 else {p.setColor(0xff000000|w.textColor);p.setTextSize(12);p.setTextAlign(w.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);c.drawText(label.replaceAll("@[a-zA-Z0-9]{3}@",""),node.x+(w.aBoolean223?w.width/2f:0),node.y+12,p);p.setTextAlign(Paint.Align.LEFT);}
              }
          }
          c.restore();
@@ -1802,7 +1802,7 @@ public class MainActivity extends Activity {
          }
      }
  }
- if(android.os.SystemClock.elapsedRealtime()<xpUntil){
+ if(chatId()!=6179&&android.os.SystemClock.elapsedRealtime()<xpUntil){
      p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(17);
      p.setColor(0xdd211b15);c.drawRoundRect(134,11,401,44,8,8,p);
      p.setColor(0xffefca76);c.drawText(xpNotice,267,33,p);
