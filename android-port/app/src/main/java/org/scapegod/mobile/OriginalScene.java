@@ -104,6 +104,29 @@ final class OriginalScene {
     private int[][][] heights;
     private int baseX, baseY, scenePlane = -1;
     private CollisionMap[] sceneCollision;
+    static int[][] interactionRoute(int sx,int sy,WorldAction action) {
+        synchronized(OriginalScene.class) {
+            OriginalScene scene=active;
+            if(scene==null||scene.sceneCollision==null||scene.scenePlane!=action.plane||action.plane<0||action.plane>=4)return null;
+            int x=sx-scene.baseX,y=sy-scene.baseY,tx=action.x-scene.baseX,ty=action.y-scene.baseY;
+            CollisionMap map=scene.sceneCollision[action.plane];
+            int[][] result;
+            switch(action.opcode){
+                case 236:
+                    result=OriginalRoute.find(map,x,y,tx,ty,0,0,0,0,0,false);
+                    if(result==null)result=OriginalRoute.find(map,x,y,tx,ty,0,0,1,1,0,false);
+                    break;
+                case 155:case 17:case 21:case 72:case 131:
+                case 39:case 73:case 139:case 128:case 249:
+                    result=OriginalRoute.find(map,x,y,tx,ty,0,0,1,1,0,false);
+                    break;
+                default:return null;
+            }
+            if(result!=null)for(int[] point:result){point[0]+=scene.baseX;point[1]+=scene.baseY;}
+            return result;
+        }
+    }
+
     static int[][] activeRoute(int sx,int sy,int tx,int ty,int plane) {
         synchronized(OriginalScene.class) {
             return active==null?null:active.route(sx,sy,tx,ty,plane,true);
