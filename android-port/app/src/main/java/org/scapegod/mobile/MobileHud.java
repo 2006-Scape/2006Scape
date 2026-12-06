@@ -108,6 +108,8 @@ final class MobileHud {
         return skill>=0&&skill<SKILLS.length?SKILLS[skill]:"Skill";
     }
 
+    private StreamLoader sidebarArchive;
+    private Bitmap sidebarBackground;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -121,6 +123,12 @@ final class MobileHud {
               boolean overhead, String movement, String instruction, String sceneError,
               ArrayDeque<String> messages, String[] dialogue, boolean collapsed, String[] options) {
         panel(canvas, 547, 5, 214, 292, 12, 0xff3a3024, DARK, BRONZE);
+        StreamLoader media=chatMedia==null?null:chatMedia.get();
+        if(media!=sidebarArchive){sidebarArchive=media;sidebarBackground=media==null?null:OriginalInterface.decodeSprite(media,"invback,0");}
+        if(tab!=HudLayout.Tab.MAP&&sidebarBackground!=null){
+            paint.setColor(0xffffffff);
+            canvas.drawBitmap(sidebarBackground,null,new android.graphics.Rect(550,42,759,295),paint);
+        }
         text(canvas,TITLES[tab.ordinal()],628,29,19,TEXT,Paint.Align.CENTER,true);
         HudLayout.Box more=HudLayout.MORE;
         panel(canvas,more.x,more.y,more.width,more.height,7,0xff44392b,DARK,BRONZE);
