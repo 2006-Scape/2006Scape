@@ -109,7 +109,7 @@ final class MobileHud {
     }
 
     private StreamLoader sidebarArchive;
-    private Bitmap sidebarBackground, tabHighlight, tabTop, tabBottom;
+    private Bitmap sidebarBackground, tabHighlight, tabTop, tabBottom, compass;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -130,6 +130,7 @@ final class MobileHud {
             tabHighlight=media==null?null:OriginalInterface.decodeSprite(media,"redstone2,0");
             tabTop=media==null?null:OriginalInterface.decodeSprite(media,"backhmid1,0");
             tabBottom=media==null?null:OriginalInterface.decodeSprite(media,"backhmid2,0");
+            compass=media==null?null:OriginalInterface.decodeSprite(media,"compass,0");
         }
         if(tab!=HudLayout.Tab.MAP&&sidebarBackground!=null){
             paint.setColor(0xffffffff);
@@ -213,9 +214,11 @@ final class MobileHud {
             paint.setFilterBitmap(true);
             canvas.restore();
         }
-        paint.setColor(GOLD);
-        canvas.drawCircle(cx, cy, 4, paint);
-        text(canvas, "N", cx, box.y + 19, 13, TEXT, Paint.Align.CENTER, true);
+        paint.setColor(0xffffffff);
+        canvas.drawRect(cx-1,cy-1,cx+2,cy+2,paint);
+        if(compass!=null){
+            canvas.drawBitmap(compass,null,new android.graphics.Rect(box.x,box.y,box.x+33,box.y+33),paint);
+        }else text(canvas, "N", cx, box.y + 19, 13, TEXT, Paint.Align.CENTER, true);
         text(canvas, hp.isEmpty() || hp.equals("0") ? "HP —" : "HP " + hp,
                 558, 221, 13, TEXT, Paint.Align.LEFT, true);
         text(canvas, overhead ? "Tap map to return to 3D" : "Tap map to expand",
