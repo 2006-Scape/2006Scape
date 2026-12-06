@@ -486,6 +486,7 @@ public class MainActivity extends Activity {
  public void onCreate(Bundle b){super.onCreate(b);immersive();view=new GameSurface(this);setContentView(view);
  audio=new MobileAudio(this);
  panels=new ServerPanels(this,id->itemInfo(id).name,panelAction::set,this::dismissWorldInterface);
+ panels.setMenuHud(mobileHud);
  panels.setItemIcon(this::itemIcon);
  panels.setMedia(()->scene==null?null:scene.interfaceMedia());
  panels.setFonts((widget,label,color)->scene==null?null:scene.interfaceText(widget,label,color));
