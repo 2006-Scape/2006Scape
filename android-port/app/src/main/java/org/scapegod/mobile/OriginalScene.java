@@ -55,7 +55,7 @@ final class OriginalScene {
         int overheadRevision,overheadStart=-10000;
         int fromX,fromY,toX,toY,moveStart,moveDuration;
         final java.util.ArrayDeque<int[]> path=new java.util.ArrayDeque<>();
-        int pathRevision,pathTick;
+        int pathRevision,pathTick,actionPathSteps,movementBacklog;
         int facingAngle, movementAngle;
         int rotation = -1, rotationTick;
     }
@@ -668,9 +668,27 @@ final class OriginalScene {
             }
             state.pathRevision=entity.movementRevision;
         }
+        if(state.animationRevision!=entity.revision) {
+            state.animationRevision=entity.revision;
+            state.actionStart=tick+entity.delay;
+            state.actionPathSteps=state.path.size();
+        }
+        if(state.path.isEmpty()){state.movementBacklog=0;state.actionPathSteps=0;}
         int cycles=Math.max(0,Math.min(100,tick-state.pathTick));
         state.pathTick=tick;
+        boolean movementBlocked=false;
         for(int c=0;c<cycles&&!state.path.isEmpty();c++){
+            int elapsed=tick-cycles+c+1-state.actionStart;
+            if(actionFrameAt(entity.animation,elapsed,entity.repeatResetElapsed)!=-1){
+                Animation action=Animation.anims[entity.animation];
+                if((state.actionPathSteps>0&&action.anInt363==0)
+                        ||(state.actionPathSteps<=0&&action.anInt364==0)){
+                    state.movementBacklog++;
+                    movementBlocked=true;
+                    continue;
+                }
+            }
+            movementBlocked=false;
             int[] step=state.path.peekFirst();
             int dx=step[0]-state.toX,dy=step[1]-state.toY;
             int speed=4;
@@ -678,13 +696,14 @@ final class OriginalScene {
             if(state.rotation>=0&&state.rotation!=direction&&entity.target==-1)speed=2;
             if(state.path.size()>2)speed=6;
             if(state.path.size()>3)speed=8;
+            if(state.movementBacklog>0&&state.path.size()>1){speed=8;state.movementBacklog--;}
             if(step[2]!=0)speed<<=1;
             if(Math.abs(dx)>256||Math.abs(dy)>256){state.toX=step[0];state.toY=step[1];}
             else{
                 state.toX+=Integer.signum(dx)*Math.min(Math.abs(dx),speed);
                 state.toY+=Integer.signum(dy)*Math.min(Math.abs(dy),speed);
             }
-            if(state.toX==step[0]&&state.toY==step[1])state.path.removeFirst();
+            if(state.toX==step[0]&&state.toY==step[1]){state.path.removeFirst();if(state.actionPathSteps>0)state.actionPathSteps--;}
         }
         state.fromX=state.toX;state.fromY=state.toY;state.moveDuration=0;
         if(state.graphicRevision!=entity.graphicRevision){
@@ -696,7 +715,7 @@ final class OriginalScene {
             state.animationRevision=entity.revision;
             state.actionStart=tick+entity.delay;
         }
-        int queuedMotion=state.path.isEmpty()?0:(state.path.peekFirst()[2]!=0?2:1);
+        int queuedMotion=state.path.isEmpty()||movementBlocked?0:(state.path.peekFirst()[2]!=0?2:1);
         if(state.state!=queuedMotion) {
             state.state=queuedMotion;
             state.motionStart=tick;
