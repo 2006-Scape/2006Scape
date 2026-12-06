@@ -36,6 +36,7 @@ final class OriginalScene {
         final int kind,id,x,y,plane,screenX,screenY,depth,damage,hp,maxHp,hitAge;
         final String name;
         int prayerIcon=-1,skullIcon=-1,hitType;
+        String overheadText="";
         final String[] actions;
         Target(int kind,int id,int x,int y,int plane,int[] point,String name,String[] actions,
                int damage,int hp,int maxHp,int hitAge) {
@@ -48,6 +49,7 @@ final class OriginalScene {
     private static final class Motion {
         int animationRevision=-1,hitRevision,actionStart,hitStart=-10000,motionStart,state,lastSeen;
         int graphicRevision,graphicStart;
+        int overheadRevision,overheadStart=-10000;
         int fromX,fromY,toX,toY,moveStart,moveDuration;
     }
 
@@ -493,6 +495,7 @@ final class OriginalScene {
             state.state=entity.motion;
             state.motionStart=tick;
         }
+        if(state.overheadRevision!=entity.overheadRevision){state.overheadRevision=entity.overheadRevision;state.overheadStart=tick;}
         if(state.hitRevision!=entity.hitRevision) {
             state.hitRevision=entity.hitRevision;
             state.hitStart=tick;
@@ -596,6 +599,7 @@ final class OriginalScene {
         Target target=new Target(entity.kind,entity.index,entity.x,entity.y,plane,projection,name,
                 actions==null?null:actions.clone(),entity.damage,entity.hp,entity.maxHp,tick-state.hitStart);
         target.hitType=entity.hitType;
+        if(tick-state.overheadStart<150)target.overheadText=entity.overheadText;
         if(entity.appearance!=null){
             target.prayerIcon=entity.appearance.prayerIcon;
             target.skullIcon=entity.appearance.skullIcon;
