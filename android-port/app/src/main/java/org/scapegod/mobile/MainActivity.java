@@ -1812,6 +1812,7 @@ public class MainActivity extends Activity {
      c.save();c.clipRect(550,42,759,295);
      c.translate(COMBAT_X,COMBAT_Y);c.scale(COMBAT_SCALE,COMBAT_SCALE);
      for(OriginalInterface.Positioned node:combatLayout()){
+         if(cachedTooltip>=0&&cachedTooltipTab==hudTab&&hudTab==HudLayout.Tab.MAGIC&&!worldBlocked()&&!dialogueOpen())continue;
          OriginalInterface widget=node.widget;
          if(hudTab==HudLayout.Tab.SKILLS&&widget.type==4&&widget.disabledText!=null&&widget.disabledText.contains("\\n"))continue;
          boolean selected=widget.selected(this::setting,actor);
@@ -1847,9 +1848,10 @@ public class MainActivity extends Activity {
          }
      }
      if(cachedTooltip>=0&&cachedTooltipTab==hudTab&&!worldBlocked()&&!dialogueOpen()){
+         p.setColor(0xff30291f);c.drawRect(0,0,190,260,p);
          for(OriginalInterface.Positioned node:OriginalInterface.layout(cachedTooltip,java.util.Collections.emptyMap(),java.util.Collections.emptyMap())){
              OriginalInterface w=node.widget;
-             int x=node.x,y=node.y+145;
+             int x=node.x,y=node.y;
              boolean selected=w.selected(this::setting,actor);
              if(w.type==5){Bitmap sprite=w.cachedSprite(scene.interfaceMedia(),selected);if(sprite!=null){p.setColor(Color.WHITE);c.drawBitmap(sprite,x,y,p);}}
              else if(w.type==3){p.setColor(0xff000000|w.textColor);p.setStyle(w.aBoolean227?Paint.Style.FILL:Paint.Style.STROKE);c.drawRect(x,y,x+w.width,y+w.height,p);p.setStyle(Paint.Style.FILL);}
