@@ -20,6 +20,8 @@ final class MobileHud {
     private Bitmap chatBackground;
     private final OriginalScrollbar chatScrollbar=new OriginalScrollbar();
     private int chatOffset;
+    private int[] chatModes={0,0,0};
+    void setChatModes(int[] modes){chatModes=modes.clone();chatOffset=0;}
     void resetChatScroll(){chatOffset=0;}
     boolean scrollChat(float x,float y,float delta,int count,boolean tap){
         HudLayout.Box box=HudLayout.CHAT;
