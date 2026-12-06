@@ -769,6 +769,7 @@ public class MainActivity extends Activity {
          else showChat();
          return;
      }
+     if(button==1&&questScrollTap(x,y))return;
      if (x >= HudLayout.SIDEBAR_X) {
          HudLayout.Tab selected = HudLayout.tabAt(x, y);
          if (button == 1 && selected != null) {
@@ -876,8 +877,28 @@ public class MainActivity extends Activity {
      return -1;
  }
  private boolean originalSidebar(){return hudTab==HudLayout.Tab.COMBAT||hudTab==HudLayout.Tab.PRAYER||hudTab==HudLayout.Tab.MAGIC||hudTab==HudLayout.Tab.QUESTS||hudTab==HudLayout.Tab.SKILLS;}
+ private final OriginalScrollbar questScrollbar=new OriginalScrollbar();
+ private final java.util.Map<Integer,Integer> questScroll=new java.util.HashMap<>();
+ private java.util.List<OriginalInterface.Positioned> questContainers(){
+     if(actor==null||actor.widgets==null||hudTab!=HudLayout.Tab.QUESTS)return java.util.Collections.emptyList();
+     return OriginalInterface.scrollContainers(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
+ }
+ private boolean questScrollTap(int x,int y){
+     float px=(x-COMBAT_X)/COMBAT_SCALE,py=(y-COMBAT_Y)/COMBAT_SCALE;
+     for(OriginalInterface.Positioned node:questContainers()){
+         OriginalInterface w=node.widget;int left=node.x+w.width;
+         if(px<left||px>=left+16||py<node.y||py>=node.y+w.height)continue;
+         int current=questScroll.getOrDefault(w.id,0),max=w.scrollMax-w.height;
+         if(py<node.y+16)current-=4;
+         else if(py>=node.y+w.height-16)current+=4;
+         else {int thumb=Math.min(w.height-32,Math.max(8,(w.height-32)*w.height/w.scrollMax));int track=w.height-32-thumb;if(track>0)current=Math.round((py-node.y-16-thumb/2f)*max/track);}
+         questScroll.put(w.id,Math.max(0,Math.min(max,current)));render();return true;
+     }
+     return false;
+ }
  private java.util.List<OriginalInterface.Positioned> combatLayout(){
      if(actor==null||actor.widgets==null)return java.util.Collections.emptyList();
+     if(hudTab==HudLayout.Tab.QUESTS)return OriginalInterface.scrolledLayout(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets,questScroll);
      return OriginalInterface.layout(actor.widgets.sidebars.getOrDefault(hudTab.serverTab,-1),actor.widgets.offsets,actor.widgets.verticalOffsets);
  }
  private static final float COMBAT_SCALE=0.94f;
@@ -1295,6 +1316,10 @@ public class MainActivity extends Activity {
              }else c.drawText(label,node.x+(widget.aBoolean223?widget.width/2f:0),node.y+12,p);
              p.setTextAlign(Paint.Align.LEFT);
          }
+     }
+     for(OriginalInterface.Positioned node:questContainers()){
+         OriginalInterface w=node.widget;
+         questScrollbar.draw(c,scene.interfaceMedia(),node.x+w.width,node.y,w.height,w.scrollMax,questScroll.getOrDefault(w.id,0));
      }
      c.restore();
  }
