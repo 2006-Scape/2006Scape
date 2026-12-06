@@ -334,7 +334,7 @@ final class LiveWorld {
             case 117: {
                 int pos=s.readUnsignedByte(),x=zoneX+(pos>>4&7),y=zoneY+(pos&7);
                 int endX=x+s.readSignedByte(),endY=y+s.readSignedByte();
-                int target=s.readUnsignedWord(),id=s.readUnsignedWord();
+                int target=(short)s.readUnsignedWord(),id=s.readUnsignedWord();
                 int startHeight=s.readUnsignedByte()*4,endHeight=s.readUnsignedByte()*4;
                 int delay=s.readUnsignedWord(),duration=s.readUnsignedWord(),slope=s.readUnsignedByte(),offset=s.readUnsignedByte();
                 if(id!=65535&&duration>=delay&&projectiles.size()<512)
