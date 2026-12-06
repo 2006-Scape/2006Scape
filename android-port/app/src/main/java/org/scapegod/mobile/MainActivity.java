@@ -948,6 +948,19 @@ public class MainActivity extends Activity {
  mobileHud.draw(c, hudTab, status, assets, minimap, overhead,
          destination == null ? movementNotice : "Walking to destination",
          instruction, mapStatus, chatHistory, dialogueOpen() ? chatLines() : new String[0], chatCollapsed, hudOptions());
+ if(hudTab==HudLayout.Tab.COMBAT&&scene!=null){
+     java.util.List<OriginalInterface> buttons=combatButtons();
+     for(int i=0;i<buttons.size();i++){
+         OriginalInterface widget=buttons.get(i);
+         Bitmap sprite=widget.cachedSprite(scene.interfaceMedia(),widget.selected(this::setting));
+         if(sprite==null)continue;
+         HudLayout.Box box=HudLayout.option(i);
+         float scale=Math.min((float)box.width/sprite.getWidth(),(float)box.height/sprite.getHeight());
+         float w=sprite.getWidth()*scale,h=sprite.getHeight()*scale;
+         p.setColor(Color.WHITE);
+         c.drawBitmap(sprite,null,new RectF(box.x+(box.width-w)/2,box.y+(box.height-h)/2,box.x+(box.width+w)/2,box.y+(box.height+h)/2),p);
+     }
+ }
  // Read the existing Pest Control server messages without changing game rules.
  java.util.regex.Matcher pcPosition=java.util.regex.Pattern.compile("Player (\\d+),(\\d+)").matcher(status);
  if(pcPosition.find()){
