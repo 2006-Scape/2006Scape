@@ -100,7 +100,7 @@ final class AccountLogin {
  if(interaction.opcode==130){interfaces.clear();amountPending=false;report("WORLD:"+world.summary()+" | Chat "+interfaces.chat+" | "+dialogue()+" | "+message+" | UI "+interfaces.main);}
  }
  int[] target=walk.getAndSet(null);
- if(loggedIn&&target!=null&&target.length>=3&&world.x>=0&&world.baseX>=0&&world.plane==target[2]){
+ if(loggedIn&&target!=null&&target.length>=3&&world.x>=0&&world.baseX>=0&&world.plane==target[2]&&(interfaces.main==-1||interfaces.main==5596)&&!DialogueProtocol.blocksWorld(interfaces.chat)){
  int tx=target[0],ty=target[1],sx=world.baseX+world.x,sy=world.baseY+world.y;
  if(tx!=sx||ty!=sy){
  int[][] route=OriginalScene.activeRoute(sx,sy,tx,ty,world.plane);
