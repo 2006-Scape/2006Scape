@@ -1063,6 +1063,8 @@ final class OriginalScene {
     private int[] renderFrame(int x, int y, int plane, int radius, int rotation, float heading,
                               int[] gear, WorldState.Actor actor, int[][] wornParts, int width, int height,
                               int cycle, int pickX, int pickY) throws IOException {
+        if (width <= 0 || height <= 0) return null;
+        if (pickX >= 0 && (pickX >= width || pickY < 0 || pickY >= height)) return null;
         tick = cycle;
         try (RandomAccessFile data = open("dat"); RandomAccessFile modelFile = open("idx1")) {
             models = new Decompressor(data, modelFile, 2);
@@ -1155,11 +1157,12 @@ final class OriginalScene {
                 Model.aBoolean1684=false;
                 world.clearObj5Cache();
             }
+            // Keep overlay projection aligned with the actual rendered camera, including picking passes.
+            viewYaw=yaw;viewPitch=pitch;
             if (pickX >= 0) {
                 return WorldController.anInt470 < 0 ? null
                         : new int[]{baseX + WorldController.anInt470, baseY + WorldController.anInt471, plane};
             }
-            viewYaw=yaw;viewPitch=pitch;
             updateTargets(live,actor==null?null:actor.local,plane,x,y);
             int[] framePixels = pixels.clone();
             for (int i = 0; i < framePixels.length; i++) {
