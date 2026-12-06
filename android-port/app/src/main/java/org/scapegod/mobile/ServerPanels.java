@@ -251,7 +251,13 @@ final class ServerPanels {
     private int bankScroll;
     private float bankScale(){return 1f;}
     private java.util.List<OriginalInterface.Positioned> bankNodes(){return OriginalInterface.layout(ServerUi.BANK,snapshot.offsets,snapshot.verticalOffsets);}
-    private int bankHeight(OriginalInterface.Positioned n){return Math.max(32,250-n.y);}
+    private int bankHeight(OriginalInterface.Positioned n){
+        for(OriginalInterface.Positioned container:OriginalInterface.scrollContainers(ServerUi.BANK,snapshot.offsets,snapshot.verticalOffsets)){
+            if(n.x>=container.x&&n.y>=container.y&&n.y<container.y+container.widget.height)
+                return Math.max(1,container.y+container.widget.height-n.y);
+        }
+        return Math.max(32,250-n.y);
+    }
     void drawBank(android.graphics.Canvas c,android.graphics.Paint p){
         if(panel!=ServerUi.BANK||snapshot==null||!viewportBank()||dialog!=null)return;
         c.save();c.translate(19,4);c.scale(bankScale(),bankScale());
@@ -266,7 +272,10 @@ final class ServerPanels {
                 int h=bankHeight(n),step=32+w.invSpritePadY;bankScroll=Math.max(0,Math.min(bankScroll,Math.max(0,w.height*step-h)));
                 c.save();c.clipRect(n.x,n.y,n.x+w.width*(32+w.invSpritePadX),n.y+h);
                 ServerUi.Stack[] items=snapshot.items(w.id);
-                for(int j=0;j<items.length;j++){ServerUi.Stack item=items[j];if(item==null)continue;int x=n.x+j%w.width*(32+w.invSpritePadX),y=n.y+j/w.width*step-bankScroll;if(y+32<n.y||y>=n.y+h)continue;
+                for(int j=0;j<w.width*w.height;j++){ServerUi.Stack item=j<items.length?items[j]:null;int x=n.x+j%w.width*(32+w.invSpritePadX),y=n.y+j/w.width*step-bankScroll;
+                    if(j<20&&w.spritesX!=null&&w.spritesY!=null){x+=w.spritesX[j];y+=w.spritesY[j];}
+                    if(y+32<n.y||y>=n.y+h)continue;
+                    if(item==null){android.graphics.Bitmap empty=w.slotSprite(media.get(),j);if(empty!=null){p.setColor(0xffffffff);c.drawBitmap(empty,x,y,p);}continue;}
                     android.graphics.Bitmap icon=itemIcon==null?null:itemIcon.apply(item.id);if(icon!=null){p.setColor(0xffffffff);c.drawBitmap(icon,x,y,p);}
                     if(item.quantity!=1){p.setTextAlign(android.graphics.Paint.Align.LEFT);p.setTextSize(11);p.setColor(0xffffff00);c.drawText(Integer.toString(item.quantity),x,y+10,p);}
                 }c.restore();new OriginalScrollbar().draw(c,media.get(),n.x+w.width*(32+w.invSpritePadX),n.y,h,Math.max(h,w.height*step),bankScroll);
