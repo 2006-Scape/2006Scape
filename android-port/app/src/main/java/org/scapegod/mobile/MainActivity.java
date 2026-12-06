@@ -787,6 +787,28 @@ public class MainActivity extends Activity {
              .putBoolean("invertCamera",invertCamera).putBoolean("batterySaver",frameDelay>=120).apply();
  }
 
+ private String socialWidgetText(OriginalInterface widget,String fallback){
+     if(actor==null||actor.widgets==null)return fallback;
+     int type=widget.anInt214;
+     java.util.List<Long> names=new java.util.ArrayList<>(actor.widgets.friends.keySet());
+     names.sort((a,b)->Boolean.compare(actor.widgets.friends.getOrDefault(b,0)>0,actor.widgets.friends.getOrDefault(a,0)>0));
+     int index=-1;boolean status=false;
+     if(type>=1&&type<=100)index=type-1;
+     else if(type>=101&&type<=200){index=type-101;status=true;}
+     else if(type>=701&&type<=800)index=type-601;
+     else if(type>=801&&type<=900){index=type-701;status=true;}
+     if(auxiliaryTab==8&&index>=0){
+         if(index>=names.size())return "";
+         long name=names.get(index);
+         return status?(actor.widgets.friends.getOrDefault(name,0)>0?"@gre@Online":"@red@Offline"):ContactAction.decodeName(name);
+     }
+     if(auxiliaryTab==9&&type>=401&&type<=500){
+         java.util.List<Long> ignored=new java.util.ArrayList<>(actor.widgets.ignored);
+         index=type-401;return index<ignored.size()?ContactAction.decodeName(ignored.get(index)):"";
+     }
+     return fallback;
+ }
+
  private void showContacts(boolean ignores){
      ServerUi.Snapshot state=actor==null?null:actor.widgets;
      java.util.List<Long> names=new java.util.ArrayList<>();
@@ -1507,6 +1529,7 @@ public class MainActivity extends Activity {
              String label=selected&&widget.enabledText!=null&&!widget.enabledText.isEmpty()?widget.enabledText:widget.disabledText;
              if(actor!=null&&actor.world!=null)label=actor.world.labels.getOrDefault(widget.id,label);
              label=widget.resolveText(label,this::setting,actor);
+             if(auxiliaryTab==8||auxiliaryTab==9)label=socialWidgetText(widget,label);
              if(label==null)continue;
              p.setColor(0xff000000|(selected?widget.anInt219:widget.textColor));p.setTextSize(12);
              p.setTextAlign(widget.aBoolean223?Paint.Align.CENTER:Paint.Align.LEFT);
