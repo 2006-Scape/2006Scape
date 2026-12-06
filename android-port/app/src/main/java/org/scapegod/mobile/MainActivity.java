@@ -1090,7 +1090,7 @@ public class MainActivity extends Activity {
              if(!cachedSkillTap(x,y)){
                  int skill=HudLayout.skillAt(x,y);if(skill>=0)showSkill(skill);
              }
-         } else if(button==1 && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
+         } else if((button==1||(button==2&&(hudTab==HudLayout.Tab.PRAYER||hudTab==HudLayout.Tab.MAGIC))) && hudTab.ordinal()>=HudLayout.Tab.COMBAT.ordinal()
                  && !worldBlocked()){
              if((auxiliaryTab==8||auxiliaryTab==9)&&y>=42&&y<295){
                  if(!dialogueOpen()&&!socialContactTap(x,y))showContacts(auxiliaryTab==9);
@@ -1102,7 +1102,7 @@ public class MainActivity extends Activity {
                      OriginalInterface.Positioned node=layout.get(i);OriginalInterface w=node.widget;
                      if(w.atActionType!=1&&w.atActionType!=2&&w.atActionType!=4&&w.atActionType!=5)continue;
                      float left=COMBAT_X+node.x*COMBAT_SCALE,top=COMBAT_Y+node.y*COMBAT_SCALE;
-                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){if(w.atActionType==2){inspectOriginalSpell(w);}else worldAction.set(WorldAction.widgetButton(w.id));break;}
+                     if(x>=left&&x<left+w.width*COMBAT_SCALE&&y>=top&&y<top+w.height*COMBAT_SCALE){if(button==2){inspectCachedTooltip(w);}else if(w.atActionType==2){inspectOriginalSpell(w);}else worldAction.set(WorldAction.widgetButton(w.id));break;}
                  }
                  return;
              }
@@ -1144,6 +1144,23 @@ public class MainActivity extends Activity {
      worldAction.set(new WorldAction(130,0,0,0,-1,0));
  }
 
+ private void inspectCachedTooltip(OriginalInterface widget){
+     OriginalInterface[] cache=OriginalInterface.interfaceCache;
+     StringBuilder details=new StringBuilder();
+     if(cache!=null&&widget.anInt230>=0&&widget.anInt230<cache.length&&cache[widget.anInt230]!=null){
+         for(OriginalInterface.Positioned node:OriginalInterface.layout(widget.anInt230,java.util.Collections.emptyMap(),java.util.Collections.emptyMap())){
+             OriginalInterface w=node.widget;
+             if(w.type!=4&&w.type!=8)continue;
+             String line=w.selected(this::setting,actor)&&w.enabledText!=null&&!w.enabledText.isEmpty()?w.enabledText:w.disabledText;
+             if(actor!=null&&actor.world!=null)line=actor.world.labels.getOrDefault(w.id,line);
+             if(line!=null&&!line.trim().isEmpty())details.append(line.replaceAll("@[a-zA-Z0-9]{3}@","").replace("\\n","\n")).append('\n');
+         }
+     }
+     String title=widget.spellName!=null&&!widget.spellName.isEmpty()?widget.spellName:widget.tooltip;
+     if(title==null||title.isEmpty())title="Details";
+     if(details.length()==0&&widget.tooltip!=null)details.append(widget.tooltip.replaceAll("@[a-zA-Z0-9]{3}@",""));
+     new AlertDialog.Builder(this).setTitle(title.replaceAll("@[a-zA-Z0-9]{3}@","")).setMessage(details.toString().trim()).setPositiveButton("Close",null).show();
+ }
  private void inspectOriginalSpell(OriginalInterface spell){
      StringBuilder description=new StringBuilder();
      if(spell.anInt230>=0){
