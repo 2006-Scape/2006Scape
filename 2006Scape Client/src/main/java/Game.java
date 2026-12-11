@@ -9230,7 +9230,19 @@ public class Game extends RSApplet {
 		}
 		if (anInt1018 != -1) {
 			method119(anInt945, anInt1018);
-			drawInterface(0, 0, RSInterface.interfaceCache[anInt1018], 0);
+			int walkX = 0;
+			int walkY = 0;
+			if (anInt1018 == 8680 && ClientSettings.isModernLayout()) {
+				int[] androidOrigin = ClientSettings.ANDROID ? AndroidHooks.getTutorialProgressOrigin() : null;
+				if (androidOrigin != null) {
+					walkX = androidOrigin[0];
+					walkY = androidOrigin[1];
+				} else {
+					walkX = Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
+					walkY = Math.max(0, ClientSettings.VIEWPORT_HEIGHT - 334 - 165);
+				}
+			}
+			drawInterface(0, walkX, RSInterface.interfaceCache[anInt1018], walkY);
 		}
 		if (ClientSettings.ANDROID && (openInterfaceID == 15244 || openInterfaceID == 15801 || openInterfaceID == 15819)) {
 			openInterfaceID = -1;
