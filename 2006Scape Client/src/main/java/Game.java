@@ -7678,6 +7678,10 @@ public class Game extends RSApplet {
 					return;
 				}
 			}
+			if (super.saveClickX >= 551 && super.saveClickX <= 577 && super.saveClickY >= 7 && super.saveClickY <= 40) {
+				super.clickMode3 = 0;
+				return;
+			}
 			int i = super.saveClickX - 25 - 550;
 			int j = super.saveClickY - 5 - 4;
 			if (i >= 0 && j >= 0 && i < 146 && j < 151) {
@@ -9453,6 +9457,9 @@ public class Game extends RSApplet {
 		i += 8;
 		int l = 15 * menuActionRow + 21;
 		if (ClientSettings.isModernLayout()) {
+			if (touchTargetArea == TARGET_MINIMAP) {
+				return;
+			}
 			if (touchTargetArea == TARGET_TAB) {
 				int j1 = super.saveClickX - 553 - i / 2;
 				if (j1 < 0) j1 = 0;
