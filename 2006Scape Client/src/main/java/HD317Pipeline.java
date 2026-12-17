@@ -175,7 +175,7 @@ public final class HD317Pipeline {
             "    if (vSurfType > 3.5) {\n" +
             "        worldBias += faceBias * 0.4;\n" +
             "    } else if (vSurfType > 2.5) {\n" +
-            "        worldBias += 1.8 + faceBias * 0.8;\n" +
+            "        worldBias += 1.8 + faceBias * 8.0;\n" +
             "    } else if (vSurfType > 0.5 && vSurfType < 1.5) {\n" +
             "        worldBias += 0.5 + faceBias * 1.2;\n" +
             "    }\n" +
