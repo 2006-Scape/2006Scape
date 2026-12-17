@@ -351,10 +351,11 @@ public final class HD317Pipeline {
             "        if (mId >= 0.0) {\n" +
             "            vec2 modelUv = vUv;\n" +
             "            bool isWaterDroplet = (mId == 24.0 || mId == 17.0);\n" +
-            "            if (isWaterDroplet) {\n" +
+            "            bool isScrollingTex = (isWaterDroplet || mId == 40.0 || mId == 34.0);\n" +
+            "            if (isScrollingTex) {\n" +
             "                modelUv.y -= uTime * 0.48;\n" +
             "            }\n" +
-            "            float modelLod = isWaterDroplet ? 0.0 : texLod;\n" +
+            "            float modelLod = isScrollingTex ? 0.0 : texLod;\n" +
             "            vec4 dSample = textureLod(uDiffuseArray, vec3(modelUv, mId), modelLod);\n" +
             "            if (isWaterDroplet) {\n" +
             "                if (dSample.a < 0.25) discard;\n" +
