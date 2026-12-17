@@ -89,7 +89,7 @@ public enum HdGroundMaterial {
         if (!isOverlay) {
             if (sat <= 2) {
                 if (lum >= 90) {
-                    return STONE_PAVERS;
+                    return (plane == 0 && isSnowActive()) ? SNOW : STONE_PAVERS;
                 }
                 return VARIED_DIRT;
             }
@@ -111,7 +111,7 @@ public enum HdGroundMaterial {
 
         if (sat <= 2) {
             if (lum >= 90) {
-                return STONE_PAVERS;
+                return (plane == 0 && isSnowActive()) ? SNOW : STONE_PAVERS;
             }
             return COBBLESTONE_PATH;
         }
