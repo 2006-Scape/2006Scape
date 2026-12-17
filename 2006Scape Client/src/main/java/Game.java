@@ -12263,11 +12263,11 @@ public class Game extends RSApplet {
 				int l8 = inStream.readUnsignedWord();
 				int i15 = inStream.readSignedWord();
 				RSInterface class9_4 = RSInterface.interfaceCache[l8];
-				class9_4.anInt257 = i15;
-				if (i15 == -1) {
+				if (class9_4.anInt257 != i15 || i15 == -1) {
 					class9_4.anInt246 = 0;
 					class9_4.anInt208 = 0;
 				}
+				class9_4.anInt257 = i15;
 				pktType = -1;
 				return true;
 			}

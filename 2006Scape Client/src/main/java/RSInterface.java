@@ -228,6 +228,16 @@ public final class RSInterface {
 				}
 			}
 		}
+		int[] npcChatHeadIds = {4883, 4888, 4894, 4901};
+		for (int chatHeadId : npcChatHeadIds) {
+			if (chatHeadId < interfaceCache.length && interfaceCache[chatHeadId] != null) {
+				interfaceCache[chatHeadId].width = 32;
+				interfaceCache[chatHeadId].height = 32;
+				interfaceCache[chatHeadId].anInt269 = 1150;
+				interfaceCache[chatHeadId].anInt270 = 40;
+				interfaceCache[chatHeadId].anInt271 = 1882;
+			}
+		}
 		aMRUNodes_238 = null;
 	}
 
