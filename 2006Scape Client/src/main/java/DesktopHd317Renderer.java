@@ -777,146 +777,33 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
     }
 
     private void computeCameraAndLightMatrices(int width, int height) {
-        double yawRad = (camYaw & 2047) * (2.0 * Math.PI / 2048.0);
-        double pitchRad = (camPitch & 2047) * (2.0 * Math.PI / 2048.0);
-
-        float sinY = (float) Math.sin(yawRad);
-        float cosY = (float) Math.cos(yawRad);
-        float sinP = (float) Math.sin(pitchRad);
-        float cosP = (float) Math.cos(pitchRad);
-
-        float r0x = cosY,         r0y = 0.0f, r0z = sinY;
-        float r1x = sinP * sinY,  r1y = cosP, r1z = -sinP * cosY;
-        float r2x = -cosP * sinY, r2y = sinP, r2z = cosP * cosY;
-
-        float tx = -(r0x * camX + r0y * camY + r0z * camZ);
-        float ty = -(r1x * camX + r1y * camY + r1z * camZ);
-        float tz = -(r2x * camX + r2y * camY + r2z * camZ);
-
-        float cx = Texture.textureInt1;
-        float cy = Texture.textureInt2;
-        float fov = 512.0f;
-
-        float sx = (2.0f * fov) / width;
-        float ox = (2.0f * cx / width) - 1.0f;
-        float sy = (-2.0f * fov) / height;
-        float oy = 1.0f - (2.0f * cy / height);
-
-        float near = 50.0f;
-        float far = Math.max(5400.0f, fogMax + 600.0f);
-        float sz = (far + near) / (far - near);
-        float oz = -(2.0f * far * near) / (far - near);
-
-        viewProjMatrix[0]  = sx * r0x + ox * r2x;
-        viewProjMatrix[4]  = sx * r0y + ox * r2y;
-        viewProjMatrix[8]  = sx * r0z + ox * r2z;
-        viewProjMatrix[12] = sx * tx  + ox * tz;
-
-        viewProjMatrix[1]  = sy * r1x + oy * r2x;
-        viewProjMatrix[5]  = sy * r1y + oy * r2y;
-        viewProjMatrix[9]  = sy * r1z + oy * r2z;
-        viewProjMatrix[13] = sy * ty  + oy * tz;
-
-        viewProjMatrix[2]  = sz * r2x;
-        viewProjMatrix[6]  = sz * r2y;
-        viewProjMatrix[10] = sz * r2z;
-        viewProjMatrix[14] = sz * tz + oz;
-
-        viewProjMatrix[3]  = r2x;
-        viewProjMatrix[7]  = r2y;
-        viewProjMatrix[11] = r2z;
-        viewProjMatrix[15] = tz;
-
-        float focusDist = 800.0f + Math.max(0, Game.zoom) * 140.0f;
-        float centerX = (float) Math.floor((camX + r2x * focusDist) / 16.0f) * 16.0f;
-        float centerY = (float) Math.floor((camY + r2y * focusDist) / 16.0f) * 16.0f;
-        float centerZ = (float) Math.floor((camZ + r2z * focusDist) / 16.0f) * 16.0f;
-
-        float eyeX = centerX + sunDir[0] * 3600.0f;
-        float eyeY = centerY + sunDir[1] * 3600.0f;
-        float eyeZ = centerZ + sunDir[2] * 3600.0f;
-
-        HD317Pipeline.setLookAtM(lightViewMatrix, 0, eyeX, eyeY, eyeZ, centerX, centerY, centerZ, 0.0f, -1.0f, 0.0f);
-        float orthoHalf = 2600.0f + Math.max(0, Game.zoom) * 180.0f;
-        HD317Pipeline.orthoM(lightProjMatrix, 0, -orthoHalf, orthoHalf, -orthoHalf, orthoHalf, 100.0f, 7200.0f);
-        HD317Pipeline.multiplyMM(lightViewProjMatrix, 0, lightProjMatrix, 0, lightViewMatrix, 0);
+        HD317Pipeline.computeCameraAndLightMatrices(
+                width, height, camX, camY, camZ, camPitch, camYaw,
+                Texture.textureInt1, Texture.textureInt2, fogMax, Game.zoom,
+                sunDir, true,
+                viewProjMatrix, lightViewMatrix, lightProjMatrix, lightViewProjMatrix);
     }
 
     private void selectActiveLights() {
-        activeLightCount = 0;
-        if (!HD317Pipeline.cfgDynamicLights) return;
-        int total = procGen.sceneLightCount;
-        if (total <= 0) return;
-
-        float timeSec = (System.currentTimeMillis() - startTimeMs) * 0.001f;
-        float flicker = 0.94f + 0.06f * (float) Math.sin(timeSec * 9.0);
-
-        for (int i = 0; i < total && activeLightCount < MAX_ACTIVE_LIGHTS; i++) {
-            int src = i * 4;
-            float lx = procGen.sceneLightPosRad[src];
-            float ly = procGen.sceneLightPosRad[src + 1];
-            float lz = procGen.sceneLightPosRad[src + 2];
-            float dx = lx - camX;
-            float dz = lz - camZ;
-            if (dx * dx + dz * dz < 3200.0f * 3200.0f) {
-                int dst = activeLightCount * 4;
-                activeLightPosRad[dst]     = lx;
-                activeLightPosRad[dst + 1] = ly;
-                activeLightPosRad[dst + 2] = lz;
-                activeLightPosRad[dst + 3] = procGen.sceneLightPosRad[src + 3];
-
-                activeLightColorInt[dst]     = procGen.sceneLightColorInt[src];
-                activeLightColorInt[dst + 1] = procGen.sceneLightColorInt[src + 1];
-                activeLightColorInt[dst + 2] = procGen.sceneLightColorInt[src + 2];
-                activeLightColorInt[dst + 3] = procGen.sceneLightColorInt[src + 3] * flicker;
-                activeLightCount++;
-            }
-        }
+        activeLightCount = HD317Pipeline.selectActiveLights(
+                procGen, camX, camZ, System.currentTimeMillis() - startTimeMs,
+                MAX_ACTIVE_LIGHTS, activeLightPosRad, activeLightColorInt);
     }
+
+    private final float[] envFogBounds = new float[2];
 
     private void updateEnvironmentProfile(Game game) {
-        float pX = 52.0f * 128.0f;
-        float pZ = 52.0f * 128.0f;
-        if (game != null && game.myPlayer != null) {
-            pX = game.myPlayer.x;
-            pZ = game.myPlayer.y;
-        }
-        float camDistToPlayer = (float) Math.hypot(camX - pX, camZ - pZ);
-
-        float baseDist = WorldController.drawDistance * 144.0f;
-        fogMax = Math.max(4800.0f, baseDist + camDistToPlayer + Math.max(0, Game.zoom) * 200.0f);
-        fogMin = fogMax * 0.75f;
-
-        int worldX = 3222;
-        int worldY = 3218;
-        if (game != null && game.myPlayer != null) {
-            worldX = game.baseX + game.myPlayer.smallX[0];
-            worldY = game.baseY + game.myPlayer.smallY[0];
-        }
-
-        if (worldY >= 6000) {
-            if ((worldX >= 2360 && worldX <= 2500 && worldY >= 5000 && worldY <= 5200)
-                    || (worldX >= 2800 && worldX <= 2900 && worldY >= 9500)) {
-                setColors(1.10f, 0.55f, 0.28f, 0.52f, 0.24f, 0.16f, 0.34f, 0.12f, 0.06f);
-                fogMin = fogMax * 0.55f;
-            } else {
-                setColors(0.75f, 0.74f, 0.72f, 0.38f, 0.42f, 0.50f, 0.10f, 0.12f, 0.16f);
-                fogMin = fogMax * 0.60f;
-            }
-        } else if (worldY >= 3520 && worldY <= 4000) {
-            setColors(0.82f, 0.74f, 0.68f, 0.44f, 0.40f, 0.42f, 0.25f, 0.20f, 0.20f);
-        } else if (worldX >= 3400 && worldX <= 3600 && worldY >= 3150 && worldY <= 3550) {
-            setColors(0.78f, 0.84f, 0.72f, 0.38f, 0.48f, 0.42f, 0.22f, 0.28f, 0.23f);
-        } else {
-            setColors(1.12f, 1.01f, 0.86f, 0.48f, 0.57f, 0.70f, 0.66f, 0.79f, 0.92f);
-        }
-    }
-
-    private void setColors(float sr, float sg, float sb, float ar, float ag, float ab, float fr, float fg, float fb) {
-        sunColor[0] = sr; sunColor[1] = sg; sunColor[2] = sb;
-        ambientColor[0] = ar; ambientColor[1] = ag; ambientColor[2] = ab;
-        fogColor[0] = fr; fogColor[1] = fg; fogColor[2] = fb;
-        skyColor[0] = fr; skyColor[1] = fg; skyColor[2] = fb;
+        boolean hasPlayer = (game != null && game.myPlayer != null);
+        float pX = hasPlayer ? game.myPlayer.x : 0.0f;
+        float pZ = hasPlayer ? game.myPlayer.y : 0.0f;
+        int worldX = hasPlayer ? (game.baseX + game.myPlayer.smallX[0]) : 3222;
+        int worldY = hasPlayer ? (game.baseY + game.myPlayer.smallY[0]) : 3218;
+        HD317Pipeline.computeEnvironmentProfile(
+                camX, camZ, pX, pZ, hasPlayer, worldX, worldY,
+                WorldController.drawDistance, Game.zoom,
+                envFogBounds, sunColor, ambientColor, fogColor, skyColor);
+        fogMin = envFogBounds[0];
+        fogMax = envFogBounds[1];
     }
 
     private boolean ensureGlContext() {

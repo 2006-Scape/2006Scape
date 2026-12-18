@@ -628,4 +628,172 @@ public final class HD317Pipeline {
         }
         return true;
     }
+
+    /**
+     * Computes the camera view-projection matrix and directional sun orthographic light matrix.
+     * Set {@code flipYProj} true when screen Y=0 maps to NDC +1 (Desktop/Web), or false when Y=0 maps to NDC -1 (Android).
+     */
+    public static void computeCameraAndLightMatrices(
+            int width, int height,
+            int camX, int camY, int camZ,
+            int camPitch, int camYaw,
+            float texCenterX, float texCenterY,
+            float fogMax, int gameZoom,
+            float[] sunDir, boolean flipYProj,
+            float[] outViewProj, float[] outLightView,
+            float[] outLightProj, float[] outLightViewProj) {
+        double yawRad = (camYaw & 2047) * (2.0 * Math.PI / 2048.0);
+        double pitchRad = (camPitch & 2047) * (2.0 * Math.PI / 2048.0);
+
+        float sinY = (float) Math.sin(yawRad);
+        float cosY = (float) Math.cos(yawRad);
+        float sinP = (float) Math.sin(pitchRad);
+        float cosP = (float) Math.cos(pitchRad);
+
+        float r0x = cosY,         r0y = 0.0f, r0z = sinY;
+        float r1x = sinP * sinY,  r1y = cosP, r1z = -sinP * cosY;
+        float r2x = -cosP * sinY, r2y = sinP, r2z = cosP * cosY;
+
+        float tx = -(r0x * camX + r0y * camY + r0z * camZ);
+        float ty = -(r1x * camX + r1y * camY + r1z * camZ);
+        float tz = -(r2x * camX + r2y * camY + r2z * camZ);
+
+        float fov = 512.0f;
+        float sx = (2.0f * fov) / width;
+        float ox = (2.0f * texCenterX / width) - 1.0f;
+        float sy = flipYProj ? (-2.0f * fov) / height : (2.0f * fov) / height;
+        float oy = flipYProj ? (1.0f - (2.0f * texCenterY / height)) : ((2.0f * texCenterY / height) - 1.0f);
+
+        float near = 50.0f;
+        float far = Math.max(5400.0f, fogMax + 600.0f);
+        float sz = (far + near) / (far - near);
+        float oz = -(2.0f * far * near) / (far - near);
+
+        outViewProj[0]  = sx * r0x + ox * r2x;
+        outViewProj[4]  = sx * r0y + ox * r2y;
+        outViewProj[8]  = sx * r0z + ox * r2z;
+        outViewProj[12] = sx * tx  + ox * tz;
+
+        outViewProj[1]  = sy * r1x + oy * r2x;
+        outViewProj[5]  = sy * r1y + oy * r2y;
+        outViewProj[9]  = sy * r1z + oy * r2z;
+        outViewProj[13] = sy * ty  + oy * tz;
+
+        outViewProj[2]  = sz * r2x;
+        outViewProj[6]  = sz * r2y;
+        outViewProj[10] = sz * r2z;
+        outViewProj[14] = sz * tz + oz;
+
+        outViewProj[3]  = r2x;
+        outViewProj[7]  = r2y;
+        outViewProj[11] = r2z;
+        outViewProj[15] = tz;
+
+        float focusDist = 800.0f + Math.max(0, gameZoom) * 140.0f;
+        float centerX = (float) Math.floor((camX + r2x * focusDist) / 16.0f) * 16.0f;
+        float centerY = (float) Math.floor((camY + r2y * focusDist) / 16.0f) * 16.0f;
+        float centerZ = (float) Math.floor((camZ + r2z * focusDist) / 16.0f) * 16.0f;
+
+        float eyeX = centerX + sunDir[0] * 3600.0f;
+        float eyeY = centerY + sunDir[1] * 3600.0f;
+        float eyeZ = centerZ + sunDir[2] * 3600.0f;
+
+        setLookAtM(outLightView, 0, eyeX, eyeY, eyeZ, centerX, centerY, centerZ, 0.0f, -1.0f, 0.0f);
+        float orthoHalf = 2600.0f + Math.max(0, gameZoom) * 180.0f;
+        orthoM(outLightProj, 0, -orthoHalf, orthoHalf, -orthoHalf, orthoHalf, 100.0f, 7200.0f);
+        multiplyMM(outLightViewProj, 0, outLightProj, 0, outLightView, 0);
+    }
+
+    /**
+     * Selects up to {@code maxActive} dynamic scene point lights within 3200 units of the camera
+     * and applies a subtle time-based flicker to their intensity.
+     */
+    public static int selectActiveLights(
+            HdProceduralGenerator procGen,
+            int camX, int camZ,
+            long elapsedMs, int maxActive,
+            float[] outPosRad, float[] outColorInt) {
+        if (!cfgDynamicLights || procGen == null) return 0;
+        int total = procGen.sceneLightCount;
+        if (total <= 0) return 0;
+
+        float flicker = 0.94f + 0.06f * (float) Math.sin(elapsedMs * 0.001 * 9.0);
+        int count = 0;
+        for (int i = 0; i < total && count < maxActive; i++) {
+            int src = i * 4;
+            float lx = procGen.sceneLightPosRad[src];
+            float ly = procGen.sceneLightPosRad[src + 1];
+            float lz = procGen.sceneLightPosRad[src + 2];
+            float dx = lx - camX;
+            float dz = lz - camZ;
+            if (dx * dx + dz * dz < 3200.0f * 3200.0f) {
+                int dst = count * 4;
+                outPosRad[dst]     = lx;
+                outPosRad[dst + 1] = ly;
+                outPosRad[dst + 2] = lz;
+                outPosRad[dst + 3] = procGen.sceneLightPosRad[src + 3];
+
+                outColorInt[dst]     = procGen.sceneLightColorInt[src];
+                outColorInt[dst + 1] = procGen.sceneLightColorInt[src + 1];
+                outColorInt[dst + 2] = procGen.sceneLightColorInt[src + 2];
+                outColorInt[dst + 3] = procGen.sceneLightColorInt[src + 3] * flicker;
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Computes dynamic fog bounds ({@code outFogMinMax[0] = fogMin}, {@code outFogMinMax[1] = fogMax})
+     * and biome sun/ambient/fog/sky RGB colors for the player's current world coordinates.
+     */
+    public static void computeEnvironmentProfile(
+            int camX, int camZ,
+            float playerX, float playerZ, boolean hasPlayer,
+            int worldX, int worldY,
+            int drawDistance, int gameZoom,
+            float[] outFogMinMax,
+            float[] outSunColor, float[] outAmbientColor,
+            float[] outFogColor, float[] outSkyColor) {
+        float pX = hasPlayer ? playerX : 52.0f * 128.0f;
+        float pZ = hasPlayer ? playerZ : 52.0f * 128.0f;
+        float camDistToPlayer = (float) Math.hypot(camX - pX, camZ - pZ);
+
+        float baseDist = drawDistance * 144.0f;
+        float fogMax = Math.max(4800.0f, baseDist + camDistToPlayer + Math.max(0, gameZoom) * 200.0f);
+        float fogMin = fogMax * 0.75f;
+
+        if (worldY >= 6000) {
+            if ((worldX >= 2360 && worldX <= 2500 && worldY >= 5000 && worldY <= 5200)
+                    || (worldX >= 2800 && worldX <= 2900 && worldY >= 9500)) {
+                setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                        1.10f, 0.55f, 0.28f, 0.52f, 0.24f, 0.16f, 0.34f, 0.12f, 0.06f);
+                fogMin = fogMax * 0.55f;
+            } else {
+                setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                        0.75f, 0.74f, 0.72f, 0.38f, 0.42f, 0.50f, 0.10f, 0.12f, 0.16f);
+                fogMin = fogMax * 0.60f;
+            }
+        } else if (worldY >= 3520 && worldY <= 4000) {
+            setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                    0.82f, 0.74f, 0.68f, 0.44f, 0.40f, 0.42f, 0.25f, 0.20f, 0.20f);
+        } else if (worldX >= 3400 && worldX <= 3600 && worldY >= 3150 && worldY <= 3550) {
+            setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                    0.78f, 0.84f, 0.72f, 0.38f, 0.48f, 0.42f, 0.22f, 0.28f, 0.23f);
+        } else {
+            setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                    1.12f, 1.01f, 0.86f, 0.48f, 0.57f, 0.70f, 0.66f, 0.79f, 0.92f);
+        }
+        outFogMinMax[0] = fogMin;
+        outFogMinMax[1] = fogMax;
+    }
+
+    private static void setEnvColors(
+            float[] sunColor, float[] ambientColor, float[] fogColor, float[] skyColor,
+            float sr, float sg, float sb, float ar, float ag, float ab, float fr, float fg, float fb) {
+        sunColor[0] = sr; sunColor[1] = sg; sunColor[2] = sb;
+        ambientColor[0] = ar; ambientColor[1] = ag; ambientColor[2] = ab;
+        fogColor[0] = fr; fogColor[1] = fg; fogColor[2] = fb;
+        skyColor[0] = fr; skyColor[1] = fg; skyColor[2] = fb;
+    }
 }
