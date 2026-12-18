@@ -66,8 +66,11 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
     private static final int GL_TEXTURE_COMPARE_FUNC = 0x884D;
     private static final int GL_COMPARE_REF_TO_TEXTURE = 0x884E;
     private static final int GL_ARRAY_BUFFER = 0x8892;
+    private static final int GL_PIXEL_PACK_BUFFER = 0x88EB;
     private static final int GL_STREAM_DRAW = 0x88E0;
+    private static final int GL_STREAM_READ = 0x88E1;
     private static final int GL_STATIC_DRAW = 0x88E4;
+    private static final int GL_MAP_READ_BIT = 0x0001;
     private static final int GL_FRAGMENT_SHADER = 0x8B30;
     private static final int GL_VERTEX_SHADER = 0x8B31;
     private static final int GL_COMPILE_STATUS = 0x8B81;
@@ -107,6 +110,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
         void glCompileShader(int shader);
         int glCreateProgram();
         int glCreateShader(int type);
+        void glDeleteBuffers(int n, int[] buffers);
         void glDeleteFramebuffers(int n, int[] framebuffers);
         void glDeleteProgram(int program);
         void glDeleteRenderbuffers(int n, int[] renderbuffers);
@@ -134,6 +138,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
         void glGetShaderiv(int shader, int pname, int[] params);
         int glGetUniformLocation(int program, String name);
         void glLinkProgram(int program);
+        Pointer glMapBufferRange(int target, long offset, long length, int access);
         void glPolygonOffset(float factor, float units);
         void glReadBuffer(int src);
         void glReadPixels(int x, int y, int width, int height, int format, int type, Buffer pixels);
@@ -149,6 +154,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
         void glUniform3f(int location, float v0, float v1, float v2);
         void glUniform4fv(int location, int count, float[] value);
         void glUniformMatrix4fv(int location, int count, boolean transpose, float[] value);
+        boolean glUnmapBuffer(int target);
         void glUseProgram(int program);
         void glVertexAttribPointer(int index, int size, int type, boolean normalized, int stride, Pointer pointer);
         void glViewport(int x, int y, int width, int height);
@@ -292,6 +298,9 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
     private int fboHeight = 0;
     private ByteBuffer readbackByteBuffer = null;
     private IntBuffer readbackIntBuffer = null;
+    private final int[] pboIds = new int[2];
+    private int pboIndex = 0;
+    private boolean pboPrimed = false;
 
     // Camera & Environment State
     private int camX, camY, camZ, camPitch, camYaw;
@@ -685,10 +694,43 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
         gles.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         gles.glDisableVertexAttribArray(0);
 
-        ((Buffer) readbackByteBuffer).position(0);
-        gles.glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, readbackByteBuffer);
-        ((Buffer) readbackIntBuffer).position(0);
-        readbackIntBuffer.get(dstPixels, 0, width * height);
+        int pixelCount = width * height;
+        long byteSize = pixelCount * 4L;
+        if (pboIds[0] != 0 && pboIds[1] != 0) {
+            int writeIdx = pboIndex;
+            int readIdx = 1 - pboIndex;
+
+            // Enqueue async DMA readback for the current frame without stalling CPU
+            gles.glBindBuffer(GL_PIXEL_PACK_BUFFER, pboIds[writeIdx]);
+            gles.glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, null);
+
+            boolean copiedFromPbo = false;
+            if (pboPrimed) {
+                gles.glBindBuffer(GL_PIXEL_PACK_BUFFER, pboIds[readIdx]);
+                Pointer mapped = gles.glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, byteSize, GL_MAP_READ_BIT);
+                if (mapped != null && Pointer.nativeValue(mapped) != 0) {
+                    ByteBuffer bb = mapped.getByteBuffer(0, byteSize).order(ByteOrder.LITTLE_ENDIAN);
+                    bb.asIntBuffer().get(dstPixels, 0, pixelCount);
+                    gles.glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+                    copiedFromPbo = true;
+                }
+            }
+            gles.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+            pboPrimed = true;
+            pboIndex = readIdx;
+
+            if (!copiedFromPbo) {
+                ((Buffer) readbackByteBuffer).position(0);
+                gles.glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, readbackByteBuffer);
+                ((Buffer) readbackIntBuffer).position(0);
+                readbackIntBuffer.get(dstPixels, 0, pixelCount);
+            }
+        } else {
+            ((Buffer) readbackByteBuffer).position(0);
+            gles.glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, readbackByteBuffer);
+            ((Buffer) readbackIntBuffer).position(0);
+            readbackIntBuffer.get(dstPixels, 0, pixelCount);
+        }
     }
 
     @Override
@@ -1332,5 +1374,20 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
 
         readbackByteBuffer = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.LITTLE_ENDIAN);
         readbackIntBuffer = readbackByteBuffer.asIntBuffer();
+
+        if (pboIds[0] != 0) {
+            gles.glDeleteBuffers(2, pboIds);
+            pboIds[0] = 0;
+            pboIds[1] = 0;
+        }
+        gles.glGenBuffers(2, pboIds);
+        long byteSize = (long) w * h * 4L;
+        for (int i = 0; i < 2; i++) {
+            gles.glBindBuffer(GL_PIXEL_PACK_BUFFER, pboIds[i]);
+            gles.glBufferData(GL_PIXEL_PACK_BUFFER, byteSize, null, GL_STREAM_READ);
+        }
+        gles.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        pboIndex = 0;
+        pboPrimed = false;
     }
 }
