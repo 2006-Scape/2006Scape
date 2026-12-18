@@ -287,16 +287,25 @@ public final class HD317Pipeline {
             "            vec2 wUv2 = vWorldPos.xz / 120.0 - vec2(uTime * 0.022, -uTime * 0.025);\n" +
             "            vec3 wn1 = textureLod(uNormalArray, vec3(wUv1, 62.0), texLod).rgb * 2.0 - 1.0;\n" +
             "            vec3 wn2 = textureLod(uNormalArray, vec3(wUv2, 63.0), texLod).rgb * 2.0 - 1.0;\n" +
-            "            vec3 waveTs = normalize(vec3(wn1.xy + wn2.xy, 1.6));\n" +
-            "            N = perturbNormalAnalytical(geomN, normalize(vec3(waveTs.x * 0.32, waveTs.y * 0.32, waveTs.z)));\n" +
-            "            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);\n" +
-            "            float crestFoam = clamp((length(waveTs.xy) - 0.36) * 1.15, 0.0, 0.18);\n" +
-            "            vec3 deepWater = vec3(0.11, 0.25, 0.40);\n" +
-            "            vec3 shallowWater = vec3(0.22, 0.44, 0.56);\n" +
-            "            vec3 waterCol = mix(deepWater, mix(shallowWater, uSkyColor * 1.05, 0.58), clamp(fresnel * 0.85, 0.0, 0.90));\n" +
-            "            baseAlbedo = mix(waterCol, vec3(0.86, 0.93, 0.98), crestFoam);\n" +
-            "            specStrength = 0.55;\n" +
-            "            specGloss = 112.0;\n" +
+            "            vec3 waveTs = normalize(vec3(wn1.xy + wn2.xy, 1.5));\n" +
+            "            N = perturbNormalAnalytical(geomN, normalize(vec3(waveTs.x * 0.36, waveTs.y * 0.36, waveTs.z)));\n" +
+            "            float ndv = max(dot(N, V), 0.0);\n" +
+            "            float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 4.0);\n" +
+            "            float ripple = 0.5 + 0.5 * sin(vWorldPos.x * 0.024 + uTime * 1.4) * cos(vWorldPos.z * 0.024 - uTime * 1.1);\n" +
+            "            float waveMag = length(waveTs.xy);\n" +
+            "            float crestFoam = smoothstep(0.32, 0.58, waveMag + ripple * 0.08) * 0.30;\n" +
+            "            float caustic = smoothstep(0.45, 0.85, (wn1.x * wn2.y + wn1.y * wn2.x) * 2.0 + 0.5) * 0.14 * (1.0 - fresnel);\n" +
+            "            vec3 deepWater = vec3(0.08, 0.21, 0.36);\n" +
+            "            vec3 shallowWater = vec3(0.16, 0.42, 0.54);\n" +
+            "            vec3 reflDir = reflect(-V, N);\n" +
+            "            float sunGlint = pow(max(dot(reflDir, uSunDir), 0.0), 18.0);\n" +
+            "            vec3 skyRefl = mix(uSkyColor * 1.05, uSunColor * 1.15, sunGlint * 0.35);\n" +
+            "            vec3 waterCol = mix(deepWater, shallowWater, clamp(0.35 + ripple * 0.25, 0.0, 1.0));\n" +
+            "            waterCol += uSunColor * caustic;\n" +
+            "            waterCol = mix(waterCol, skyRefl, clamp(fresnel * 0.92, 0.0, 0.92));\n" +
+            "            baseAlbedo = mix(waterCol, vec3(0.88, 0.94, 0.99), crestFoam);\n" +
+            "            specStrength = 0.65;\n" +
+            "            specGloss = 148.0;\n" +
             "        } else {\n" +
             "            baseAlbedo = vec3(0.16, 0.32, 0.48);\n" +
             "            specStrength = 0.15;\n" +
@@ -383,7 +392,8 @@ public final class HD317Pipeline {
             "    float shadow = (uShadowsEnabled != 0 && !isEmissive && wrapDiff > 0.001) ? sampleShadowMap(vLightSpacePos, geomN) : 0.0;\n" +
             "    float sunVis = 1.0 - shadow * 0.65;\n" +
             "\n" +
-            "    vec3 ambient = uAmbientColor * (0.58 + 0.18 * max(-N.y, 0.0));\n" +
+            "    vec3 skyBounce = mix(uAmbientColor, uSkyColor * 0.85, 0.18);\n" +
+            "    vec3 ambient = mix(uAmbientColor * 0.54, skyBounce * 0.78, clamp(0.5 + 0.5 * (-N.y), 0.0, 1.0));\n" +
             "    vec3 direct = uSunColor * wrapDiff * 0.64 * sunVis;\n" +
             "\n" +
             "    vec3 H = normalize(uSunDir + V);\n" +
@@ -410,7 +420,10 @@ public final class HD317Pipeline {
             "    if (distToCam > uFogMin) {\n" +
             "        float fogT = clamp((distToCam - uFogMin) / max(1.0, uFogMax - uFogMin), 0.0, 1.0);\n" +
             "        fogT = fogT * fogT * (3.0 - 2.0 * fogT);\n" +
-            "        litColor = mix(litColor, uFogColor, fogT);\n" +
+            "        float sunScatter = pow(max(dot(-V, uSunDir), 0.0), 6.0);\n" +
+            "        float skyBrightness = clamp(dot(uFogColor, vec3(0.333)) * 2.0, 0.0, 1.0);\n" +
+            "        vec3 horizonFog = mix(uFogColor, uSunColor * 1.05, sunScatter * 0.24 * skyBrightness);\n" +
+            "        litColor = mix(litColor, horizonFog, fogT);\n" +
             "    }\n" +
             "\n" +
             "    litColor *= uBrightness;\n" +
