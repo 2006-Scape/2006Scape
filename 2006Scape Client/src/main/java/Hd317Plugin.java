@@ -20,6 +20,7 @@ public class Hd317Plugin extends ClientPlugin {
     private int saturation = 100;
     private int brightness = 100;
     private boolean contrastCurve = true;
+    private boolean fxaa = true;
 
     @Override
     public String getName() {
@@ -61,6 +62,7 @@ public class Hd317Plugin extends ClientPlugin {
         list.add(new PluginConfigItem("saturation", "Saturation (%)", "Color saturation percentage", saturation, 50, 150));
         list.add(new PluginConfigItem("brightness", "Brightness (%)", "Scene brightness percentage", brightness, 60, 140));
         list.add(new PluginConfigItem("contrastCurve", "Contrast Tonemapping", "317HD S-curve contrast enhancement", contrastCurve));
+        list.add(new PluginConfigItem("fxaa", "Anti-Aliasing (FXAA)", "Smooth jagged polygon edges", fxaa));
         return list;
     }
 
@@ -106,6 +108,9 @@ public class Hd317Plugin extends ClientPlugin {
         } else if ("contrastCurve".equals(key)) {
             contrastCurve = (Boolean) value;
             HD317Pipeline.cfgContrastCurve = contrastCurve;
+        } else if ("fxaa".equals(key)) {
+            fxaa = (Boolean) value;
+            HD317Pipeline.cfgFxaaEnabled = fxaa;
         }
     }
 
@@ -126,6 +131,7 @@ public class Hd317Plugin extends ClientPlugin {
         HD317Pipeline.cfgSaturation = saturation / 100.0f;
         HD317Pipeline.cfgBrightness = brightness / 100.0f;
         HD317Pipeline.cfgContrastCurve = contrastCurve;
+        HD317Pipeline.cfgFxaaEnabled = fxaa;
     }
 
     @Override

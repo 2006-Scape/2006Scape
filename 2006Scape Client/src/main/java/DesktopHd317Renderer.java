@@ -270,6 +270,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
     // Uniform Locations - Post Program
     private int uPostSceneTex = -1;
     private int uPostTexelSize = -1;
+    private int uPostFxaaEnabled = -1;
 
     // GPU Buffers & Framebuffers
     private final int[] terrainVbos = new int[4];
@@ -687,6 +688,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
         gles.glBindTexture(GL_TEXTURE_2D, sceneColorTex);
         gles.glUniform1i(uPostSceneTex, 0);
         gles.glUniform2f(uPostTexelSize, 1.0f / width, 1.0f / height);
+        gles.glUniform1i(uPostFxaaEnabled, HD317Pipeline.cfgFxaaEnabled ? 1 : 0);
 
         gles.glBindBuffer(GL_ARRAY_BUFFER, quadVbo);
         gles.glEnableVertexAttribArray(0);
@@ -1264,6 +1266,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
 
         uPostSceneTex        = gles.glGetUniformLocation(postProgram, "uSceneTex");
         uPostTexelSize       = gles.glGetUniformLocation(postProgram, "uTexelSize");
+        uPostFxaaEnabled     = gles.glGetUniformLocation(postProgram, "uFxaaEnabled");
 
         int staticCount = 4 * HdSceneUploader.CHUNKS_PER_PLANE;
         int totalVbos = 7 + staticCount * 2;

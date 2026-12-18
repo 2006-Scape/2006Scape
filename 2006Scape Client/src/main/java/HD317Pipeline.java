@@ -34,6 +34,7 @@ public final class HD317Pipeline {
     public static volatile float cfgSaturation = 1.0f;
     public static volatile float cfgBrightness = 1.0f;
     public static volatile boolean cfgContrastCurve = true;
+    public static volatile boolean cfgFxaaEnabled = true;
 
     public static boolean isGpuActive() {
         return ClientSettings.HD_317 && backend != null && backend.isGpuReady();
@@ -444,10 +445,31 @@ public final class HD317Pipeline {
             "in vec2 vUv;\n" +
             "uniform sampler2D uSceneTex;\n" +
             "uniform vec2 uTexelSize;\n" +
+            "uniform int uFxaaEnabled;\n" +
             "out vec4 fragColor;\n" +
             "void main() {\n" +
             "    vec4 scene = texture(uSceneTex, vUv);\n" +
             "    vec3 col = scene.rgb;\n" +
+            "    if (uFxaaEnabled != 0 && scene.a >= 0.01) {\n" +
+            "        vec3 nw = texture(uSceneTex, vUv + vec2(-1.0, -1.0) * uTexelSize).rgb;\n" +
+            "        vec3 ne = texture(uSceneTex, vUv + vec2( 1.0, -1.0) * uTexelSize).rgb;\n" +
+            "        vec3 sw = texture(uSceneTex, vUv + vec2(-1.0,  1.0) * uTexelSize).rgb;\n" +
+            "        vec3 se = texture(uSceneTex, vUv + vec2( 1.0,  1.0) * uTexelSize).rgb;\n" +
+            "        vec3 lumaW = vec3(0.299, 0.587, 0.114);\n" +
+            "        float lNw = dot(nw, lumaW), lNe = dot(ne, lumaW);\n" +
+            "        float lSw = dot(sw, lumaW), lSe = dot(se, lumaW);\n" +
+            "        float lM  = dot(col, lumaW);\n" +
+            "        float lMin = min(lM, min(min(lNw, lNe), min(lSw, lSe)));\n" +
+            "        float lMax = max(lM, max(max(lNw, lNe), max(lSw, lSe)));\n" +
+            "        if ((lMax - lMin) > max(0.05, lMax * 0.125)) {\n" +
+            "            vec2 dir = vec2(-((lNw + lNe) - (lSw + lSe)), (lNw + lSw) - (lNe + lSe));\n" +
+            "            float dirReduce = max((lNw + lNe + lSw + lSe) * 0.03125, 0.0078125);\n" +
+            "            float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);\n" +
+            "            dir = clamp(dir * rcpDirMin, -4.0, 4.0) * uTexelSize;\n" +
+            "            vec3 aa = 0.5 * (texture(uSceneTex, vUv + dir * 0.33).rgb + texture(uSceneTex, vUv - dir * 0.33).rgb);\n" +
+            "            col = mix(col, aa, 0.65);\n" +
+            "        }\n" +
+            "    }\n" +
             "    if (scene.a < 0.01) {\n" +
             "        float skyT = clamp((vUv.y - 0.25) * 1.35, 0.0, 1.0);\n" +
             "        col = mix(col, col * vec3(0.52, 0.72, 0.95), skyT);\n" +
