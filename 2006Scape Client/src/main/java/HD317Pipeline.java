@@ -599,4 +599,33 @@ public final class HD317Pipeline {
             result[resultOffset + (i << 2) + 3] = ri3;
         }
     }
+
+    /**
+     * Checks whether a static scenery chunk is within the fog radius and camera XZ forward cone.
+     * Steep top-down camera angles skip behind-camera culling so chunks below the camera remain visible.
+     */
+    public static boolean isChunkInFrustum(float centerX, float centerZ,
+                                           float camX, float camZ,
+                                           int camPitch, int camYaw,
+                                           float fogMax, float chunkRadius) {
+        float dx = centerX - camX;
+        float dz = centerZ - camZ;
+        float distSq = dx * dx + dz * dz;
+        float maxDist = fogMax + chunkRadius;
+        if (distSq > maxDist * maxDist) {
+            return false;
+        }
+        double pitchRad = (camPitch & 2047) * (2.0 * Math.PI / 2048.0);
+        float cosPitch = (float) Math.cos(pitchRad);
+        if (cosPitch > 0.35f && distSq > chunkRadius * chunkRadius) {
+            double yawRad = (camYaw & 2047) * (2.0 * Math.PI / 2048.0);
+            float fwdX = (float) -Math.sin(yawRad);
+            float fwdZ = (float) Math.cos(yawRad);
+            float forwardDot = dx * fwdX + dz * fwdZ;
+            if (forwardDot < -chunkRadius * 1.25f) {
+                return false;
+            }
+        }
+        return true;
+    }
 }

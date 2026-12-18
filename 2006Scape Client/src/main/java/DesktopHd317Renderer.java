@@ -486,8 +486,6 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
         }
 
         int maxPlane = WorldController.hdMaxPlane;
-        float maxChunkDist = fogMax + HdSceneUploader.CHUNK_RADIUS;
-        float maxChunkDistSq = maxChunkDist * maxChunkDist;
         boolean hasStaticOpaque = false;
         boolean hasStaticTrans = false;
         for (int c = 0; c < HdSceneUploader.CHUNKS_PER_PLANE; c++) {
@@ -495,9 +493,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
             int cz = c % HdSceneUploader.CHUNKS_PER_AXIS;
             float centerX = (cx * HdSceneUploader.CHUNK_TILE_SIZE + HdSceneUploader.CHUNK_TILE_SIZE * 0.5f) * 128.0f;
             float centerZ = (cz * HdSceneUploader.CHUNK_TILE_SIZE + HdSceneUploader.CHUNK_TILE_SIZE * 0.5f) * 128.0f;
-            float dx = centerX - camX;
-            float dz = centerZ - camZ;
-            boolean vis = (dx * dx + dz * dz) <= maxChunkDistSq;
+            boolean vis = HD317Pipeline.isChunkInFrustum(centerX, centerZ, camX, camZ, camPitch, camYaw, fogMax, HdSceneUploader.CHUNK_RADIUS);
             chunkVisible[c] = vis;
             if (vis) {
                 for (int b = 0; b <= maxPlane; b++) {
