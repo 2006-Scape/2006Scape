@@ -289,11 +289,13 @@ public final class HD317Pipeline {
             "            vec3 waveTs = normalize(vec3(wn1.xy + wn2.xy, 1.6));\n" +
             "            N = perturbNormalAnalytical(geomN, normalize(vec3(waveTs.x * 0.32, waveTs.y * 0.32, waveTs.z)));\n" +
             "            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);\n" +
-            "            vec3 deepWater = vec3(0.14, 0.28, 0.42);\n" +
-            "            vec3 shallowWater = vec3(0.24, 0.44, 0.54);\n" +
-            "            baseAlbedo = mix(deepWater, mix(shallowWater, uSkyColor, 0.55), clamp(fresnel * 0.80, 0.0, 0.88));\n" +
-            "            specStrength = 0.45;\n" +
-            "            specGloss = 96.0;\n" +
+            "            float crestFoam = clamp((length(waveTs.xy) - 0.36) * 1.15, 0.0, 0.18);\n" +
+            "            vec3 deepWater = vec3(0.11, 0.25, 0.40);\n" +
+            "            vec3 shallowWater = vec3(0.22, 0.44, 0.56);\n" +
+            "            vec3 waterCol = mix(deepWater, mix(shallowWater, uSkyColor * 1.05, 0.58), clamp(fresnel * 0.85, 0.0, 0.90));\n" +
+            "            baseAlbedo = mix(waterCol, vec3(0.86, 0.93, 0.98), crestFoam);\n" +
+            "            specStrength = 0.55;\n" +
+            "            specGloss = 112.0;\n" +
             "        } else {\n" +
             "            baseAlbedo = vec3(0.16, 0.32, 0.48);\n" +
             "            specStrength = 0.15;\n" +
@@ -455,7 +457,7 @@ public final class HD317Pipeline {
             "    vec3 b3 = texture(uSceneTex, vUv + vec2(-2.5,  2.5) * uTexelSize).rgb;\n" +
             "    vec3 b4 = texture(uSceneTex, vUv + vec2( 2.5,  2.5) * uTexelSize).rgb;\n" +
             "    vec3 avg = (b1 + b2 + b3 + b4) * 0.25;\n" +
-            "    vec3 bloom = max(avg - 0.88, 0.0) * 0.35;\n" +
+            "    vec3 bloom = max(avg - 0.88, 0.0) * 0.42;\n" +
             "    col = clamp(col + bloom, 0.0, 1.0);\n" +
             "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.12);\n" +
             "    fragColor = vec4(col.b, col.g, col.r, 1.0);\n" +
