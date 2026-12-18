@@ -39,20 +39,7 @@ public final class HdSceneUploader {
     private static final int MAX_TERRAIN_VERTICES = 120000;
     private static final int MAX_OPAQUE_VERTICES = 400000;
     private static final int MAX_TRANS_VERTICES = 80000;
-    private static final int MAX_CACHED_MODEL_FLOATS = 2000000; // 8 MB hard cap
-
-    private static final class CachedModel {
-        float[] opaque;
-        int opaqueVerts;
-        float[] trans;
-        int transVerts;
-        int surfType;
-        int version;
-        int totalFloats;
-    }
-
-    private final LinkedHashMap<Model, CachedModel> modelCache = new LinkedHashMap<>(256, 0.75f, true);
-    private int cachedModelFloats = 0;
+    private final HdModelCache modelCache = new HdModelCache();
 
     private final float[] terrainStaging = new float[MAX_TERRAIN_VERTICES * FLOATS_PER_VERTEX];
     private final float[] opaqueStaging = new float[MAX_OPAQUE_VERTICES * FLOATS_PER_VERTEX];
@@ -368,7 +355,6 @@ public final class HdSceneUploader {
 
     public void clearModelCache() {
         modelCache.clear();
-        cachedModelFloats = 0;
     }
 
     public void resetFrame() {
@@ -633,14 +619,10 @@ public final class HdSceneUploader {
 
         int plane = Math.max(0, Math.min(3, HD317Pipeline.drawingPlane));
         int cacheTypeKey = baseSurfType + plane * 8;
-        CachedModel cached = modelCache.get(model);
-        if (cached != null && cached.version == model.hdCacheVersion && cached.surfType == cacheTypeKey) {
+        HdModelCache.CachedModel cached = modelCache.getIfValid(model, cacheTypeKey);
+        if (cached != null) {
             emitCachedModel(cached, orientation, sin, cos, modelWorldX, modelWorldY, modelWorldZ);
             return;
-        }
-        if (cached != null) {
-            modelCache.remove(model);
-            cachedModelFloats -= cached.totalFloats;
         }
 
         Class33[] normals = model.hdVertexNormals;
@@ -848,32 +830,12 @@ public final class HdSceneUploader {
         }
 
         if (buildCache) {
-            int oVerts = opaqueVertexCount - cacheStartOpaque;
-            int tVerts = transVertexCount - cacheStartTrans;
-            int totalFloats = (oVerts + tVerts) * FLOATS_PER_VERTEX;
-            if (totalFloats > 0 && totalFloats <= MAX_CACHED_MODEL_FLOATS) {
-                while (cachedModelFloats + totalFloats > MAX_CACHED_MODEL_FLOATS && !modelCache.isEmpty()) {
-                    Iterator<Map.Entry<Model, CachedModel>> it = modelCache.entrySet().iterator();
-                    if (!it.hasNext()) break;
-                    CachedModel evicted = it.next().getValue();
-                    it.remove();
-                    cachedModelFloats -= evicted.totalFloats;
-                }
-                CachedModel entry = new CachedModel();
-                entry.opaqueVerts = oVerts;
-                entry.opaque = (oVerts > 0)
-                        ? Arrays.copyOfRange(opaqueStaging, cacheStartOpaque * FLOATS_PER_VERTEX, opaqueVertexCount * FLOATS_PER_VERTEX)
-                        : null;
-                entry.transVerts = tVerts;
-                entry.trans = (tVerts > 0)
-                        ? Arrays.copyOfRange(transStaging, cacheStartTrans * FLOATS_PER_VERTEX, transVertexCount * FLOATS_PER_VERTEX)
-                        : null;
-                entry.surfType = cacheTypeKey;
-                entry.version = model.hdCacheVersion;
-                entry.totalFloats = totalFloats;
-                modelCache.put(model, entry);
-                cachedModelFloats += totalFloats;
-
+            HdModelCache.CachedModel entry = modelCache.storeFromStaging(
+                    model, cacheTypeKey,
+                    opaqueStaging, cacheStartOpaque, opaqueVertexCount,
+                    transStaging, cacheStartTrans, transVertexCount,
+                    FLOATS_PER_VERTEX);
+            if (entry != null) {
                 opaqueVertexCount = cacheStartOpaque;
                 transVertexCount = cacheStartTrans;
                 emitCachedModel(entry, orientation, sin, cos, modelWorldX, modelWorldY, modelWorldZ);
@@ -881,48 +843,19 @@ public final class HdSceneUploader {
         }
     }
 
-    private void emitCachedModel(CachedModel cached, int orientation, int sin, int cos,
+    private void emitCachedModel(HdModelCache.CachedModel cached, int orientation, int sin, int cos,
                                  float worldX, float worldY, float worldZ) {
         int oVerts = cached.opaqueVerts;
         if (oVerts > 0 && opaqueVertexCount + oVerts <= MAX_OPAQUE_VERTICES) {
-            emitCachedArray(cached.opaque, oVerts, opaqueStaging, opaqueVertexCount, orientation, sin, cos, worldX, worldY, worldZ);
+            HdModelCache.emitCachedArray(cached.opaque, oVerts, opaqueStaging, opaqueVertexCount,
+                    FLOATS_PER_VERTEX, orientation, sin, cos, worldX, worldY, worldZ);
             opaqueVertexCount += oVerts;
         }
         int tVerts = cached.transVerts;
         if (tVerts > 0 && transVertexCount + tVerts <= MAX_TRANS_VERTICES) {
-            emitCachedArray(cached.trans, tVerts, transStaging, transVertexCount, orientation, sin, cos, worldX, worldY, worldZ);
+            HdModelCache.emitCachedArray(cached.trans, tVerts, transStaging, transVertexCount,
+                    FLOATS_PER_VERTEX, orientation, sin, cos, worldX, worldY, worldZ);
             transVertexCount += tVerts;
-        }
-    }
-
-    private static void emitCachedArray(float[] src, int vertCount, float[] dst, int dstVertOffset,
-                                        int orientation, int sin, int cos,
-                                        float worldX, float worldY, float worldZ) {
-        int floatCount = vertCount * FLOATS_PER_VERTEX;
-        int dstBase = dstVertOffset * FLOATS_PER_VERTEX;
-        System.arraycopy(src, 0, dst, dstBase, floatCount);
-        int end = dstBase + floatCount;
-        if (orientation == 0) {
-            for (int i = dstBase; i < end; i += FLOATS_PER_VERTEX) {
-                dst[i]     += worldX;
-                dst[i + 1] += worldY;
-                dst[i + 2] += worldZ;
-            }
-        } else {
-            float fSin = sin / 65536.0f;
-            float fCos = cos / 65536.0f;
-            for (int i = dstBase; i < end; i += FLOATS_PER_VERTEX) {
-                float lx = dst[i];
-                float lz = dst[i + 2];
-                dst[i]     = (lz * fSin + lx * fCos) + worldX;
-                dst[i + 1] += worldY;
-                dst[i + 2] = (lz * fCos - lx * fSin) + worldZ;
-
-                float lnx = dst[i + 3];
-                float lnz = dst[i + 5];
-                dst[i + 3] = lnz * fSin + lnx * fCos;
-                dst[i + 5] = lnz * fCos - lnx * fSin;
-            }
         }
     }
 
