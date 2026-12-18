@@ -206,8 +206,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
         Pointer wglGetProcAddress(String lpszProc);
     }
 
-    private final HdProceduralGenerator procGen = new HdProceduralGenerator();
-    private final HdSceneUploader sceneUploader = new HdSceneUploader();
+    private final Hd317FrameState state = new Hd317FrameState();
 
     // Context & backend state
     private EGLLibrary eglLib = null;
@@ -303,37 +302,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
     private int pboIndex = 0;
     private boolean pboPrimed = false;
 
-    // Camera & Environment State
-    private int camX, camY, camZ, camPitch, camYaw;
-    private final float[] viewProjMatrix = new float[16];
-    private final float[] lightViewMatrix = new float[16];
-    private final float[] lightProjMatrix = new float[16];
-    private final float[] lightViewProjMatrix = new float[16];
-
-    private final float[] sunDir = {-0.52f, -0.74f, -0.42f};
-    private final float[] sunColor = {0.88f, 0.84f, 0.76f};
-    private final float[] ambientColor = {0.46f, 0.52f, 0.62f};
-    private final float[] skyColor = {0.62f, 0.78f, 0.94f};
-    private final float[] fogColor = {0.68f, 0.81f, 0.94f};
-    private float fogMin = 2100.0f;
-    private float fogMax = 3500.0f;
-
-    private static final int MAX_ACTIVE_LIGHTS = 16;
-    private final float[] activeLightPosRad = new float[MAX_ACTIVE_LIGHTS * 4];
-    private final float[] activeLightColorInt = new float[MAX_ACTIVE_LIGHTS * 4];
-    private int activeLightCount = 0;
-
-    private final long startTimeMs = System.currentTimeMillis();
-    private boolean sceneLoaded = false;
-    private Game lastGame = null;
-    private ObjectManager lastObjectManager = null;
-    private WorldController lastWorldController = null;
-
     public DesktopHd317Renderer() {
-        float len = (float) Math.sqrt(sunDir[0] * sunDir[0] + sunDir[1] * sunDir[1] + sunDir[2] * sunDir[2]);
-        sunDir[0] /= len;
-        sunDir[1] /= len;
-        sunDir[2] /= len;
     }
 
     @Override
@@ -343,13 +312,8 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
 
     @Override
     public synchronized void onSceneLoad(Game game, ObjectManager objectManager, WorldController worldController) {
-        this.lastGame = game;
-        this.lastObjectManager = objectManager;
-        this.lastWorldController = worldController;
         try {
-            procGen.generateSceneData(game, objectManager, worldController);
-            sceneUploader.setSceneContext(procGen, worldController);
-            sceneLoaded = true;
+            state.onSceneLoad(game, objectManager, worldController);
         } catch (Throwable t) {
             t.printStackTrace();
         }
@@ -357,41 +321,25 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
 
     @Override
     public void beginFrame(Game game, int xCam, int yCam, int zCam, int pitch, int yaw) {
-        if (glFailed) return;
-
-        if (!sceneLoaded && game != null && game.worldController != null) {
-            procGen.generateSceneData(game, lastObjectManager, game.worldController);
-            sceneUploader.setSceneContext(procGen, game.worldController);
-            sceneLoaded = true;
+        if (!glFailed) {
+            state.beginFrame(game, xCam, yCam, zCam, pitch, yaw, true);
         }
-
-        this.camX = xCam;
-        this.camY = yCam;
-        this.camZ = zCam;
-        this.camPitch = pitch;
-        this.camYaw = yaw;
-
-        updateEnvironmentProfile(game);
-        sceneUploader.resetFrame();
     }
 
     @Override
     public void drawSimpleTile(Class43 tile, int plane, int tileX, int tileZ) {
-        if (glFailed) return;
-        sceneUploader.appendSimpleTile(tile, plane, tileX, tileZ);
+        if (!glFailed) state.sceneUploader.appendSimpleTile(tile, plane, tileX, tileZ);
     }
 
     @Override
     public void drawShapedTile(Class40 tile, int plane, int tileX, int tileZ) {
-        if (glFailed) return;
-        sceneUploader.appendShapedTile(tile, plane, tileX, tileZ);
+        if (!glFailed) state.sceneUploader.appendShapedTile(tile, plane, tileX, tileZ);
     }
 
     @Override
     public void drawModel(Model model, int orientation, int sinPitch, int cosPitch, int sinYaw, int cosYaw,
                           int relX, int relY, int relZ, int uid) {
-        if (glFailed) return;
-        sceneUploader.appendModel(model, orientation, relX, relY, relZ, uid);
+        if (!glFailed) state.sceneUploader.appendModel(model, orientation, relX, relY, relZ, uid);
     }
 
     @Override
@@ -409,23 +357,23 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
 
         ensureFramebuffers(width, height);
 
-        this.camX = WorldController.anInt455;
-        this.camY = WorldController.anInt456;
-        this.camZ = WorldController.anInt457;
+        state.camX = WorldController.anInt455;
+        state.camY = WorldController.anInt456;
+        state.camZ = WorldController.anInt457;
 
         if (vaoId != 0) {
             gles.glBindVertexArray(vaoId);
         }
 
-        sceneUploader.rebuildDirtyChunks();
+        state.sceneUploader.rebuildDirtyChunks();
 
-        int curTerrainGen = sceneUploader.getTerrainGenerationId();
+        int curTerrainGen = state.sceneUploader.getTerrainGenerationId();
         if (curTerrainGen != uploadedTerrainGenId) {
             for (int b = 0; b < 4; b++) {
-                int cnt = sceneUploader.getStaticTerrainVertexCount(b);
+                int cnt = state.sceneUploader.getStaticTerrainVertexCount(b);
                 terrainBucketCounts[b] = cnt;
                 if (cnt > 0) {
-                    FloatBuffer tb = sceneUploader.prepareStaticTerrainBucket(b);
+                    FloatBuffer tb = state.sceneUploader.prepareStaticTerrainBucket(b);
                     if (tb != null) {
                         gles.glBindBuffer(GL_ARRAY_BUFFER, terrainVbos[b]);
                         gles.glBufferData(GL_ARRAY_BUFFER, (long) cnt * HdSceneUploader.BYTES_PER_VERTEX, tb, GL_STATIC_DRAW);
@@ -437,22 +385,22 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
 
         for (int b = 0; b < 4; b++) {
             for (int c = 0; c < HdSceneUploader.CHUNKS_PER_PLANE; c++) {
-                int gen = sceneUploader.getStaticSceneryChunkGen(b, c);
+                int gen = state.sceneUploader.getStaticSceneryChunkGen(b, c);
                 if (gen != uploadedChunkGen[b][c]) {
                     uploadedChunkGen[b][c] = gen;
-                    int soCnt = sceneUploader.getStaticSceneryOpaqueCount(b, c);
+                    int soCnt = state.sceneUploader.getStaticSceneryOpaqueCount(b, c);
                     staticOpaqueCounts[b][c] = soCnt;
                     if (soCnt > 0) {
-                        FloatBuffer sb = sceneUploader.prepareStaticBuffer(sceneUploader.getStaticSceneryOpaqueBucket(b, c), soCnt);
+                        FloatBuffer sb = state.sceneUploader.prepareStaticBuffer(state.sceneUploader.getStaticSceneryOpaqueBucket(b, c), soCnt);
                         if (sb != null) {
                             gles.glBindBuffer(GL_ARRAY_BUFFER, staticOpaqueVbos[b][c]);
                             gles.glBufferData(GL_ARRAY_BUFFER, (long) soCnt * HdSceneUploader.BYTES_PER_VERTEX, sb, GL_STATIC_DRAW);
                         }
                     }
-                    int stCnt = sceneUploader.getStaticSceneryTransCount(b, c);
+                    int stCnt = state.sceneUploader.getStaticSceneryTransCount(b, c);
                     staticTransCounts[b][c] = stCnt;
                     if (stCnt > 0) {
-                        FloatBuffer stb = sceneUploader.prepareStaticBuffer(sceneUploader.getStaticSceneryTransBucket(b, c), stCnt);
+                        FloatBuffer stb = state.sceneUploader.prepareStaticBuffer(state.sceneUploader.getStaticSceneryTransBucket(b, c), stCnt);
                         if (stb != null) {
                             gles.glBindBuffer(GL_ARRAY_BUFFER, staticTransVbos[b][c]);
                             gles.glBufferData(GL_ARRAY_BUFFER, (long) stCnt * HdSceneUploader.BYTES_PER_VERTEX, stb, GL_STATIC_DRAW);
@@ -462,19 +410,19 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
             }
         }
 
-        int opaqueCount = sceneUploader.getOpaqueVertexCount();
-        int transCount = sceneUploader.getTransVertexCount();
+        int opaqueCount = state.sceneUploader.getOpaqueVertexCount();
+        int transCount = state.sceneUploader.getTransVertexCount();
         if (opaqueCount > 0) {
-            FloatBuffer vb = sceneUploader.prepareOpaqueBuffer();
+            FloatBuffer vb = state.sceneUploader.prepareOpaqueBuffer();
             sceneVboCapacity = uploadStreamVbo(sceneVbo, sceneVboCapacity, (long) opaqueCount * HdSceneUploader.BYTES_PER_VERTEX, vb);
         }
         if (transCount > 0) {
-            FloatBuffer tvb = sceneUploader.prepareTransBuffer();
+            FloatBuffer tvb = state.sceneUploader.prepareTransBuffer();
             transVboCapacity = uploadStreamVbo(transVbo, transVboCapacity, (long) transCount * HdSceneUploader.BYTES_PER_VERTEX, tvb);
         }
 
-        computeCameraAndLightMatrices(width, height);
-        selectActiveLights();
+        state.computeCameraAndLightMatrices(width, height, true);
+        state.selectActiveLights();
 
         boolean shadowsOn = HD317Pipeline.cfgShadowsEnabled;
         int desiredShadowSize = HD317Pipeline.cfgShadowResolution;
@@ -493,7 +441,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
             int cz = c % HdSceneUploader.CHUNKS_PER_AXIS;
             float centerX = (cx * HdSceneUploader.CHUNK_TILE_SIZE + HdSceneUploader.CHUNK_TILE_SIZE * 0.5f) * 128.0f;
             float centerZ = (cz * HdSceneUploader.CHUNK_TILE_SIZE + HdSceneUploader.CHUNK_TILE_SIZE * 0.5f) * 128.0f;
-            boolean vis = HD317Pipeline.isChunkInFrustum(centerX, centerZ, camX, camZ, camPitch, camYaw, fogMax, HdSceneUploader.CHUNK_RADIUS);
+            boolean vis = HD317Pipeline.isChunkInFrustum(centerX, centerZ, state.camX, state.camZ, state.camPitch, state.camYaw, state.fogMax, HdSceneUploader.CHUNK_RADIUS);
             chunkVisible[c] = vis;
             if (vis) {
                 for (int b = 0; b <= maxPlane; b++) {
@@ -518,7 +466,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
             gles.glClear(GL_DEPTH_BUFFER_BIT);
 
             gles.glUseProgram(shadowProgram);
-            gles.glUniformMatrix4fv(uShadowLightViewProj, 1, false, lightViewProjMatrix);
+            gles.glUniformMatrix4fv(uShadowLightViewProj, 1, false, state.lightViewProjMatrix);
 
             gles.glActiveTexture(GL_TEXTURE0);
             gles.glBindTexture(GL_TEXTURE_2D_ARRAY, diffuseArrayTex);
@@ -562,7 +510,7 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
         // =====================================================================
         gles.glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
         gles.glViewport(0, 0, width, height);
-        gles.glClearColor(fogColor[0], fogColor[1], fogColor[2], 0.0f);
+        gles.glClearColor(state.fogColor[0], state.fogColor[1], state.fogColor[2], 0.0f);
         gles.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         gles.glEnable(GL_DEPTH_TEST);
         gles.glDepthFunc(GL_LEQUAL);
@@ -578,17 +526,17 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
             gles.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
             gles.glUseProgram(sceneProgram);
-            gles.glUniformMatrix4fv(uSceneViewProj, 1, false, viewProjMatrix);
-            gles.glUniformMatrix4fv(uSceneLightViewProj, 1, false, lightViewProjMatrix);
-            gles.glUniform3f(uSceneCameraPos, (float) camX, (float) camY, (float) camZ);
-            gles.glUniform3f(uSceneSunDir, sunDir[0], sunDir[1], sunDir[2]);
-            gles.glUniform3f(uSceneSunColor, sunColor[0], sunColor[1], sunColor[2]);
-            gles.glUniform3f(uSceneAmbientColor, ambientColor[0], ambientColor[1], ambientColor[2]);
-            gles.glUniform3f(uSceneSkyColor, skyColor[0], skyColor[1], skyColor[2]);
-            gles.glUniform3f(uSceneFogColor, fogColor[0], fogColor[1], fogColor[2]);
-            gles.glUniform1f(uSceneFogMin, HD317Pipeline.cfgAtmosphericFog ? fogMin : 999999.0f);
-            gles.glUniform1f(uSceneFogMax, HD317Pipeline.cfgAtmosphericFog ? fogMax : 1000000.0f);
-            float timeSec = (System.currentTimeMillis() - startTimeMs) * 0.001f;
+            gles.glUniformMatrix4fv(uSceneViewProj, 1, false, state.viewProjMatrix);
+            gles.glUniformMatrix4fv(uSceneLightViewProj, 1, false, state.lightViewProjMatrix);
+            gles.glUniform3f(uSceneCameraPos, (float) state.camX, (float) state.camY, (float) state.camZ);
+            gles.glUniform3f(uSceneSunDir, state.sunDir[0], state.sunDir[1], state.sunDir[2]);
+            gles.glUniform3f(uSceneSunColor, state.sunColor[0], state.sunColor[1], state.sunColor[2]);
+            gles.glUniform3f(uSceneAmbientColor, state.ambientColor[0], state.ambientColor[1], state.ambientColor[2]);
+            gles.glUniform3f(uSceneSkyColor, state.skyColor[0], state.skyColor[1], state.skyColor[2]);
+            gles.glUniform3f(uSceneFogColor, state.fogColor[0], state.fogColor[1], state.fogColor[2]);
+            gles.glUniform1f(uSceneFogMin, HD317Pipeline.cfgAtmosphericFog ? state.fogMin : 999999.0f);
+            gles.glUniform1f(uSceneFogMax, HD317Pipeline.cfgAtmosphericFog ? state.fogMax : 1000000.0f);
+            float timeSec = (System.currentTimeMillis() - state.startTimeMs) * 0.001f;
             gles.glUniform1f(uSceneTime, timeSec);
             gles.glUniform1f(uSceneShadowTexelSize, 1.0f / shadowMapSize);
             gles.glUniform1i(uSceneShadowsEnabled, shadowsOn ? 1 : 0);
@@ -599,10 +547,10 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
             gles.glUniform1f(uSceneSaturation, HD317Pipeline.cfgSaturation);
             gles.glUniform1f(uSceneBrightness, HD317Pipeline.cfgBrightness);
 
-            gles.glUniform1i(uSceneLightCount, activeLightCount);
-            if (activeLightCount > 0) {
-                gles.glUniform4fv(uSceneLightPosRad, activeLightCount, activeLightPosRad);
-                gles.glUniform4fv(uSceneLightColorInt, activeLightCount, activeLightColorInt);
+            gles.glUniform1i(uSceneLightCount, state.activeLightCount);
+            if (state.activeLightCount > 0) {
+                gles.glUniform4fv(uSceneLightPosRad, state.activeLightCount, state.activeLightPosRad);
+                gles.glUniform4fv(uSceneLightColorInt, state.activeLightCount, state.activeLightColorInt);
             }
 
             gles.glActiveTexture(GL_TEXTURE0);
@@ -733,14 +681,12 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
 
     @Override
     public void onStaticChunkInvalidated(int tileX, int tileZ) {
-        sceneUploader.invalidateChunk(tileX, tileZ);
+        state.onStaticChunkInvalidated(tileX, tileZ);
     }
 
     @Override
     public void onToggle(boolean enabled) {
-        if (enabled && !sceneLoaded && lastWorldController != null) {
-            onSceneLoad(lastGame, lastObjectManager, lastWorldController);
-        }
+        state.onToggle(enabled);
     }
 
     private long uploadStreamVbo(int vbo, long currentCapacity, long requiredBytes, FloatBuffer buf) {
@@ -774,36 +720,6 @@ public final class DesktopHd317Renderer implements HD317Pipeline.HdRendererBacke
         gles.glDisableVertexAttribArray(2);
         gles.glDisableVertexAttribArray(3);
         gles.glDisableVertexAttribArray(4);
-    }
-
-    private void computeCameraAndLightMatrices(int width, int height) {
-        HD317Pipeline.computeCameraAndLightMatrices(
-                width, height, camX, camY, camZ, camPitch, camYaw,
-                Texture.textureInt1, Texture.textureInt2, fogMax, Game.zoom,
-                sunDir, true,
-                viewProjMatrix, lightViewMatrix, lightProjMatrix, lightViewProjMatrix);
-    }
-
-    private void selectActiveLights() {
-        activeLightCount = HD317Pipeline.selectActiveLights(
-                procGen, camX, camZ, System.currentTimeMillis() - startTimeMs,
-                MAX_ACTIVE_LIGHTS, activeLightPosRad, activeLightColorInt);
-    }
-
-    private final float[] envFogBounds = new float[2];
-
-    private void updateEnvironmentProfile(Game game) {
-        boolean hasPlayer = (game != null && game.myPlayer != null);
-        float pX = hasPlayer ? game.myPlayer.x : 0.0f;
-        float pZ = hasPlayer ? game.myPlayer.y : 0.0f;
-        int worldX = hasPlayer ? (game.baseX + game.myPlayer.smallX[0]) : 3222;
-        int worldY = hasPlayer ? (game.baseY + game.myPlayer.smallY[0]) : 3218;
-        HD317Pipeline.computeEnvironmentProfile(
-                camX, camZ, pX, pZ, hasPlayer, worldX, worldY,
-                WorldController.drawDistance, Game.zoom,
-                envFogBounds, sunColor, ambientColor, fogColor, skyColor);
-        fogMin = envFogBounds[0];
-        fogMax = envFogBounds[1];
     }
 
     private boolean ensureGlContext() {
