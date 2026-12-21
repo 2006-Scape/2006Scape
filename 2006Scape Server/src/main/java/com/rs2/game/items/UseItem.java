@@ -341,26 +341,13 @@ public class UseItem {
 			Cooking.cookingAddon(player, 1865, 1881, 1883, 0, 40);
 		}
 		
-		if (player.tutorialProgress < 36) {
-			if (itemUsed == 1929 && useWith == 1933 || itemUsed == 1933 && useWith == 1929) {
-				player.getItemAssistant().deleteItem(1929, 1);
-				player.getItemAssistant().deleteItem(1933, 1);
-				player.getItemAssistant().addItem(2307, 1);
-				player.getItemAssistant().addItem(1925, 1);
-				player.getItemAssistant().addItem(1931, 1);
-				if (player.tutorialProgress == 8) {
-					player.getDialogueHandler().sendDialogues(3026, -1);
-				}
-			}
-		}
-		
-		if (player.tutorialProgress > 35) {
+		if (!player.inTutorial()) {
 			if (itemUsed == 1929 && useWith == 1933 || itemUsed == 1933 && useWith == 1929) {
 				player.getDialogueHandler().sendDialogues(3204, -1);
 			}
 		}
 		
-		if (player.tutorialProgress > 35) {
+		if (!player.inTutorial()) {
 			if (itemUsed == 1933 && useWith == 1937 || itemUsed == 1937 && useWith == 1933) {
 				player.getDialogueHandler().sendDialogues(3205, -1);
 			}

@@ -5,6 +5,7 @@ import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
 import com.rs2.event.impl.RandomActionEvent;
+import com.rs2.event.impl.SkillActionEvent;
 import com.rs2.game.content.music.sound.SoundList;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.items.DeprecatedItems;
@@ -273,16 +274,9 @@ public class Woodcutting {
 		repeatAnimation(p);
 		p.treeX = x;
 		p.treeY = y;
-		if (p.tutorialProgress == 3) {
-			p.getPacketSender().closeAllWindows();
-			p.getPacketSender().chatbox(6180);
-			if (p.playerAppearance[0] == 0) {
-				p.getDialogueHandler().chatboxText("", "Your character is now attempting to cut down the tree. Sit back", "for a moment while he does all the hard work.", "", "Please wait");
-			} else {
-				p.getDialogueHandler().chatboxText("", "Your character is now attempting to cut down the tree. Sit back", "for a moment while she does all the hard work.", "", "Please wait");
-			}
-			p.getPacketSender().chatbox(6179);
-		} else {
+		SkillActionEvent startEvent = new SkillActionEvent(Constants.WOODCUTTING, SkillActionEvent.Phase.START, tree.getLogRecieved(), "");
+		p.post(startEvent);
+		if (!startEvent.isHandled()) {
 			p.getPacketSender().sendMessage("You swing your axe at the tree.");
 		}
 		CycleEventHandler.getSingleton().addEvent("WoodcuttingEvent".hashCode(), p, new CycleEvent() {
@@ -319,14 +313,17 @@ public class Woodcutting {
 					p.getItemAssistant().addItem(tree.getLogRecieved(), 1);
 					p.getPlayerAssistant().addSkillXP(XP, 8);
 					p.getPacketSender().sendMessage("You manage to get some " + DeprecatedItems.getItemName(tree.getLogRecieved()).toLowerCase() + " from the tree.");
+					SkillActionEvent completeEvent = new SkillActionEvent(Constants.WOODCUTTING, SkillActionEvent.Phase.COMPLETE, tree.getLogRecieved(), "");
+					p.post(completeEvent);
+					if (completeEvent.isCancelled()) {
+						container.stop();
+						return;
+					}
 				}
-				if (p.tutorialProgress == 3) {
-					p.getDialogueHandler().sendDialogues(3014, 0);
-				}
-				if (p.isWoodcutting) {
+				if (p.isWoodcutting && !p.inTutorial()) {
 					BirdNest.birdNests(p);
 				}
-				if (p.isWoodcutting && p.tutorialProgress >= 36) {
+				if (p.isWoodcutting && !p.inTutorial()) {
 					p.post(new RandomActionEvent("woodcutting"));
 				}
 				if (p.playerIsFletching || p.isFiremaking) {

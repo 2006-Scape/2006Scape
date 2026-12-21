@@ -338,6 +338,10 @@ public abstract class Player {
 		return pluginData;
 	}
 
+	public boolean inTutorial() {
+		return this.pluginData.getInt("tutorial_island", "stage", this.tutorialProgress) < 1000;
+	}
+
 	public Optional<Dialogue> getDialogue() {
 		return dialogue;
 	}
@@ -910,7 +914,7 @@ public abstract class Player {
 			getPacketSender().walkableInterface(15931);
 		} else {
 			getPacketSender().sendMapState(0);
-			if (!isSnowy) {
+			if (!isSnowy && !(Constants.TUTORIAL_ISLAND && inTutorial())) {
 				getPacketSender().walkableInterface(-1);
 			}
 			getPacketSender().showOption(3, 0, "Null", 1);
@@ -1957,17 +1961,17 @@ public abstract class Player {
 		}
 
 		playerAppearance[0] = 0; // gender
-		playerAppearance[1] = 7; // head
-		playerAppearance[2] = 25;// Torso
-		playerAppearance[3] = 29; // arms
-		playerAppearance[4] = 35; // hands
-		playerAppearance[5] = 39; // legs
-		playerAppearance[6] = 44; // feet
-		playerAppearance[7] = 14; // beard
-		playerAppearance[8] = 7; // hair colour
-		playerAppearance[9] = 8; // torso colour
-		playerAppearance[10] = 9; // legs colour
-		playerAppearance[11] = 5; // feet colour
+		playerAppearance[1] = 0; // head
+		playerAppearance[2] = 18; // torso
+		playerAppearance[3] = 26; // arms
+		playerAppearance[4] = 33; // hands
+		playerAppearance[5] = 36; // legs
+		playerAppearance[6] = 42; // feet
+		playerAppearance[7] = 10; // beard
+		playerAppearance[8] = 0; // hair colour
+		playerAppearance[9] = 0; // torso colour
+		playerAppearance[10] = 0; // legs colour
+		playerAppearance[11] = 0; // feet colour
 		playerAppearance[12] = 0; // skin colour
 
 		actionID = 0;
@@ -3207,6 +3211,9 @@ public abstract class Player {
 	public void dealDamage(int damage) {
 		if (teleTimer <= 0) {
 			playerLevel[Constants.HITPOINTS] -= damage;
+			if (inTutorial() && playerLevel[Constants.HITPOINTS] < 1) {
+				playerLevel[Constants.HITPOINTS] = 1;
+			}
 			int difference = playerLevel[Constants.HITPOINTS] - damage;
 			if (difference <= playerAssistant.getLevelForXP(playerXP[Constants.HITPOINTS]) / 10 && difference > 0)
 				appendRedemption();

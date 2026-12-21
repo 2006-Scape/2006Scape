@@ -1,6 +1,7 @@
 package com.rs2.net.packets.impl;
 
 import com.rs2.Constants;
+import com.rs2.event.impl.PlayerWalkEvent;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.content.skills.cooking.Cooking;
 import com.rs2.game.content.skills.core.Fishing;
@@ -63,8 +64,16 @@ public class Walking implements PacketType {
 			player.inTrade = false;
 			player.getTrading().declineTrade(true);
 		}
-		boolean onTutorial = Constants.TUTORIAL_ISLAND && player.tutorialProgress < 36;
-		if (!onTutorial || player.isSmithing) {
+		boolean onTutorial = Constants.TUTORIAL_ISLAND && player.inTutorial();
+		boolean hadDialogue = player.getDialogueFactory().isActive()
+				|| player.nextChat > 0
+				|| player.dialogueAction > 0
+				|| player.talkingNpc >= 0;
+		boolean shouldCloseWindows = !onTutorial
+				|| player.isSmithing
+				|| player.isBanking
+				|| (player.canWalkTutorial && (hadDialogue || player.lastMainFrameInterface > 0));
+		if (shouldCloseWindows) {
 			player.getPacketSender().closeAllWindows();
 		}
 		player.getDialogueHandler().endDialogue();
@@ -72,16 +81,15 @@ public class Walking implements PacketType {
 			player.isSmithing = false;
 		}
 		SkillHandler.resetSkills(player);
-		if (player.closeTutorialInterface == false && player.tutorialProgress == 36) {
-			player.getDialogueHandler().sendDialogues(3116, player.npcType);
-		}
 		if (player.gliderOpen) {
 			player.gliderOpen = false;
 		}
 		if (player.isBanking) {
 			player.isBanking = false;
 		}
-		if (player.canWalkTutorial == false && player.tutorialProgress < 36) {
+		PlayerWalkEvent walkEvent = new PlayerWalkEvent(shouldCloseWindows);
+		player.post(walkEvent);
+		if (walkEvent.isCancelled()) {
 			return;
 		}
 		if (player.followPlayerId > 0 || player.followNpcId > 0) {

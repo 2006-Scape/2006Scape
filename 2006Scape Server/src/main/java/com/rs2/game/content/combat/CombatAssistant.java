@@ -1,6 +1,7 @@
 package com.rs2.game.content.combat;
 
 import com.rs2.Constants;
+import com.rs2.event.impl.NpcMagicHitEvent;
 import com.rs2.GameEngine;
 import com.rs2.game.content.combat.magic.CastOnOther;
 import com.rs2.game.content.combat.magic.MagicData;
@@ -183,7 +184,14 @@ public class CombatAssistant {
 				}
 				boolean magicFailed = false;
 				int bonusAttack = getBonusAttack(i);
-				if (Misc.random(NpcHandler.npcs[i].defence) > 10 + Misc.random(mageAtk()) + bonusAttack) {
+				if (player.inTutorial() && NpcHandler.npcs[i].npcType == 1401 && player.oldSpellId == 0) {
+					if (player.getPluginData().getInt("tutorial_island", "splashed_wind_strike", 0) == 0) {
+						damage = 0;
+						magicFailed = true;
+					} else if (damage == 0) {
+						damage = 1 + Misc.random(1);
+					}
+				} else if (Misc.random(NpcHandler.npcs[i].defence) > 10 + Misc.random(mageAtk()) + bonusAttack) {
 					damage = 0;
 					magicFailed = true;
 				} else if (NpcHandler.npcs[i].npcType == DAGANNOTH_SUPREME || NpcHandler.npcs[i].npcType == DAGANNOTH_PRIME) {
@@ -220,6 +228,7 @@ public class CombatAssistant {
 				if (magicFailed) {
 					NpcHandler.npcs[i].gfx100(85);
 				}
+				player.post(new NpcMagicHitEvent(NpcHandler.npcs[i].npcType, player.oldSpellId, magicFailed, damage));
 				if (!magicFailed) {
 					int freezeDelay = MagicSpells.getFreezeTime(player);// freeze
 					if (freezeDelay > 0 && NpcHandler.npcs[i].freezeTimer == 0) {

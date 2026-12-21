@@ -1,6 +1,7 @@
 package com.rs2.game.content.skills.smithing;
 
 import com.rs2.Constants;
+import com.rs2.event.impl.SmithingInterfaceEvent;
 import com.rs2.game.players.Player;
 
 public class SmithingInterface {
@@ -17,14 +18,9 @@ public class SmithingInterface {
 			c.getPacketSender().sendMessage("You need an hammer to do that.");
 			return;
 		}
-		if (itemId == 2349 && c.tutorialProgress == 20) {
-			c.getPacketSender().chatbox(6180);
-			c.getDialogueHandler().chatboxText("Now you have the Smithing menu open, you will see a list of all", "the things you can make. Only the dagger can be made at your", "skill level, this is shown by the white text under it. You'll need", "to select the dagger to continue.", "Smithing a dagger");
-			c.getPacketSender().chatbox(6179);
+		if (itemId == 2349) {
 			makeBronzeInterface(c);
-			c.isSmithing = true;
-		} else if (itemId == 2349 && c.tutorialProgress > 20) {
-			makeBronzeInterface(c);
+			c.post(new SmithingInterfaceEvent(itemId));
 		} else if (itemId == 2351) {
 			makeIronInterface(c);
 		} else if (itemId == 2353) {

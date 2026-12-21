@@ -16,7 +16,7 @@ import com.rs2.game.players.Player;
 public class DialogueOptions {
 	
 	public static void handleDialogueOptions(Player player, int buttonId) {
-		switch (buttonId) {
+		switch (normalizeOptionButton(buttonId)) {
 		case 9167:
 			switch (player.dialogueAction) {
 			case 63:
@@ -460,8 +460,6 @@ public class DialogueOptions {
 			} else if (player.dialogueAction == 130) {
 				player.getDialogueHandler().sendDialogues(594, player.npcType);
 				return;
-			} else if (player.dialogueAction == 132) {
-				player.getDialogueHandler().sendDialogues(1013, player.npcType);
 			} else if (player.dialogueAction == 133) {
 				player.getDialogueHandler().sendDialogues(1016, player.npcType);
 			} else if (player.dialogueAction == 140) {
@@ -484,9 +482,6 @@ public class DialogueOptions {
 			} else if (player.dialogueAction == 177) {
 				player.getDialogueHandler().sendDialogues(1376, player.npcType);
 				return;
-			} else if (player.dialogueAction == 151) {
-				player.getDialogueHandler().sendDialogues(2998, player.npcType);
-				return;
 			} else if (player.dialogueAction == 152) {
 				player.getDialogueHandler().sendDialogues(3121, player.npcType);
 				return;
@@ -504,9 +499,6 @@ public class DialogueOptions {
 				return;
 			} else if (player.dialogueAction == 158) {
 				player.getDialogueHandler().sendDialogues(3156, player.npcType);
-				return;
-			} else if (player.dialogueAction == 3111) {
-				player.getDialogueHandler().sendDialogues(3112, 946);
 				return;
 			} else if (player.dialogueAction == 161) {// rod
 				player.getPlayerAssistant().startTeleport(3313, 3234, 0, "modern");
@@ -634,9 +626,11 @@ public class DialogueOptions {
 				} else if (player.getXPRate() !=  + Constants.VARIABLE_XP_RATES[3]) {
 					player.getPacketSender().sendMessage("Your XP rate is now set to x" + player.getXPRate() + " you can increase your rate in the future by using");
 					player.getPacketSender().sendMessage("::xprate");
+					player.getPacketSender().closeAllWindows();
 					return;
 				} else {
 					player.getPacketSender().sendMessage("Your XP rate is now set to x" + player.getXPRate() + " you now have the highest XP rate.");
+					player.getPacketSender().closeAllWindows();
 					return;
 				}
 			} else if(player.dialogueAction == 10006) {
@@ -747,15 +741,8 @@ public class DialogueOptions {
 			} else if (player.dialogueAction == 21) {
 				Flowers.harvestFlower(player, Flowers.lastObject);
 				player.getPacketSender().closeAllWindows();
-			} else if (player.dialogueAction == 3111) {
-				player.getDialogueHandler().sendDialogues(3117, 946);
-				return;
 			} else if (player.dialogueAction == 152) {
 				player.getDialogueHandler().sendDialogues(3120, player.npcType);
-				return;
-			} else if (player.dialogueAction == 151) {
-				player.getDialogueHandler().sendDialogues(3000, player.npcType);
-				player.getPacketSender().closeAllWindows();
 				return;
 			} else if (player.dialogueAction == 154) {
 				player.getDialogueHandler().sendDialogues(3135, player.npcType);
@@ -1156,6 +1143,26 @@ public class DialogueOptions {
 				player.getDialogueHandler().sendDialogues(10003, player.npcType);
 			}
 			break;
+		}
+	}
+
+	private static int normalizeOptionButton(int buttonId) {
+		switch (buttonId) {
+		case 2461: return 9157;
+		case 2462: return 9158;
+		case 2471: return 9167;
+		case 2472: return 9168;
+		case 2473: return 9169;
+		case 2482: return 9178;
+		case 2483: return 9179;
+		case 2484: return 9180;
+		case 2485: return 9181;
+		case 2494: return 9190;
+		case 2495: return 9191;
+		case 2496: return 9192;
+		case 2497: return 9193;
+		case 2498: return 9194;
+		default: return buttonId;
 		}
 	}
 

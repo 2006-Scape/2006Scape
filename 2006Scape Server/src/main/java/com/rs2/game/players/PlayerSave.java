@@ -211,13 +211,6 @@ public class PlayerSave {
 							case "poison":
 								player.poison = Boolean.parseBoolean(token2);
 								break;
-							case "closeTutorialInterface":
-								player.closeTutorialInterface = Boolean
-										.parseBoolean(token2);
-								break;
-							case "canWalkTutorial":
-								player.canWalkTutorial = Boolean.parseBoolean(token2);
-								break;
 							case "needsNewTask":
 								player.needsNewTask = Boolean.parseBoolean(token2);
 								break;
@@ -265,17 +258,11 @@ public class PlayerSave {
 							case "homeTele":
 								player.homeTele = Long.parseLong(token2);
 								break;
-							case "tutorial-progress":
-								player.tutorialProgress = Integer.parseInt(token2);
-								break;
 							case "strongHold":
 								player.strongHold = Boolean.parseBoolean(token2);
 								break;
 							case "filter":
 								player.filter = Boolean.parseBoolean(token2);
-								break;
-							case "ratdied2":
-								player.ratdied2 = Boolean.parseBoolean(token2);
 								break;
 							case "randomToggle":
 								player.randomEventsEnabled = Boolean.parseBoolean(token2);
@@ -819,10 +806,6 @@ public class PlayerSave {
 			characterfile.newLine();
 			characterfile.write("brightness = " + player.brightness);
 			characterfile.newLine();
-			characterfile.write("closeTutorialInterface = " + player.closeTutorialInterface);
-			characterfile.newLine();
-			characterfile.write("canWalkTutorial = " + player.canWalkTutorial);
-			characterfile.newLine();
 			characterfile.write("village = " + player.village);
 			characterfile.newLine();
 			characterfile.write("lastThieve = " + player.lastThieve);
@@ -860,8 +843,6 @@ public class PlayerSave {
 			characterfile.write("music = " + music.trim());
 			characterfile.newLine();
 			characterfile.write("blackMarks = " + player.blackMarks);
-			characterfile.newLine();
-			characterfile.write("tutorial-progress = " + player.tutorialProgress);
 			characterfile.newLine();
 			characterfile.write("skull-timer = " + player.skullTimer);
 			characterfile.newLine();
@@ -946,8 +927,6 @@ public class PlayerSave {
 			characterfile.write("vampSlayer = " + player.vampSlayer);
 			characterfile.newLine();
 			characterfile.write("questVarpVersion = " + player.questVarpVersion);
-			characterfile.newLine();
-			characterfile.write("RatDied2 = " + player.ratdied2);
 			characterfile.newLine();
 			characterfile.write("debugMode = " + player.debugMode);
 			characterfile.newLine();

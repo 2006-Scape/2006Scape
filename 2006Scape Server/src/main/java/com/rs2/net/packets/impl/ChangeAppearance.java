@@ -1,5 +1,6 @@
 package com.rs2.net.packets.impl;
 
+import com.rs2.event.impl.AppearanceChangeEvent;
 import com.rs2.game.players.Player;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
@@ -82,6 +83,7 @@ public class ChangeAppearance implements PacketType {
 			player.getPacketSender().closeAllWindows();
 			player.getPlayerAssistant().requestUpdates();
 			player.canChangeAppearance = false;
+			player.post(new AppearanceChangeEvent());
 		}
 	}
 

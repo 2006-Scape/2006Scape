@@ -4,6 +4,7 @@ import com.rs2.Constants;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
+import com.rs2.event.impl.SkillActionEvent;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.players.Player;
 
@@ -93,6 +94,7 @@ public class Smithing {
 								player.getItemAssistant().addItem(addItem, 1);
 							}
 							player.getPlayerAssistant().addSkillXP(XP, Constants.SMITHING);
+							player.post(new SkillActionEvent(Constants.SMITHING, SkillActionEvent.Phase.COMPLETE, addItem, ""));
 							player.doAmount--;
 						}
 					}

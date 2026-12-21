@@ -5,7 +5,6 @@ import com.rs2.event.impl.ItemOnObjectEvent;
 import com.rs2.Constants;
 import com.rs2.game.content.combat.range.DwarfCannon;
 import com.rs2.game.content.skills.cooking.Cooking;
-import com.rs2.game.content.skills.cooking.CookingTutorialIsland;
 import com.rs2.game.content.skills.crafting.JewelryMaking;
 import com.rs2.game.content.skills.crafting.Pottery;
 import com.rs2.game.content.skills.crafting.Spinning;
@@ -55,30 +54,6 @@ public class ItemOnObject implements PacketType {
 		}
 		player.post(new ItemOnObjectEvent(itemId, objectId));
 		switch (objectId) {
-		case 3044:
-			if (itemId == 438 || itemId == 436) {
-				if (player.getItemAssistant().playerHasItem(438) && player.getItemAssistant().playerHasItem(436)) {
-					if (player.tutorialProgress == 19) {
-						player.startAnimation(899);
-						player.getPacketSender().sendSound(352, 100, 1);
-						player.getPacketSender().sendMessage("You smelt the copper and tin together in the furnace.");
-						player.getItemAssistant().deleteItem(438, 1);
-						player.getItemAssistant().deleteItem(436, 1);
-						player.getPacketSender().sendMessage("You retrieve a bar of bronze.");
-						player.getItemAssistant().addItem(2349, 1);
-						player.getDialogueHandler().sendDialogues(3062, -1);
-					} else if (player.tutorialProgress > 19) {
-						player.startAnimation(899);
-						player.getPacketSender().sendSound(352, 100, 1);
-						player.getPacketSender().sendMessage("You smelt the copper and tin together in the furnace.");
-						player.getItemAssistant().deleteItem(438, 1);
-						player.getItemAssistant().deleteItem(436, 1);
-						player.getPacketSender().sendMessage("You retrieve a bar of bronze.");
-						player.getItemAssistant().addItem(2349, 1);
-					}
-				}
-			}
-		break;
 		case 2645:
 			if (itemId == 1925) {
 				player.getItemAssistant().deleteItem(itemId, 1);
@@ -100,9 +75,7 @@ public class ItemOnObject implements PacketType {
 					&& player.absX < 2813 || player.absY > 3437 && player.absY < 3442) {
 				return;
 			}
-			if (player.tutorialProgress < 36 || Boundary.isIn(player, Boundary.TUTORIAL)) {
-				CookingTutorialIsland.cookThisFood(player, itemId, objectId);
-			} else {
+			if (!player.inTutorial() && !Boundary.isIn(player, Boundary.TUTORIAL)) {
 				Cooking.startCooking(player, itemId, objectId);
 			}
 			break;
@@ -145,17 +118,6 @@ public class ItemOnObject implements PacketType {
 		case 2461:
 		case 2462:
 			player.getRC().enterAltar(objectId, itemId);
-			break;
-
-		case 3039:// tutorial island need to check if it needs break or not
-			if (player.getItemAssistant().playerHasItem(2307)
-					&& player.tutorialProgress == 8) {
-				player.startAnimation(896);
-				player.getPlayerAssistant().requestUpdates();
-				player.getItemAssistant().deleteItem(2307, 1);
-				player.getItemAssistant().addItem(2309, 1);
-				player.getDialogueHandler().sendDialogues(3037, 0);
-			}
 			break;
 
 		case 10093:

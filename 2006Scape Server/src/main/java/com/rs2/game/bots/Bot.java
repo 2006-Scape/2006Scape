@@ -35,7 +35,7 @@ public class Bot {
         botClient.disconnected = false;
         botClient.npcCanAttack = false;
         botClient.canWalkTutorial = true;
-        botClient.tutorialProgress = 36;
+        botClient.tutorialProgress = 1000;
         botClient.privateChat = 2;
         GameEngine.playerHandler.newPlayerClient(botClient);
 

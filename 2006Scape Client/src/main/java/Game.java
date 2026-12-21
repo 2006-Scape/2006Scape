@@ -8800,6 +8800,10 @@ public class Game extends RSApplet {
 					}
 
 				} else if (component.type == 5) {
+					if (component.parentID == 2459 && RSInterface.interfaceCache[2460] != null
+							&& !"Select an Option".equals(RSInterface.interfaceCache[2460].disabledText)) {
+						continue;
+					}
 					Sprite sprite;
 					if (interfaceIsSelected(component)) {
 						sprite = component.sprite2;

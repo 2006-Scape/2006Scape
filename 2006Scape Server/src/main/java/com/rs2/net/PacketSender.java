@@ -3,6 +3,7 @@ package com.rs2.net;
 import java.text.DecimalFormat;
 import com.rs2.Connection;
 import com.rs2.Constants;
+import com.rs2.event.impl.PlayerLoginEvent;
 import com.rs2.game.content.music.Music;
 import com.rs2.GameEngine;
 import com.rs2.game.content.combat.magic.MagicTeleports;
@@ -14,6 +15,8 @@ import com.rs2.game.items.Item;
 import com.rs2.game.items.ItemConstants;
 import com.rs2.game.items.Weight;
 import com.rs2.game.items.impl.LightSources;
+import com.rs2.game.npcs.Npc;
+import com.rs2.game.npcs.NpcHandler;
 import com.rs2.game.players.Client;
 import com.rs2.game.players.Player;
 import com.rs2.game.players.PlayerHandler;
@@ -78,7 +81,9 @@ public class PacketSender {
 		if (Constants.GUI_ENABLED) {
 			ControlPanel.addEntity(player.playerName);
 		}
-		player.getPlayerAssistant().loginScreen();
+		if (!Constants.TUTORIAL_ISLAND || player.getPluginData().getInt("tutorial_island", "stage", player.tutorialProgress) > 0) {
+			player.getPlayerAssistant().loginScreen();
+		}
 		if (Connection.isNamedBanned(player.playerName)) {
 			player.logout();
 			return this;
@@ -121,10 +126,7 @@ public class PacketSender {
 			player.playerLevel[Constants.HITPOINTS] = 99;// check for abusers
 			player.getPlayerAssistant().refreshSkill(Constants.HITPOINTS);
 		}
-		if (player.tutorialProgress > 0 && player.tutorialProgress < 36 && Constants.TUTORIAL_ISLAND) {
-			player.getPacketSender().sendMessage("@blu@Continue the tutorial from the last step you were on.@bla@");
-		}
-		if (player.tutorialProgress > 35) {
+		if (!player.inTutorial()) {
 			player.getPlayerAssistant().sendSidebars();
 			Weight.updateWeight(player);
 			player.getPacketSender().sendMessage("Welcome to @blu@" + Constants.SERVER_NAME + " World: " + Constants.WORLD  + "@bla@ - we are currently in Server Stage v@blu@" + Constants.TEST_VERSION + "@bla@.");
@@ -135,8 +137,10 @@ public class PacketSender {
 				getActionSender().sendMessage("You do not have a bank pin it is highly recommended you set one.");
 			}*/
 		}
-		player.getPlayerAssistant().firstTimeTutorial();
-		player.getItemAssistant().sendWeapon(player.playerEquipment[player.playerWeapon], DeprecatedItems.getItemName(player.playerEquipment[player.playerWeapon]));
+		player.post(new PlayerLoginEvent());
+		if (!player.inTutorial()) {
+			player.getItemAssistant().sendWeapon(player.playerEquipment[player.playerWeapon], DeprecatedItems.getItemName(player.playerEquipment[player.playerWeapon]));
+		}
 		for (int i = 0; i < 25; i++) {
 			player.getPacketSender().setSkillLevel(i, player.playerLevel[i], player.playerXP[i]);
 			player.getPlayerAssistant().refreshSkill(i);
@@ -1040,6 +1044,23 @@ public class PacketSender {
 			player.getOutStream().write3Byte(0); // Junk
 		}
 		return this;
+	}
+
+	public PacketSender createArrowToNpc(int npcType, int fallbackSlot) {
+		int resolvedIndex = fallbackSlot;
+		Npc[] npcs = NpcHandler.npcs;
+		for (int i = 0; i < npcs.length; i++) {
+			Npc npc = npcs[i];
+			if (npc != null && npc.npcType == npcType && !npc.isDead) {
+				resolvedIndex = i;
+				break;
+			}
+		}
+		return resolvedIndex >= 0 ? createArrow(1, resolvedIndex) : this;
+	}
+
+	public PacketSender createArrowToNpc(int npcType) {
+		return createArrowToNpc(npcType, -1);
 	}
 
 	public PacketSender checkObjectSpawn(int objectId, int objectX, int objectY, int face, int objectType) {

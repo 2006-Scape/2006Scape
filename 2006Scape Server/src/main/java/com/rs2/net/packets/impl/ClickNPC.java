@@ -1,5 +1,6 @@
 package com.rs2.net.packets.impl;
 
+import com.rs2.event.impl.NpcAttackEvent;
 import com.rs2.event.impl.NpcFirstClickEvent;
 import com.rs2.event.impl.NpcSecondClickEvent;
 import com.rs2.event.impl.NpcThirdClickEvent;
@@ -42,22 +43,9 @@ public class ClickNPC implements PacketType {
 		 * Attack npc melee or range
 		 **/
 		case ATTACK_NPC:
-			if (player.tutorialProgress == 24) {
-				player.getPacketSender().chatbox(6180);
-				player.getDialogueHandler()
-						.chatboxText(
-								"While you are fighting you will see a bar over your head. The",
-								"bar shows how much health you have left. Your opponent will",
-								"have one too. You will continue to attack the rat until it's dead",
-								"or you do something else.",
-								"Sit back and watch");
-				player.getPacketSender().chatbox(6179);
-
-			}
-			if (player.tutorialProgress == 33) {
-				player.getPacketSender()
-						.sendMessage(
-								"You can't range these chickens you have to mage them!");
+			NpcAttackEvent attackEvent = new NpcAttackEvent(false);
+			player.post(attackEvent);
+			if (attackEvent.isCancelled()) {
 				return;
 			}
 			if (!player.mageAllowed) {
@@ -170,21 +158,6 @@ public class ClickNPC implements PacketType {
 		 * Attack npc with magic
 		 **/
 		case MAGE_NPC:
-			if (player.tutorialProgress == 33) {
-				player.getPacketSender().chatbox(6180);
-				player.getDialogueHandler()
-						.chatboxText(
-								"",
-								"All you need to do is move on to the mainland. Just speak",
-								"with Terrova and he'll teleport you to Lumbridge Castle.",
-								"", "You have almost completed the tutorial!");
-				player.getPacketSender().chatbox(6179);
-				// c.getDialogues().sendStatement4("You have almost completed the tutorial!",
-				// "All you need to do is move on to the mainland. Just speak",
-				// "with Terrova and he'll teleport you to Lumbridge.", "");
-				player.tutorialProgress = 34;
-				player.getPacketSender().createArrow(1, 9);
-			}
 			if (!player.mageAllowed) {
 				player.mageAllowed = true;
 				player.getPacketSender().sendMessage("I can't reach that.");
@@ -221,6 +194,11 @@ public class ClickNPC implements PacketType {
 			}
 
 			if (player.usingMagic) {
+				NpcAttackEvent mageAttackEvent = new NpcAttackEvent(true);
+				player.post(mageAttackEvent);
+				if (mageAttackEvent.isCancelled()) {
+					return;
+				}
 				if (isInProjectileRangeWithLos(player)) {
 					player.stopMovement();
 				}

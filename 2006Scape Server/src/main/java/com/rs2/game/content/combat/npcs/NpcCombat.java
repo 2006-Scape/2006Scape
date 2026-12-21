@@ -125,7 +125,7 @@ public class NpcCombat {
 			if (Boundary.isIn(c, Boundary.APE_ATOLL) && MonkeyData.isWearingGreegree(c)) {
 				return;
 			}
-			if (NpcHandler.npcs[i].npcType == CHICKEN_1401 && Boundary.isIn(c, Boundary.TUTORIAL) || c.tutorialProgress < 36) {
+			if (NpcHandler.npcs[i].npcType == CHICKEN_1401 && (Boundary.isIn(c, Boundary.TUTORIAL) || c.inTutorial())) {
 				return;
 			}
 			if (NpcHandler.npcs[i].npcType == GUARD && c.absX == 3180 && c.absY > 3433 && c.absY < 3447) {

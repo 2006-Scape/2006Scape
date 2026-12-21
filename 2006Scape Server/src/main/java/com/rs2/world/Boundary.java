@@ -262,7 +262,10 @@ public class Boundary {
 	public static final Boundary BRIMHAVEN = new Boundary(2688, 2815, 3131, 3258);
 	
 	//desert
-	public static final Boundary DESERT = new Boundary(3137, 3517, 2747, 3130, 0);
+	public static final Boundary[] DESERT = new Boundary[] {
+		new Boundary(3137, 3517, 2747, 3055, 0),
+		new Boundary(3250, 3517, 3056, 3115, 0)
+	};
 	//desert - no heat
 	public static final Boundary NARDAH = new Boundary(3392, 3455, 2876, 2940);
 	public static final Boundary BANDIT_CAMP = new Boundary(3151, 3192, 2963, 2986);

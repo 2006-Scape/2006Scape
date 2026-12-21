@@ -5,6 +5,7 @@ import com.rs2.GameEngine;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
+import com.rs2.event.impl.SkillActionEvent;
 import com.rs2.game.content.music.sound.SoundList;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.content.skills.cooking.Cooking;
@@ -147,11 +148,7 @@ public class Firemaking {
 				if (notInstant) {
 					c.getPacketSender().sendMessage("You attempt to light the logs.");
 					c.getPacketSender().sendSound(SoundList.FIRE_LIGHT, 100, 0);
-					if (c.tutorialProgress == 4) {
-						c.getPacketSender().chatbox(6180);
-						c.getDialogueHandler().chatboxText("", "Your character is now attempting to light the fire.", "This should only take a few seconds.", "", "Please wait");
-						c.getPacketSender().chatbox(6179);
-					}
+					c.post(new SkillActionEvent(Constants.FIREMAKING, SkillActionEvent.Phase.START, logId, ""));
 					if (!groundObject) {
 						c.getItemAssistant().deleteItem(logId, c.getItemAssistant().getItemSlot(logId), 1);
 						GameEngine.itemHandler.createGroundItem(c, logId, c.absX, c.absY, 1, c.playerId);
@@ -216,9 +213,7 @@ public class Firemaking {
 							c.getPacketSender().sendMessage("The fire catches and the logs begin to burn.");
 							c.getPlayerAssistant().addSkillXP((int) l.getXp(), 11);
 							c.getPlayerAssistant().walkTo(dir[0], dir[1]);
-							if (c.tutorialProgress == 4) {
-								c.getDialogueHandler().sendDialogues(3016, 943);
-							}
+							c.post(new SkillActionEvent(Constants.FIREMAKING, SkillActionEvent.Phase.COMPLETE, logId, ""));
 							CycleEventHandler.getSingleton().addEvent(c, new CycleEvent() {
 								@Override
 								public void execute(CycleEventContainer container) {

@@ -631,7 +631,7 @@ public class PlayerAssistant {
 			player.getPacketSender().sendMessage("You can't teleport above level " + Constants.NO_TELEPORT_WILD_LEVEL + " wilderness.");
 			return;
 		}
-		if (player.tutorialProgress < 36) {
+		if (player.inTutorial()) {
 			player.getPacketSender().sendMessage("You can't teleport from tutorial island!");
 			return;
 		}
@@ -727,7 +727,7 @@ public class PlayerAssistant {
 					"You can't teleport while in trade!");
 			return;
 		}
-		if (player.tutorialProgress < 36) {
+		if (player.inTutorial()) {
 			player.getPacketSender().sendMessage(
 					"You can't teleport from tutorial island!");
 			return;
@@ -798,7 +798,7 @@ public class PlayerAssistant {
 			player.getPacketSender().sendMessage("You can't teleport as a monkey.");
 			return;
 		}
-		if (player.tutorialProgress < 36) {
+		if (player.inTutorial()) {
 			player.getPacketSender().sendMessage("You can't teleport from tutorial island!");
 			return;
 		}
@@ -1432,7 +1432,7 @@ public class PlayerAssistant {
 				&& !CastleWars.isInCw(player) // Castle Wars
 				&& !PestControl.isInGame(player) // Pest Control
 				&& !PestControl.isInPcBoat(player) // Pest Control
-				&& player.tutorialProgress > 35 // Tutorial Island
+				&& !player.inTutorial() // Tutorial Island
 				&& FightPits.getState(player) == null // Fight Pits
 				&& !player.inFightCaves()) { // Fight Caves
 			player.getItemAssistant().resetKeepItems();
@@ -1484,7 +1484,7 @@ public class PlayerAssistant {
 		} else if (PestControl.isInGame(player) || Boundary.isIn(player, Boundary.PC_GAME)) {
 			player.getPlayerAssistant().movePlayer(2658, 2609, 0);
 			player.getDialogueHandler().sendDialogues(601, 3790);
-		} else if (player.tutorialProgress < 36 || Boundary.isIn(player, Boundary.TUTORIAL)) {
+		} else if (player.inTutorial() || Boundary.isIn(player, Boundary.TUTORIAL)) {
 			player.getPlayerAssistant().movePlayer(3094, 3107, 0);
 			player.diedOnTut = true;
 			player.getDialogueHandler().sendStatement(
@@ -1965,42 +1965,6 @@ public class PlayerAssistant {
 		player.getPacketSender().sendConfig(172, player.autoRet == 1 ? 0 : 1);
 	}
 
-	public void firstTimeTutorial() {
-		if (Constants.TUTORIAL_ISLAND && player.tutorialProgress == 0) {
-			player.getItemAssistant().deleteAllItems();
-			player.getPlayerAssistant().hideAllSideBars();
-			movePlayer(3094, 3107, 0);
-			player.getDialogueHandler().sendDialogues(2995, -1);
-			player.tutorialProgress = 0;
-			player.isRunning2 = false;
-			player.autoRet = 1;
-			sendAutoRetalitate();
-			LightSources.saveBrightness(player);
-		} else if (player.tutorialProgress == 0 && !Constants.TUTORIAL_ISLAND) {
-			player.tutorialProgress = 36;
-			player.getPlayerAssistant().sendSidebars();
-			PlayerAssistant.removeHintIcon(player);
-			player.getPacketSender().walkableInterface(-1);
-			player.getPacketSender().chatbox(-1);
-			player.getItemAssistant().deleteAllItems();
-			player.getItemAssistant().clearBank();
-			player.getPlayerAssistant().addStarter();
-			player.getPlayerAssistant().movePlayer(3233, 3229, 0);
-			player.getPacketSender().sendMessage("Welcome to @blu@" + Constants.SERVER_NAME + " World: " + Constants.WORLD + "@bla@ - we are currently in Server Stage v@blu@" + Constants.TEST_VERSION + "@bla@.");
-			player.getPacketSender().sendMessage("@red@Did you know?@bla@ We're open source and pull requests are welcome!");
-			player.getPacketSender().sendMessage("Source code: github.com/2006-Scape/2006Scape");
-			player.getPacketSender().sendMessage("Discord: https://discord.gg/hZ6VfWG");
-			player.getDialogueHandler().sendDialogues(3115, 2224);
-			player.isRunning2 = false;
-			player.autoRet = 1;
-			sendAutoRetalitate();
-			LightSources.saveBrightness(player);
-			if (!player.hasBankpin) {
-				player.getPacketSender().sendMessage("You do not, have a bank pin it is highly recommended you set one.");
-			}
-		}
-	}
-
 	public int getTotalLevel() {
 		int total = 0;
 		for (int i = 0; i <= 20; i++) {
@@ -2178,7 +2142,7 @@ public class PlayerAssistant {
 			}
 			return false;
 		}
-		if (player.tutorialProgress < 36 && player.playerLevel[skill] == 3 && Constants.TUTORIAL_ISLAND) {
+		if (player.inTutorial() && player.playerLevel[skill] == 3 && Constants.TUTORIAL_ISLAND) {
 			return false;
 		}
 		if (Constants.VARIABLE_XP_RATE){

@@ -74,7 +74,7 @@ public class BirdNest {
 	}
 	
 	public static void birdNests(Player player) {
-		if (Misc.random(256) == 69 && player.tutorialProgress >= 36) {
+		if (Misc.random(256) == 69 && !player.inTutorial()) {
 			player.getPacketSender().sendMessage("A birds nest falls from the branches.");
 			dropNest(player);
 		}

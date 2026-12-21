@@ -9,6 +9,7 @@ import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
 import com.rs2.game.content.traveling.DesertHeat;
 import com.rs2.game.objects.ObjectDefaults;
+import com.rs2.game.objects.Objects;
 import com.rs2.game.players.Player;
 import com.rs2.util.Misc;
 import com.rs2.world.clip.Region;
@@ -32,10 +33,16 @@ public class OtherObjects {
 	}
 	
 	public static void interactCurtain(Player player, int objectType, int x, int y) {
+		int height = player.getH();
+		Objects realObj = Region.getObject(objectType, x, y, height);
+		int face = realObj != null ? realObj.objectFace : ObjectDefaults.getObjectFace(player, objectType);
+		int type = realObj != null ? realObj.objectType : ObjectDefaults.getObjectType(player, objectType);
 		if (objectType == 1529) {
-			GameEngine.objectHandler.createAnObject(1528, x, y, player.getH(), ObjectDefaults.getObjectFace(player, objectType), ObjectDefaults.getObjectType(player, objectType));
+			Region.addObject(1528, x, y, height, type, face, false);
+			GameEngine.objectHandler.createAnObject(1528, x, y, height, face, type);
 		} else if (objectType == 1528) {
-			GameEngine.objectHandler.createAnObject(1529, x, y, player.getH(), ObjectDefaults.getObjectFace(player, objectType), ObjectDefaults.getObjectType(player, objectType));
+			Region.removeObject(1528, x, y, height, type, face);
+			GameEngine.objectHandler.createAnObject(1529, x, y, height, face, type);
 		}
 	}
 

@@ -12,8 +12,13 @@ public class NpcSpawn {
     private final int maxHit;
     private final int attack;
     private final int strength;
+    private final int hitpoints;
 
     public NpcSpawn(int id, int x, int y, int height, int walk, int maxHit, int attack, int strength) {
+        this(id, x, y, height, walk, maxHit, attack, strength, 0);
+    }
+
+    public NpcSpawn(int id, int x, int y, int height, int walk, int maxHit, int attack, int strength, int hitpoints) {
         this.id = id;
         this.x = x;
         this.y = y;
@@ -22,6 +27,7 @@ public class NpcSpawn {
         this.maxHit = maxHit;
         this.attack = attack;
         this.strength = strength;
+        this.hitpoints = hitpoints;
     }
 
     public int getId() {
@@ -54,5 +60,9 @@ public class NpcSpawn {
 
     public int getStrength() {
         return strength;
+    }
+
+    public int getHitpoints() {
+        return hitpoints;
     }
 }
