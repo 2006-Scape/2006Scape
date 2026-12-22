@@ -23,6 +23,7 @@ class TutorialFiremakingPlugin : EventSubscriber<SkillActionEvent> {
     override fun test(event: SkillActionEvent): Boolean = event.skillId == Constants.FIREMAKING
 
     override fun subscribe(context: EventContext, player: Player, event: SkillActionEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         if (TutorialConstants.getStage(player) != STAGE_LIGHT_FIRE) return
         if (event.phase == SkillActionEvent.Phase.START) {
             showTutorialChatbox(

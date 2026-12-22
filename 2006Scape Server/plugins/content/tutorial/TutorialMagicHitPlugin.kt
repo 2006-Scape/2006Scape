@@ -18,6 +18,7 @@ import plugin.content.tutorial.TutorialConstants.showTutorialChatbox
 @SubscribesTo(NpcMagicHitEvent::class)
 class TutorialMagicHitPlugin : EventSubscriber<NpcMagicHitEvent> {
     override fun subscribe(context: EventContext, player: Player, event: NpcMagicHitEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         if (TutorialConstants.getStage(player) != STAGE_CAST_WIND_STRIKE) return
         if (event.npcType != StaticNpcList.CHICKEN_1401 || event.spellId != SPELL_WIND_STRIKE_INDEX) return
 

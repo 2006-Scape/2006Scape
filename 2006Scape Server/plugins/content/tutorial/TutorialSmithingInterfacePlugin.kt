@@ -17,6 +17,7 @@ class TutorialSmithingInterfacePlugin : EventSubscriber<SmithingInterfaceEvent> 
     override fun test(event: SmithingInterfaceEvent): Boolean = event.barItemId == StaticItemList.BRONZE_BAR
 
     override fun subscribe(context: EventContext, player: Player, event: SmithingInterfaceEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         if (TutorialConstants.getStage(player) == STAGE_SMITH_DAGGER) {
             showTutorialChatbox(
                 player,

@@ -58,6 +58,7 @@ class TutorialTabPlugin : EventSubscriber<TabClickEvent> {
     override fun test(event: TabClickEvent): Boolean = event.length == TAB_CLICK_PACKET_LENGTH
 
     override fun subscribe(context: EventContext, player: Player, event: TabClickEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         when (TutorialConstants.getStage(player)) {
             STAGE_OPEN_WRENCH -> {
                 showTutorialChatbox(

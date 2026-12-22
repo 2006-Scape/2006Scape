@@ -19,6 +19,7 @@ import plugin.content.tutorial.TutorialConstants.showTutorialChatbox
 @SubscribesTo(ItemWearEvent::class)
 class TutorialItemWearPlugin : EventSubscriber<ItemWearEvent> {
     override fun subscribe(context: EventContext, player: Player, event: ItemWearEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         val stage = TutorialConstants.getStage(player)
         if (stage < STAGE_EQUIP_DAGGER) {
             player.packetSender.sendMessage("You'll be told how to equip items later.")

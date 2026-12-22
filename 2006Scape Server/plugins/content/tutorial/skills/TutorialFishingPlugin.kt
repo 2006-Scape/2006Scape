@@ -20,6 +20,7 @@ class TutorialFishingPlugin : EventSubscriber<SkillActionEvent> {
     override fun test(event: SkillActionEvent): Boolean = event.skillId == Constants.FISHING
 
     override fun subscribe(context: EventContext, player: Player, event: SkillActionEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         if (TutorialConstants.getStage(player) != STAGE_FISH_SHRIMP) return
         if (event.phase == SkillActionEvent.Phase.START) {
             player.packetSender.drawHeadicon(HEADICON_UNUSED, HEADICON_UNUSED, HEADICON_UNUSED, HEADICON_UNUSED)

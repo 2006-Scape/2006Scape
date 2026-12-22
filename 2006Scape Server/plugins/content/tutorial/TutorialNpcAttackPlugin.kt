@@ -17,6 +17,7 @@ import plugin.content.tutorial.TutorialConstants.showTutorialChatbox
 @SubscribesTo(NpcAttackEvent::class)
 class TutorialNpcAttackPlugin : EventSubscriber<NpcAttackEvent> {
     override fun subscribe(context: EventContext, player: Player, event: NpcAttackEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         val stage = TutorialConstants.getStage(player)
         if (!event.isMagic) {
             if (stage == STAGE_ATTACK_RAT_MELEE) {

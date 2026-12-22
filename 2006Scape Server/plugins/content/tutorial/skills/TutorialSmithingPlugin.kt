@@ -23,6 +23,7 @@ class TutorialSmithingPlugin : EventSubscriber<SkillActionEvent> {
     override fun test(event: SkillActionEvent): Boolean = event.skillId == Constants.SMITHING
 
     override fun subscribe(context: EventContext, player: Player, event: SkillActionEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         if (TutorialConstants.getStage(player) == STAGE_SMITH_DAGGER &&
             event.phase == SkillActionEvent.Phase.COMPLETE &&
             event.itemId == StaticItemList.BRONZE_DAGGER

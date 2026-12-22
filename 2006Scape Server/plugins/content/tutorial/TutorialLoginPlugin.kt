@@ -219,6 +219,8 @@ class TutorialLoginPlugin : EventSubscriber<PlayerLoginEvent> {
             player.packetSender.createArrowToNpc(StaticNpcList.RUNESCAPE_GUIDE, GUIDE_NPC_INDEX)
             TutorialConstants.showStageChatbox(player, STAGE_START)
         } else {
+            TutorialConstants.setStage(player, STAGE_COMPLETE)
+            player.canWalkTutorial = true
             player.playerAssistant.sendSidebars()
             PlayerAssistant.removeHintIcon(player)
             player.packetSender.walkableInterface(INTERFACE_NONE)

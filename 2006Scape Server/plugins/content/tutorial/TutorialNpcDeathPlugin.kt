@@ -24,6 +24,7 @@ import plugin.content.tutorial.TutorialConstants.showTutorialChatbox
 @SubscribesTo(NpcDeathEvent::class)
 class TutorialNpcDeathPlugin : EventSubscriber<NpcDeathEvent> {
     override fun subscribe(context: EventContext, player: Player, event: NpcDeathEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         val stage = TutorialConstants.getStage(player)
         if (stage == STAGE_ATTACK_RAT_MELEE) {
             showTutorialChatbox(

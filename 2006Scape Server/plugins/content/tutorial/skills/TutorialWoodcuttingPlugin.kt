@@ -22,6 +22,7 @@ class TutorialWoodcuttingPlugin : EventSubscriber<SkillActionEvent> {
     override fun test(event: SkillActionEvent): Boolean = event.skillId == Constants.WOODCUTTING
 
     override fun subscribe(context: EventContext, player: Player, event: SkillActionEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         if (TutorialConstants.getStage(player) != STAGE_CHOP_TREE) return
         if (event.phase == SkillActionEvent.Phase.START) {
             player.packetSender.closeAllWindows()

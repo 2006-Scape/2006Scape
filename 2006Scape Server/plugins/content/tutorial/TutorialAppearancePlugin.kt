@@ -14,6 +14,7 @@ import plugin.content.tutorial.TutorialConstants.STAGE_START
 @SubscribesTo(AppearanceChangeEvent::class)
 class TutorialAppearancePlugin : EventSubscriber<AppearanceChangeEvent> {
     override fun subscribe(context: EventContext, player: Player, event: AppearanceChangeEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         if (TutorialConstants.getStage(player) == STAGE_APPEARANCE) {
             TutorialConstants.setStage(player, STAGE_START)
         }

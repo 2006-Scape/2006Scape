@@ -27,6 +27,7 @@ class TutorialSmeltingPlugin : EventSubscriber<ItemOnObjectEvent> {
             (event.item == StaticItemList.TIN_ORE || event.item == StaticItemList.COPPER_ORE)
 
     override fun subscribe(context: EventContext, player: Player, event: ItemOnObjectEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         if (!player.itemAssistant.playerHasItem(StaticItemList.TIN_ORE) ||
             !player.itemAssistant.playerHasItem(StaticItemList.COPPER_ORE)
         ) {

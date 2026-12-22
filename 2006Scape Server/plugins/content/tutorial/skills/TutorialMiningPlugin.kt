@@ -40,6 +40,7 @@ class TutorialMiningPlugin : EventSubscriber<SkillActionEvent> {
     override fun test(event: SkillActionEvent): Boolean = event.skillId == Constants.MINING
 
     override fun subscribe(context: EventContext, player: Player, event: SkillActionEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         val stage = TutorialConstants.getStage(player)
         when (event.phase) {
             SkillActionEvent.Phase.PROSPECT -> handleProspect(player, event, stage)

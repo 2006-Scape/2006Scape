@@ -14,7 +14,7 @@ class RandomEventDispatcherPlugin : EventSubscriber<RandomActionEvent> {
     override fun subscribe(context: EventContext, player: Player, event: RandomActionEvent) {
         if (!player.randomEventsEnabled ||
             player.inFightCaves() ||
-            player.tutorialProgress < 36 ||
+            player.inTutorial() ||
             player.playerEquipment[player.playerWeapon] == MONKEY_GREEGREE
         ) {
             return

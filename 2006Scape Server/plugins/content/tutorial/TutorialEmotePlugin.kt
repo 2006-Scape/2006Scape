@@ -15,6 +15,7 @@ import plugin.content.tutorial.TutorialConstants.showTutorialChatbox
 @SubscribesTo(EmoteEvent::class)
 class TutorialEmotePlugin : EventSubscriber<EmoteEvent> {
     override fun subscribe(context: EventContext, player: Player, event: EmoteEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         if (TutorialConstants.getStage(player) == STAGE_PERFORM_EMOTE) {
             TutorialConstants.setStage(player, STAGE_TURN_RUN_ON)
             showTutorialChatbox(

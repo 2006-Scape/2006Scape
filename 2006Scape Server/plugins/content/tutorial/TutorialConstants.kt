@@ -342,14 +342,20 @@ object TutorialConstants {
     }
 
     fun openLumbridgePostWalk(player: Player) {
-        player.closeTutorialInterface = true
         player.dialogueFactory.clear()
         player.nextChat = DIALOGUE_NEXT_NONE
         player.packetSender.chatbox(INTERFACE_NONE)
         if (Constants.VARIABLE_XP_RATE) {
+            player.closeTutorialInterface = Constants.TUTORIAL_ISLAND
             player.dialogueHandler.sendDialogues(DIALOGUE_VARIABLE_XP_RATE, DIALOGUE_NPC_NONE)
         } else {
-            player.packetSender.closeAllWindows()
+            player.closeTutorialInterface = true
+            if (!Constants.TUTORIAL_ISLAND) {
+                player.canChangeAppearance = true
+                player.packetSender.showInterface(INTERFACE_CHARACTER_DESIGN)
+            } else {
+                player.packetSender.closeAllWindows()
+            }
         }
     }
 

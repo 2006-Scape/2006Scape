@@ -24,6 +24,7 @@ class TutorialRunTogglePlugin : EventSubscriber<ButtonActionEvent> {
         event.button == BUTTON_RUN_ORB || event.button == BUTTON_RUN_ON
 
     override fun subscribe(context: EventContext, player: Player, event: ButtonActionEvent) {
+        if (!TutorialConstants.inTutorial(player)) return
         val turningRunOn = event.button == BUTTON_RUN_ON || (event.button == BUTTON_RUN_ORB && !player.isRunning2)
         if (turningRunOn && TutorialConstants.getStage(player) == STAGE_TURN_RUN_ON) {
             TutorialConstants.setStage(player, STAGE_RUN_TO_QUEST_GUIDE)

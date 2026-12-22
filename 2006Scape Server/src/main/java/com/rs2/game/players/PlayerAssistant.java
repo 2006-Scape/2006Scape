@@ -387,6 +387,7 @@ public class PlayerAssistant {
 		for (int i = 0; i < 14; i++) {
 			player.getPacketSender().setSidebarInterface(i, -1);
 		}
+		player.getPacketSender().setSidebarInterface(7, Constants.SIDEBARS[7]);
 		player.getPacketSender().setSidebarInterface(10, 2449);
 	}
 

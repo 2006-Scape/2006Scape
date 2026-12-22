@@ -339,7 +339,7 @@ public abstract class Player {
 	}
 
 	public boolean inTutorial() {
-		return this.pluginData.getInt("tutorial_island", "stage", this.tutorialProgress) < 1000;
+		return Constants.TUTORIAL_ISLAND && this.pluginData.getInt("tutorial_island", "stage", this.tutorialProgress) < 1000;
 	}
 
 	public Optional<Dialogue> getDialogue() {
