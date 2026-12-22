@@ -2,7 +2,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /**
@@ -119,6 +121,19 @@ public class PluginContext {
     public boolean isPlayerIdle() {
         if (game.myPlayer == null) return false;
         return game.myPlayer.anim == -1 && !isPlayerMoving() && !isPlayerInCombat();
+    }
+
+    public boolean isShiftDown() {
+        return RSApplet.shiftDown;
+    }
+
+    public boolean isCtrlDown() {
+        return RSApplet.ctrlDown;
+    }
+
+    public boolean setPluginConfig(String pluginName, String key, Object value) {
+        PluginManager pm = PluginManager.get();
+        return pm != null && pm.setPluginConfigByName(pluginName, key, value);
     }
 
     public int getSkillLevel(int skillId) {
@@ -245,6 +260,15 @@ public class PluginContext {
             game.tabID = tabId;
             game.needDrawTabArea = true;
         }
+    }
+
+    public boolean clickTab(int tabId) {
+        if (!isLoggedIn() || game.stream == null || tabId < 0 || tabId >= 14) return false;
+        game.tabID = tabId;
+        game.needDrawTabArea = true;
+        game.stream.createFrame(152);
+        game.stream.writeWordBigEndian(tabId);
+        return true;
     }
 
     public boolean isInArea(int minX, int minY, int maxX, int maxY) {
@@ -421,6 +445,8 @@ public class PluginContext {
         public final int amount;
         public final int value;
         public final long totalValue;
+        public final int highAlchValue;
+        public final long totalHighAlchValue;
         public final int worldX;
         public final int worldY;
         public final int localX;
@@ -442,6 +468,8 @@ public class PluginContext {
             this.amount = amount;
             this.value = def != null ? Math.max(1, def.value) : 1;
             this.totalValue = (long) this.value * Math.max(1, amount);
+            this.highAlchValue = def != null ? Math.max(0, (int) (def.value * 0.6)) : 0;
+            this.totalHighAlchValue = (long) this.highAlchValue * Math.max(1, amount);
             this.worldX = worldX;
             this.worldY = worldY;
             this.localX = worldX - baseX;
@@ -769,6 +797,44 @@ public class PluginContext {
                     list.add(new SceneObjectWrapper(g.obj3.uid, x, y, p, 3, game.baseX, game.baseY, px, py));
                 }
                 // Interactive Scene Objects (obj5Array)
+                for (int o = 0; o < g.anInt1317; o++) {
+                    Object5 obj5 = g.obj5Array[o];
+                    if (obj5 != null && obj5.uid > 0 && seenUids.add(obj5.uid)) {
+                        list.add(new SceneObjectWrapper(obj5.uid, x, y, p, 5, game.baseX, game.baseY, px, py));
+                    }
+                }
+            }
+        }
+        list.sort(Comparator.comparingInt(SceneObjectWrapper::getDistance));
+        return list;
+    }
+
+    /**
+     * Fast compiled-Java scan of interactive scene objects only (category 5),
+     * skipping walls, wall decor, and ground decor to avoid unnecessary allocations.
+     */
+    public List<SceneObjectWrapper> getInteractiveObjects(int radius) {
+        if (!isLoggedIn() || game.worldController == null) return Collections.emptyList();
+        List<SceneObjectWrapper> list = new ArrayList<>();
+        int p = game.plane;
+        int plx = getPlayerLocalX();
+        int ply = getPlayerLocalY();
+        int px = getPlayerX();
+        int py = getPlayerY();
+
+        int minX = Math.max(0, plx - radius);
+        int maxX = Math.min(103, plx + radius);
+        int minY = Math.max(0, ply - radius);
+        int maxY = Math.min(103, ply + radius);
+
+        Ground[][][] grounds = game.worldController.groundArray;
+        if (grounds == null) return Collections.emptyList();
+        java.util.Set<Integer> seenUids = new java.util.HashSet<>();
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                Ground g = grounds[p][x][y];
+                if (g == null || g.anInt1317 <= 0) continue;
                 for (int o = 0; o < g.anInt1317; o++) {
                     Object5 obj5 = g.obj5Array[o];
                     if (obj5 != null && obj5.uid > 0 && seenUids.add(obj5.uid)) {
@@ -1320,7 +1386,10 @@ public class PluginContext {
         if (action.equalsIgnoreCase("Drop")) {
             invokeMenuAction("Drop", 847, itemId, slot, 3214);
             return true;
-        } else if (action.equalsIgnoreCase("Bury") || action.equalsIgnoreCase("Eat") || action.equalsIgnoreCase("Wear") || action.equalsIgnoreCase("Wield")) {
+        } else if (action.equalsIgnoreCase("Wear") || action.equalsIgnoreCase("Wield") || action.equalsIgnoreCase("Equip")) {
+            invokeMenuAction(action, 454, itemId, slot, 3214);
+            return true;
+        } else if (action.equalsIgnoreCase("Bury") || action.equalsIgnoreCase("Eat")) {
             invokeMenuAction(action, 74, itemId, slot, 3214);
             return true;
         } else {
@@ -2143,7 +2212,7 @@ public class PluginContext {
     }
 
     public boolean isDialogueOpen() {
-        return getActiveDialogId() != -1;
+        return (isLoggedIn() && game.aString844 != null) || getActiveDialogId() != -1;
     }
 
     private void collectDialogChildren(RSInterface parent, int actionType, List<RSInterface> out) {
@@ -2170,6 +2239,9 @@ public class PluginContext {
     }
 
     public boolean canContinueDialogue() {
+        if (isLoggedIn() && game.aString844 != null) {
+            return true;
+        }
         boolean res = !getActiveDialogChildren(6).isEmpty();
         if (res) {
             System.out.println("[PC] canContinueDialogue=true backDialogID=" + game.backDialogID + " dialogID=" + game.dialogID);
@@ -2178,7 +2250,13 @@ public class PluginContext {
     }
 
     public boolean continueDialogue() {
-        if (!isLoggedIn() || game.aBoolean1149) return false;
+        if (!isLoggedIn()) return false;
+        if (game.aString844 != null) {
+            game.aString844 = null;
+            game.inputTaken = true;
+            return true;
+        }
+        if (game.aBoolean1149) return false;
         List<RSInterface> continues = getActiveDialogChildren(6);
         if (continues.isEmpty()) return false;
         invokeMenuAction("Continue", 679, 0, 0, continues.get(0).id);
@@ -2196,6 +2274,75 @@ public class PluginContext {
             texts.add(opt.disabledText != null ? MenuEntry.stripColorTags(opt.disabledText) : "");
         }
         return texts;
+    }
+
+    private void collectDialogOptionBounds(RSInterface parent, int ox, int oy, List<Map<String, Object>> out) {
+        if (parent == null || parent.children == null) return;
+        for (int i = 0; i < parent.children.length; i++) {
+            int childId = parent.children[i];
+            if (childId < 0 || childId >= RSInterface.interfaceCache.length) continue;
+            RSInterface child = RSInterface.interfaceCache[childId];
+            if (child == null) continue;
+            int cx = ox + (parent.childX != null && i < parent.childX.length ? parent.childX[i] : 0);
+            int cy = oy + (parent.childY != null && i < parent.childY.length ? parent.childY[i] : 0);
+            if (child.atActionType == 1) {
+                Map<String, Object> entry = new HashMap<>();
+                entry.put("text", child.disabledText != null ? MenuEntry.stripColorTags(child.disabledText) : "");
+                entry.put("x", cx);
+                entry.put("y", cy);
+                entry.put("w", child.width > 0 ? child.width : 200);
+                entry.put("h", child.height > 0 ? child.height : 16);
+                out.add(entry);
+            }
+            if (child.children != null) {
+                collectDialogOptionBounds(child, cx, cy, out);
+            }
+        }
+    }
+
+    public List<Map<String, Object>> getDialogueOptionBounds() {
+        int id = getActiveDialogId();
+        if (id < 0 || id >= RSInterface.interfaceCache.length) return Collections.emptyList();
+        List<Map<String, Object>> out = new ArrayList<>();
+        collectDialogOptionBounds(RSInterface.interfaceCache[id], 0, 0, out);
+        return out;
+    }
+
+    private Map<String, Object> findTabWidgetBounds(RSInterface parent, int targetId, int ox, int oy, int scrollPos, int clipTop, int clipBottom) {
+        if (parent == null || parent.children == null) return null;
+        for (int i = 0; i < parent.children.length; i++) {
+            int childId = parent.children[i];
+            if (childId < 0 || childId >= RSInterface.interfaceCache.length) continue;
+            RSInterface child = RSInterface.interfaceCache[childId];
+            if (child == null) continue;
+            int cx = ox + (parent.childX != null && i < parent.childX.length ? parent.childX[i] : 0);
+            int cy = oy + (parent.childY != null && i < parent.childY.length ? parent.childY[i] : 0) - scrollPos;
+            int cw = child.width > 0 ? child.width : 150;
+            int ch = child.height > 0 ? child.height : 15;
+            if (childId == targetId) {
+                if (cy + ch <= clipTop || cy >= clipBottom) return null;
+                Map<String, Object> entry = new HashMap<>();
+                entry.put("x", cx);
+                entry.put("y", cy);
+                entry.put("w", cw);
+                entry.put("h", ch);
+                return entry;
+            }
+            if (child.children != null) {
+                int nextTop = Math.max(clipTop, cy);
+                int nextBottom = Math.min(clipBottom, cy + (child.height > 0 ? child.height : 261));
+                Map<String, Object> found = findTabWidgetBounds(child, targetId, cx, cy, child.scrollPosition, nextTop, nextBottom);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    public Map<String, Object> getTabWidgetBounds(int widgetId) {
+        if (!isLoggedIn() || game.tabID < 0 || game.tabID >= game.tabInterfaceIDs.length) return null;
+        int rootId = game.tabInterfaceIDs[game.tabID];
+        if (rootId < 0 || rootId >= RSInterface.interfaceCache.length) return null;
+        return findTabWidgetBounds(RSInterface.interfaceCache[rootId], widgetId, 0, 0, 0, 0, 261);
     }
 
     public boolean selectDialogueOption(int optionIndex) {
@@ -2243,6 +2390,12 @@ public class PluginContext {
         if (!isLoggedIn() || widgetId < 0 || widgetId >= RSInterface.interfaceCache.length) return false;
         if (RSInterface.interfaceCache[widgetId] == null) return false;
         invokeMenuAction("Click", 315, 0, 0, widgetId);
+        return true;
+    }
+
+    public boolean clickContainerItem(int interfaceId, int slot, int itemId) {
+        if (!isLoggedIn()) return false;
+        invokeMenuAction("Click", 632, itemId, slot, interfaceId);
         return true;
     }
 

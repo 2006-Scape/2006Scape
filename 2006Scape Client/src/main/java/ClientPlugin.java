@@ -118,6 +118,12 @@ public abstract class ClientPlugin {
         return false;
     }
 
+    public void onRenderChatArea(PluginGraphics g) {
+    }
+
+    public void onRenderTabArea(PluginGraphics g, int tabId) {
+    }
+
     public boolean handlesCommandsWhenDisabled() {
         return false;
     }

@@ -28,6 +28,7 @@ public class PluginManager {
     private int lastPlayerAnim = Integer.MIN_VALUE;
     private boolean wasLoggedIn = false;
     private boolean deathNotified = false;
+    private long lastPluginTickMs = 0L;
 
     private PluginManager(Game game) {
         this.game = game;
@@ -432,6 +433,20 @@ public class PluginManager {
         Game.minimapBezelDirty = true;
     }
 
+    public synchronized boolean setPluginConfigByName(String pluginName, String key, Object value) {
+        if (pluginName == null || key == null) return false;
+        for (ClientPlugin p : plugins) {
+            if (p != null && pluginName.equalsIgnoreCase(p.getName())) {
+                String propKey = "config." + p.getName().replace(' ', '_') + "." + key;
+                configProps.setProperty(propKey, String.valueOf(value));
+                saveConfig();
+                Game.minimapBezelDirty = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
     public synchronized void setScriptConfig(ClientScript script, String key, Object value) {
         String propKey = "config." + script.getName().replace(' ', '_') + "." + key;
         configProps.setProperty(propKey, String.valueOf(value));
@@ -611,14 +626,18 @@ public class PluginManager {
             onAnimationChanged(currentAnim);
         }
 
-        // Process plugins
-        for (int i = 0; i < plugins.size(); i++) {
-            ClientPlugin p = plugins.get(i);
-            if (p.isEnabled()) {
-                try {
-                    p.onGameTick();
-                } catch (Throwable t) {
-                    reportPluginError(p, "onGameTick", t);
+        // Process plugins (throttled to ~5Hz / 200ms instead of 50Hz client loop)
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastPluginTickMs >= 200L) {
+            lastPluginTickMs = nowMs;
+            for (int i = 0; i < plugins.size(); i++) {
+                ClientPlugin p = plugins.get(i);
+                if (p.isEnabled()) {
+                    try {
+                        p.onGameTick();
+                    } catch (Throwable t) {
+                        reportPluginError(p, "onGameTick", t);
+                    }
                 }
             }
         }
@@ -763,6 +782,7 @@ public class PluginManager {
 
     public void onRenderOverlays() {
         if (!context.isLoggedIn()) return;
+        graphics.resetOverlayPanelStack();
 
         for (int i = 0; i < plugins.size(); i++) {
             ClientPlugin p = plugins.get(i);
@@ -827,6 +847,36 @@ public class PluginManager {
                     p.onRenderMinimapBezel(graphics);
                 } catch (Throwable t) {
                     reportPluginError(p, "onRenderMinimapBezel", t);
+                }
+            }
+        }
+    }
+
+    public void onRenderChatArea() {
+        if (!context.isLoggedIn()) return;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onRenderChatArea(graphics);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onRenderChatArea", t);
+                }
+            }
+        }
+    }
+
+    public void onRenderTabArea(int tabId) {
+        if (!context.isLoggedIn()) return;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onRenderTabArea(graphics, tabId);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onRenderTabArea", t);
                 }
             }
         }

@@ -1974,6 +1974,20 @@ public class ScriptInterpreter {
         }
 
         @Override
+        public void onRenderChatArea(PluginGraphics g) {
+            if (env.hasFunction("onRenderChatArea")) {
+                env.invoke("onRenderChatArea", ctx, g);
+            }
+        }
+
+        @Override
+        public void onRenderTabArea(PluginGraphics g, int tabId) {
+            if (env.hasFunction("onRenderTabArea")) {
+                env.invoke("onRenderTabArea", ctx, g, tabId);
+            }
+        }
+
+        @Override
         public boolean onCommand(String command, String[] args) {
             if (env.hasFunction("onCommand")) {
                 String joined = (args != null && args.length > 0) ? String.join(" ", args) : "";

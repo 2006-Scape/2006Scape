@@ -377,6 +377,11 @@ public class Game extends RSApplet {
 			chatTextDrawingArea.textCenter(128, "Click to continue", 60, 239);
 		} else if (backDialogID != -1) {
 			drawInterface(0, 0, RSInterface.interfaceCache[backDialogID], 0);//CHANGED THIS - andrew was 0, 0
+			if (PluginManager.get() != null) {
+				try {
+					PluginManager.get().onRenderChatArea();
+				} catch (Throwable ignored) {}
+			}
 		} else if (dialogID != -1) {
 			drawInterface(0, 0, RSInterface.interfaceCache[dialogID], 0);//CHANGED THIS - andrew was 0, 0
 		} else {
@@ -1896,6 +1901,11 @@ public class Game extends RSApplet {
 			drawInterface(0, 0, RSInterface.interfaceCache[invOverlayInterfaceID], 0);
 		} else if (tabInterfaceIDs[tabID] != -1) {
 			drawInterface(0, 0, RSInterface.interfaceCache[tabInterfaceIDs[tabID]], 0);
+			if (PluginManager.get() != null) {
+				try {
+					PluginManager.get().onRenderTabArea(tabID);
+				} catch (Throwable ignored) {}
+			}
 		}
 		if (menuOpen && menuScreenArea == 1) {
 			drawMenu();

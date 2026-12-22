@@ -5,6 +5,33 @@
 public class PluginGraphics {
 
     private final Game game;
+    private int topLeftStackY = 0;
+    private int topRightStackY = 0;
+    private int bottomLeftStackY = 0;
+    private int bottomRightStackY = 0;
+    private static final int PANEL_BG_KEY = 0x121212;
+    private static final class CachedPanel {
+        Object rowsRef;
+        int rowsSize;
+        int width;
+        int height;
+        int[] pixels;
+    }
+    private final java.util.Map<String, CachedPanel> panelCache = new java.util.HashMap<>();
+
+    public void resetOverlayPanelStack() {
+        topLeftStackY = 0;
+        if (game != null && ClientSettings.isModernLayout()) {
+            if (game.showInfo) {
+                topLeftStackY = 106;
+            } else if (game.customSettingShowExperiencePerHour) {
+                topLeftStackY = 61;
+            }
+        }
+        topRightStackY = 0;
+        bottomLeftStackY = 0;
+        bottomRightStackY = 0;
+    }
 
     public PluginGraphics(Game game) {
         this.game = game;
@@ -88,45 +115,132 @@ public class PluginGraphics {
         int py = 28;
         if ("Top Right".equals(position)) {
             px = Math.max(8, vw - panelW - 8);
+            py = 28 + topRightStackY;
+            topRightStackY += panelH + 4;
         } else if ("Bottom Left".equals(position)) {
-            py = Math.max(28, vh - panelH - 8);
+            py = Math.max(28, vh - panelH - 8 - bottomLeftStackY);
+            bottomLeftStackY += panelH + 4;
         } else if ("Bottom Right".equals(position)) {
             px = Math.max(8, vw - panelW - 8);
-            py = Math.max(28, vh - panelH - 8);
+            py = Math.max(28, vh - panelH - 8 - bottomRightStackY);
+            bottomRightStackY += panelH + 4;
+        } else {
+            py = 28 + topLeftStackY;
+            topLeftStackY += panelH + 4;
         }
 
-        drawPanel(px, py, panelW, panelH, title);
+        String cacheKey = title != null ? title : "";
+        CachedPanel cp = panelCache.get(cacheKey);
+        if (cp == null || cp.rowsRef != rows || cp.rowsSize != rows.size() || cp.width != panelW || cp.height != panelH) {
+            if (panelCache.size() > 16) {
+                panelCache.clear();
+            }
+            if (cp == null) {
+                cp = new CachedPanel();
+                panelCache.put(cacheKey, cp);
+            }
+            int total = panelW * panelH;
+            int[] buf = (cp.pixels != null && cp.pixels.length == total) ? cp.pixels : new int[total];
+            java.util.Arrays.fill(buf, PANEL_BG_KEY);
 
-        int y = py + 33;
-        for (int i = 0; i < rows.size(); i++) {
-            Object entry = rows.get(i);
-            if (entry instanceof java.util.Map<?, ?>) {
-                java.util.Map<?, ?> m = (java.util.Map<?, ?>) entry;
-                Object gObj = m.get("gap");
-                if (gObj instanceof Number) y += ((Number) gObj).intValue();
-                String text = m.get("text") != null ? String.valueOf(m.get("text")) : "";
-                int color = (m.get("color") instanceof Number) ? ((Number) m.get("color")).intValue() : 0xFFFFFF;
-                boolean bold = Boolean.TRUE.equals(m.get("bold"));
-                int indent = (m.get("indent") instanceof Number) ? ((Number) m.get("indent")).intValue() : 0;
-                int rightReserve = (m.get("rightReserve") instanceof Number) ? ((Number) m.get("rightReserve")).intValue() : 0;
-                int rowMaxW = innerW - indent - rightReserve;
-                if (!text.isEmpty() && rowMaxW > 0) {
-                    if (bold) {
-                        drawStringBoldTruncated(text, px + 7 + indent, y, rowMaxW, color, true);
-                    } else {
-                        drawStringTruncated(text, px + 7 + indent, y, rowMaxW, color, true);
+            // Save DrawingArea state
+            int[] oldPixels = DrawingArea.pixels;
+            int oldW = DrawingArea.width;
+            int oldH = DrawingArea.height;
+            int oldTopX = DrawingArea.topX;
+            int oldTopY = DrawingArea.topY;
+            int oldBotX = DrawingArea.bottomX;
+            int oldBotY = DrawingArea.bottomY;
+
+            DrawingArea.initDrawingArea(panelH, panelW, buf);
+
+            // Render opaque border, header, and text into cached buffer (background stays PANEL_BG_KEY)
+            drawRect(0, 0, panelW, panelH, 0x5a5243);
+            drawRect(1, 1, panelW - 2, panelH - 2, 0x2b271f);
+            if (title != null && !title.isEmpty()) {
+                fillRect(2, 2, panelW - 4, 18, 0x2b271f, 255);
+                drawHorizontalLine(1, 20, panelW - 2, 0x5a5243);
+                if (game.aTextDrawingArea_1271 != null) {
+                    game.aTextDrawingArea_1271.textLeft(RSColors.WHITE_DARKER, title, 15, 6);
+                }
+            }
+
+            int y = 33;
+            for (int i = 0; i < rows.size(); i++) {
+                Object entry = rows.get(i);
+                if (entry instanceof java.util.Map<?, ?>) {
+                    java.util.Map<?, ?> m = (java.util.Map<?, ?>) entry;
+                    Object gObj = m.get("gap");
+                    if (gObj instanceof Number) y += ((Number) gObj).intValue();
+                    String text = m.get("text") != null ? String.valueOf(m.get("text")) : "";
+                    int color = (m.get("color") instanceof Number) ? ((Number) m.get("color")).intValue() : 0xFFFFFF;
+                    boolean bold = Boolean.TRUE.equals(m.get("bold"));
+                    int indent = (m.get("indent") instanceof Number) ? ((Number) m.get("indent")).intValue() : 0;
+                    int rightReserve = (m.get("rightReserve") instanceof Number) ? ((Number) m.get("rightReserve")).intValue() : 0;
+                    int rowMaxW = innerW - indent - rightReserve;
+                    if (!text.isEmpty() && rowMaxW > 0) {
+                        if (bold) {
+                            drawStringBoldTruncated(text, 7 + indent, y, rowMaxW, color, true);
+                        } else {
+                            drawStringTruncated(text, 7 + indent, y, rowMaxW, color, true);
+                        }
                     }
+                    if (m.get("rightText") != null) {
+                        String rText = String.valueOf(m.get("rightText"));
+                        int rCol = (m.get("rightColor") instanceof Number) ? ((Number) m.get("rightColor")).intValue() : 0xFFFFFF;
+                        drawRightString(rText, panelW - 7, y, rCol);
+                    }
+                    Object hObj = m.get("height");
+                    y += (hObj instanceof Number) ? ((Number) hObj).intValue() : 12;
+                } else if (entry != null) {
+                    drawStringTruncated(String.valueOf(entry), 7, y, innerW, 0xFFFFFF, true);
+                    y += 12;
                 }
-                if (m.get("rightText") != null) {
-                    String rText = String.valueOf(m.get("rightText"));
-                    int rCol = (m.get("rightColor") instanceof Number) ? ((Number) m.get("rightColor")).intValue() : 0xFFFFFF;
-                    drawRightString(rText, px + panelW - 7, y, rCol);
+            }
+
+            // Restore DrawingArea state
+            DrawingArea.pixels = oldPixels;
+            DrawingArea.width = oldW;
+            DrawingArea.height = oldH;
+            DrawingArea.topX = oldTopX;
+            DrawingArea.topY = oldTopY;
+            DrawingArea.bottomX = oldBotX;
+            DrawingArea.bottomY = oldBotY;
+
+            cp.rowsRef = rows;
+            cp.rowsSize = rows.size();
+            cp.width = panelW;
+            cp.height = panelH;
+            cp.pixels = buf;
+        }
+
+        // Fast blit cached panel into DrawingArea (blend background pixels at alpha=190, copy others opaque)
+        int[] src = cp.pixels;
+        int[] dst = DrawingArea.pixels;
+        if (dst == null || src == null) return;
+        int dw = DrawingArea.width;
+        int minX = Math.max(DrawingArea.topX, px);
+        int maxX = Math.min(DrawingArea.bottomX, px + panelW);
+        int minY = Math.max(DrawingArea.topY, py);
+        int maxY = Math.min(DrawingArea.bottomY, py + panelH);
+        int inv = 65; // 255 - 190
+        int bgR = 0x12 * 190;
+        int bgG = 0x12 * 190;
+        int bgB = 0x12 * 190;
+        for (int dy = minY; dy < maxY; dy++) {
+            int sRow = (dy - py) * panelW;
+            int dRow = dy * dw;
+            for (int dx = minX; dx < maxX; dx++) {
+                int c = src[sRow + (dx - px)];
+                if (c == PANEL_BG_KEY) {
+                    int bg = dst[dRow + dx];
+                    int r = (bgR + ((bg >> 16) & 0xff) * inv) >> 8;
+                    int g = (bgG + ((bg >> 8) & 0xff) * inv) >> 8;
+                    int b = (bgB + (bg & 0xff) * inv) >> 8;
+                    dst[dRow + dx] = (r << 16) | (g << 8) | b;
+                } else {
+                    dst[dRow + dx] = c;
                 }
-                Object hObj = m.get("height");
-                y += (hObj instanceof Number) ? ((Number) hObj).intValue() : 12;
-            } else if (entry != null) {
-                drawStringTruncated(String.valueOf(entry), px + 7, y, innerW, 0xFFFFFF, true);
-                y += 12;
             }
         }
     }
@@ -603,5 +717,26 @@ public class PluginGraphics {
         byte[] trimmed = new byte[outIdx];
         System.arraycopy(out, 0, trimmed, 0, outIdx);
         return trimmed;
+    }
+
+    /**
+     * Draws a 3x3 colored dot on the minimap at the given world tile coordinates.
+     * Intended to be called from onRenderMinimap() while DrawingArea is bound to the minimap buffer.
+     */
+    public void drawMinimapDot(int worldX, int worldY, int rgb) {
+        if (game.myPlayer == null) return;
+        int dx = ((worldX - game.baseX) * 4 + 2) - (game.myPlayer.x / 32);
+        int dy = ((worldY - game.baseY) * 4 + 2) - (game.myPlayer.y / 32);
+        if (dx * dx + dy * dy > 6400) return;
+
+        int angle = (game.minimapInt1 + game.minimapInt2) & 0x7ff;
+        int sin = Model.modelIntArray1[angle] * 256 / (game.minimapInt3 + 256);
+        int cos = Model.modelIntArray2[angle] * 256 / (game.minimapInt3 + 256);
+        int mx = (dy * sin + dx * cos) >> 16;
+        int my = (dy * cos - dx * sin) >> 16;
+        int sx = 94 + mx + 4;
+        int sy = 83 - my - 4;
+        if (sx < 1 || sy < 1 || sx + 1 >= DrawingArea.width || sy + 1 >= DrawingArea.height) return;
+        DrawingArea.fillArea(3, sy - 1, rgb, 3, sx - 1);
     }
 }
