@@ -1,4 +1,4 @@
-package com.rs2.plugin
+package plugin
 
 import com.rs2.event.Event
 import com.rs2.event.EventContext
@@ -24,14 +24,15 @@ import com.rs2.event.impl.ObjectThirdClickEvent
 import com.rs2.event.impl.PlayerLoginEvent
 import com.rs2.event.impl.QuestStatusEvent
 import com.rs2.game.players.Player
+import com.rs2.plugin.PluginModule
 
 /**
  * Base class for multi-handler Kotlin plugins using a concise registration DSL.
- * Subclasses are discovered automatically by [PluginService], may register any
- * number of unkeyed or O(1) ID-keyed event handlers in their `init` block, and
- * track all registrations so they can be cleanly unregistered on reload.
+ * Subclasses are discovered automatically by [com.rs2.plugin.PluginService], may
+ * register any number of unkeyed or O(1) ID-keyed event handlers in their `init`
+ * block, and track all registrations so they can be cleanly unregistered on reload.
  */
-abstract class KotlinPlugin {
+abstract class KotlinPlugin : PluginModule {
 
     private val registrations = mutableListOf<Pair<Class<out Event>, EventSubscriber<*>>>()
 
@@ -214,7 +215,7 @@ abstract class KotlinPlugin {
     }
 
     @Suppress("UNCHECKED_CAST")
-    fun unregisterAll() {
+    override fun unregisterAll() {
         for ((eventClass, subscriber) in registrations) {
             Player.depriveSubscriber(eventClass as Class<Event>, subscriber as EventSubscriber<Event>)
         }

@@ -30,9 +30,9 @@ public final class PluginService {
 	private static final List<EventSubscriber<?>> subscribers = new ArrayList<>();
 
 	/**
-	 * The list of loaded {@link KotlinPlugin} modules.
+	 * The list of loaded {@link PluginModule} instances.
 	 */
-	private static final List<KotlinPlugin> kotlinPlugins = new ArrayList<>();
+	private static final List<PluginModule> pluginModules = new ArrayList<>();
 
 	/**
 	 * Loads the plugins.
@@ -45,7 +45,7 @@ public final class PluginService {
 		} catch (IOException e) {
 			logger.log(Level.SEVERE, "A problem was encountered while trying to load plugins.", e);
 		}
-		System.out.println("Loaded: " + (subscribers.size() + kotlinPlugins.size()) + " plugins.");
+		System.out.println("Loaded: " + (subscribers.size() + pluginModules.size()) + " plugins.");
 	}
 
 	/**
@@ -96,9 +96,9 @@ public final class PluginService {
 						if (EventSubscriber.class.isAssignableFrom(clazz)) {
 							final EventSubscriber<?> sub = (EventSubscriber<?>) clazz.getDeclaredConstructor().newInstance();
 							plugins.add(sub);
-						} else if (KotlinPlugin.class.isAssignableFrom(clazz)) {
-							final KotlinPlugin module = (KotlinPlugin) clazz.getDeclaredConstructor().newInstance();
-							kotlinPlugins.add(module);
+						} else if (PluginModule.class.isAssignableFrom(clazz)) {
+							final PluginModule module = (PluginModule) clazz.getDeclaredConstructor().newInstance();
+							pluginModules.add(module);
 						}
 
 						if (Constants.SERVER_DEBUG) {
@@ -135,10 +135,10 @@ public final class PluginService {
 			Player.depriveSubscriber(subscriber);
 		}
 		subscribers.clear();
-		for (KotlinPlugin module : kotlinPlugins) {
+		for (PluginModule module : pluginModules) {
 			module.unregisterAll();
 		}
-		kotlinPlugins.clear();
+		pluginModules.clear();
 		load();
 	}
 
@@ -150,9 +150,9 @@ public final class PluginService {
 	}
 
 	/**
-	 * Gets the list of loaded {@link KotlinPlugin} modules.
+	 * Gets the list of loaded {@link PluginModule} instances.
 	 */
-	public List<KotlinPlugin> getKotlinPlugins() {
-		return Collections.unmodifiableList(kotlinPlugins);
+	public List<PluginModule> getPluginModules() {
+		return Collections.unmodifiableList(pluginModules);
 	}
 }
