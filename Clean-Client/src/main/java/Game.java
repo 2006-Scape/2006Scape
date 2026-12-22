@@ -102,36 +102,44 @@ public class Game extends GameShell {
         System.setProperty("java.net.preferIPv6Addresses", "true");
         System.out.println("RS2 user client - release #" + 317);
 
-        if (args.length != 5) {
-            System.out.println("Usage: node-id, port-offset, [lowmem/highmem], [free/members], storeid");
-            return;
+        nodeID = 10;
+        portOffset = 0;
+        setHighmem();
+        members = true;
+        Signlink.storeid = 32;
+        boolean positionalMode = args.length == 5 && !args[0].startsWith("-");
+
+        if (positionalMode) {
+            nodeID = Integer.parseInt(args[0]);
+            portOffset = Integer.parseInt(args[1]);
+
+            if (args[2].equals("lowmem")) {
+                setLowmem();
+            } else if (args[2].equals("highmem")) {
+                setHighmem();
+            } else {
+                System.out.println("Usage: node-id, port-offset, [lowmem/highmem], [free/members], storeid");
+                return;
+            }
+
+            if (args[3].equals("free")) {
+                members = false;
+            } else if (args[3].equals("members")) {
+                members = true;
+            } else {
+                System.out.println("Usage: node-id, port-offset, [lowmem/highmem], [free/members], storeid");
+                return;
+            }
+
+            Signlink.storeid = Integer.parseInt(args[4]);
         }
-
-        nodeID = Integer.parseInt(args[0]);
-        portOffset = Integer.parseInt(args[1]);
-
-        if (args[2].equals("lowmem")) {
-            setLowmem();
-        } else if (args[2].equals("highmem")) {
-            setHighmem();
-        } else {
-            System.out.println("Usage: node-id, port-offset, [lowmem/highmem], [free/members], storeid");
-            return;
-        }
-
-        if (args[3].equals("free")) {
-            members = false;
-        } else if (args[3].equals("members")) {
-            members = true;
-        } else {
-            System.out.println("Usage: node-id, port-offset, [lowmem/highmem], [free/members], storeid");
-            return;
-        }
-
-        Signlink.storeid = Integer.parseInt(args[4]);
-        Signlink.startpriv();
 
         Game game = new Game();
+        if (!positionalMode) {
+            ClientArgs.apply(args, game);
+        }
+
+        Signlink.startpriv();
         game.init(765, 503);
     }
 
