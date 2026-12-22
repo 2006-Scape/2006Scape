@@ -807,14 +807,22 @@ public abstract class Player {
 		eventProvider.provideSubscriber(subscriber);
 	}
 
+	public static <E extends Event> void provideSubscriber(Class<E> eventClass, EventSubscriber<E> subscriber) {
+		eventProvider.provideSubscriber(eventClass, subscriber);
+	}
+
 	/**
 	 * Deprives an event subscriber to this worlds event provider.
 	 *
 	 * @param subscriber
 	 *            The event subscriber.
 	 */
-	public <E extends Event> void depriveSubscriber(EventSubscriber<E> subscriber) {
+	public static void depriveSubscriber(EventSubscriber<?> subscriber) {
 		eventProvider.depriveSubscriber(subscriber);
+	}
+
+	public static <E extends Event> void depriveSubscriber(Class<E> eventClass, EventSubscriber<E> subscriber) {
+		eventProvider.depriveSubscriber(eventClass, subscriber);
 	}
 
 	/**

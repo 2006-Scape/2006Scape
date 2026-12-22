@@ -112,8 +112,16 @@ public class UseItem {
 	}
 
 	public static void itemOnItem(Player player, int itemUsed, int useWith) {
-		player.post(new ItemOnItemEvent(itemUsed, useWith));
-		player.post(new ItemOnItemEvent(useWith, itemUsed));
+		ItemOnItemEvent firstEvent = new ItemOnItemEvent(itemUsed, useWith);
+		player.post(firstEvent);
+		if (firstEvent.isCancelled()) {
+			return;
+		}
+		ItemOnItemEvent secondEvent = new ItemOnItemEvent(useWith, itemUsed);
+		player.post(secondEvent);
+		if (secondEvent.isCancelled()) {
+			return;
+		}
 		LogCuttingInterface.handleItemOnItem(player, itemUsed, useWith);
 		ArrowMaking.makeArrow(player, itemUsed, useWith);
 		Stringing.StringBow(player, itemUsed, useWith);

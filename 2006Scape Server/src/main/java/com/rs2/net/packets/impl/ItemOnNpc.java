@@ -40,7 +40,11 @@ public class ItemOnNpc implements PacketType {
 			}
 			player.stopMovement();
 			player.faceNpc(i);
-			player.post(new ItemOnNpcEvent(itemId, npcId, i));
+			ItemOnNpcEvent itemOnNpcEvent = new ItemOnNpcEvent(itemId, npcId, i);
+			player.post(itemOnNpcEvent);
+			if (itemOnNpcEvent.isCancelled()) {
+				return;
+			}
 			handleItemOnNpc(player, itemId, npcId, i, slot);
 		});
 	}

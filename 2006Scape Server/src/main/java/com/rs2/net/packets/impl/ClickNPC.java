@@ -217,24 +217,33 @@ public class ClickNPC implements PacketType {
 		case FIRST_CLICK:
 			player.npcClickIndex = packet.readSignedWordBigEndian();
 			NpcInteraction.handle(player, 1, npc -> {
-				player.getNpcs().firstClickNpc(player.npcType);
-				player.post(new NpcFirstClickEvent(player.npcType, npc.npcId));
+				NpcFirstClickEvent firstClickEvent = new NpcFirstClickEvent(player.npcType, npc.npcId);
+				player.post(firstClickEvent);
+				if (!firstClickEvent.isCancelled()) {
+					player.getNpcs().firstClickNpc(player.npcType);
+				}
 			});
 			break;
 
 		case SECOND_CLICK:
 			player.npcClickIndex = packet.readUnsignedWordBigEndianA();
 			NpcInteraction.handle(player, 2, npc -> {
-				player.getNpcs().secondClickNpc(player.npcType);
-				player.post(new NpcSecondClickEvent(player.npcType));
+				NpcSecondClickEvent secondClickEvent = new NpcSecondClickEvent(player.npcType);
+				player.post(secondClickEvent);
+				if (!secondClickEvent.isCancelled()) {
+					player.getNpcs().secondClickNpc(player.npcType);
+				}
 			});
 			break;
 
 		case THIRD_CLICK:
 			player.npcClickIndex = packet.readSignedWord();
 			NpcInteraction.handle(player, 3, npc -> {
-				player.getNpcs().thirdClickNpc(player.npcType);
-				player.post(new NpcThirdClickEvent(player.npcType));
+				NpcThirdClickEvent thirdClickEvent = new NpcThirdClickEvent(player.npcType);
+				player.post(thirdClickEvent);
+				if (!thirdClickEvent.isCancelled()) {
+					player.getNpcs().thirdClickNpc(player.npcType);
+				}
 			});
 			break;
 		}

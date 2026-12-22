@@ -38,7 +38,11 @@ public class ClickItem implements PacketType {
 		if(!player.getItemAssistant().playerHasItem(itemId, 1)) {
 			return;
 		}
-		player.post(new ItemFirstClickEvent(itemId));
+		ItemFirstClickEvent itemEvent = new ItemFirstClickEvent(itemId);
+		player.post(itemEvent);
+		if (itemEvent.isCancelled()) {
+			return;
+		}
 		GodBooks.sendPreachOptions(player, itemId);
 		if (itemId == 6) {
 			player.getCannon().placeCannon();

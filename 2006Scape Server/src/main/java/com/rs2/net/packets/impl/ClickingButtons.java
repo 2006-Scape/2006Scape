@@ -51,8 +51,9 @@ public class ClickingButtons implements PacketType {
 		}
 
 		int prevDialogue = player.dialogueAction;
-		player.post(new ButtonActionEvent(actionButtonId));
-		if (prevDialogue > 0 && player.dialogueAction == 0) {
+		ButtonActionEvent buttonEvent = new ButtonActionEvent(actionButtonId);
+		player.post(buttonEvent);
+		if (buttonEvent.isCancelled() || (prevDialogue > 0 && player.dialogueAction == 0)) {
 			return;
 		}
 

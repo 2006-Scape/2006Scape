@@ -1,9 +1,9 @@
 package com.rs2.event.impl;
 
-import com.rs2.event.Event;
+import com.rs2.event.CancellableEvent;
 import com.rs2.game.items.Item;
 
-public final class ItemOnItemEvent implements Event {
+public final class ItemOnItemEvent extends CancellableEvent {
 	
 	private final int used;
 	

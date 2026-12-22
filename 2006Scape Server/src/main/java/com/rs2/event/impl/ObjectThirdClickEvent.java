@@ -1,9 +1,9 @@
 package com.rs2.event.impl;
 
-import com.rs2.event.Event;
+import com.rs2.event.CancellableEvent;
 import com.rs2.world.GameObject;
 
-public final class ObjectThirdClickEvent implements Event {
+public final class ObjectThirdClickEvent extends CancellableEvent {
 
 	private final int gameObject;
 	

@@ -25,7 +25,11 @@ public class ItemClick3 implements PacketType {
 		if (!player.getItemAssistant().playerHasItem(itemId, 1)) {
 			return;
 		}
-		player.post(new ItemThirdClickEvent(itemId));
+		ItemThirdClickEvent itemEvent = new ItemThirdClickEvent(itemId);
+		player.post(itemEvent);
+		if (itemEvent.isCancelled()) {
+			return;
+		}
 		if (HandleEmpty.canEmpty(player, itemId)) {
 			HandleEmpty.handleEmptyItem(player, itemId, HandleEmpty.filledToEmpty(player, itemId));
 			return;

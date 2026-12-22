@@ -483,16 +483,22 @@ public class ClickObject implements PacketType {
 				CastleWars.leaveWaitingRoom(player);
 				break;
 			}
-			player.getObjects().firstClickObject(player.objectId, player.objectX, player.objectY);
-			player.post(new ObjectFirstClickEvent(player.objectId));
+			ObjectFirstClickEvent firstObjEvent = new ObjectFirstClickEvent(player.objectId);
+			player.post(firstObjEvent);
+			if (!firstObjEvent.isCancelled()) {
+				player.getObjects().firstClickObject(player.objectId, player.objectX, player.objectY);
+			}
 			break;
 
 		case 2:
 			if (player.playerRights == 3) {
 				player.getPacketSender().sendMessage("ObjectId: " + player.objectId + " ObjectX: " + player.objectX + " ObjectY: " + player.objectY + " Objectclick = 2, Xoff: " + (player.getX() - player.objectX) + " Yoff: " + (player.getY() - player.objectY));
 			}
-			player.getObjects().secondClickObject(player.objectId, player.objectX, player.objectY);
-			player.post(new ObjectSecondClickEvent(player.objectId));
+			ObjectSecondClickEvent secondObjEvent = new ObjectSecondClickEvent(player.objectId);
+			player.post(secondObjEvent);
+			if (!secondObjEvent.isCancelled()) {
+				player.getObjects().secondClickObject(player.objectId, player.objectX, player.objectY);
+			}
 			break;
 
 		case 3: // 'F'
@@ -500,8 +506,11 @@ public class ClickObject implements PacketType {
 				player.getPacketSender().sendMessage("ObjectId: " + player.objectId + " ObjectX: " + player.objectX + " ObjectY: " + player.objectY + " Objectclick = 3, Xoff: " + (player.getX() - player.objectX) + " Yoff: " + (player.getY() - player.objectY));
 			}
 
-			player.getObjects().thirdClickObject(player.objectId, player.objectX, player.objectY);
-			player.post(new ObjectThirdClickEvent(player.objectId));
+			ObjectThirdClickEvent thirdObjEvent = new ObjectThirdClickEvent(player.objectId);
+			player.post(thirdObjEvent);
+			if (!thirdObjEvent.isCancelled()) {
+				player.getObjects().thirdClickObject(player.objectId, player.objectX, player.objectY);
+			}
 			break;
 			
 
@@ -510,8 +519,11 @@ public class ClickObject implements PacketType {
 				player.getPacketSender().sendMessage("ObjectId: " + player.objectId + " ObjectX: " + player.objectX + " ObjectY: " + player.objectY + " Objectclick = 4, Xoff: " + (player.getX() - player.objectX) + " Yoff: " + (player.getY() - player.objectY));
 			}
 			
-			player.getObjects().fourthClickObject(player.objectId, player.objectX, player.objectY);
-			player.post(new ObjectFourthClickEvent(player.objectId));
+			ObjectFourthClickEvent fourthObjEvent = new ObjectFourthClickEvent(player.objectId);
+			player.post(fourthObjEvent);
+			if (!fourthObjEvent.isCancelled()) {
+				player.getObjects().fourthClickObject(player.objectId, player.objectX, player.objectY);
+			}
 			break;
 		}
 	}

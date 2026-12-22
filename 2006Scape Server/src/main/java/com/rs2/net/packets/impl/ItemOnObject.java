@@ -52,7 +52,11 @@ public class ItemOnObject implements PacketType {
 					"Object Id:" + objectId + " ObjectX: " + objectX
 							+ " ObjectY: " + objectY + ".");
 		}
-		player.post(new ItemOnObjectEvent(itemId, objectId));
+		ItemOnObjectEvent itemOnObjectEvent = new ItemOnObjectEvent(itemId, objectId);
+		player.post(itemOnObjectEvent);
+		if (itemOnObjectEvent.isCancelled()) {
+			return;
+		}
 		switch (objectId) {
 		case 2645:
 			if (itemId == 1925) {
