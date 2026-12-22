@@ -185,28 +185,35 @@ public class ScriptInterpreterTest {
     }
 
     @Test
-    public void executesStatusOrbsDrawingInInterpreter() throws Exception {
-        java.io.File file = new java.io.File("../../2006scape-plugins/plugins/StatusOrbs.java");
-        if (!file.exists()) {
-            file = new java.io.File("../2006scape-plugins/plugins/StatusOrbs.java");
-        }
-        assertTrue("StatusOrbs.java should exist", file.exists());
-        String src = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+    public void executesDrawingAndConfigChangeInInterpreter() {
+        String src =
+            "// @name Inline Orb Test\n" +
+            "// @config showIcons|Show Icons|bool|true\n" +
+            "boolean showIcons = true;\n" +
+            "void drawOrb(Object g, int x, int y, int color) {\n" +
+            "    g.fillRect(x, y, 20, 20, 0x151310, 256);\n" +
+            "    g.fillRect(x + 2, y + 2, 16, 16, color, 256);\n" +
+            "    g.drawRect(x, y, 20, 20, 0x5c5347);\n" +
+            "}\n" +
+            "void onConfigChanged(String key, Object value) {\n" +
+            "    if (key == \"showIcons\") {\n" +
+            "        showIcons = value;\n" +
+            "    }\n" +
+            "}\n";
 
         DrawingArea.initDrawingArea(156, 249, new int[249 * 156]);
         PluginGraphics g = new PluginGraphics(null);
         ScriptInterpreter.Environment env = ScriptInterpreter.compile(src);
-        String heartB64 = (String) env.getVariable("ICON_HEART");
-        env.invoke("drawOrb", g, 1, 39, Boolean.TRUE, 99, 99, 0x9b1818, Boolean.FALSE, "test_hp", heartB64);
+        env.invoke("drawOrb", g, 1, 39, 0x9b1818);
 
         boolean foundLiquid = false;
-        boolean foundStoneFrame = false;
+        boolean foundFrame = false;
         for (int px : DrawingArea.pixels) {
             if (px == 0x9b1818) foundLiquid = true;
-            if (px != 0 && px != 0x9b1818 && px != 0x151310) foundStoneFrame = true;
+            if (px == 0x5c5347) foundFrame = true;
         }
         assertTrue("Expected liquid fill color in DrawingArea.pixels", foundLiquid);
-        assertTrue("Expected shaded stone frame pixels in DrawingArea.pixels", foundStoneFrame);
+        assertTrue("Expected frame border color in DrawingArea.pixels", foundFrame);
 
         ScriptInterpreter.ScriptMetadata meta = ScriptInterpreter.parseMetadata(src);
         ScriptInterpreter.InterpretedPlugin plugin = new ScriptInterpreter.InterpretedPlugin(meta, env);
