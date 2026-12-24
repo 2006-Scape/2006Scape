@@ -876,6 +876,11 @@ public abstract class Player {
 		return (year * 10000) + (month * 100) + day;
 	}
 
+	/** Days since Jagex epoch (27 Feb 2002 = Unix epoch day 11745), matching the 377 welcome screen. */
+	public static int getJagexDay() {
+		return (int) ((System.currentTimeMillis() / 86400000L) - 11745L);
+	}
+
 	public void updateWalkEntities() {
 		if (inWild() && !inCw()) {
 			int modY = absY > 6400 ? absY - 6400 : absY;
@@ -1459,7 +1464,7 @@ public abstract class Player {
 			lastPinSettings = -1, setPinDate = -1, changePinDate = -1,
 			deletePinDate = -1, firstPin, secondPin, thirdPin, fourthPin,
 			bankPin1, bankPin2, bankPin3, bankPin4, pinDeleteDateRequested,
-			rememberNpcIndex, ratsCaught, lastLoginDate, selectedSkill, newHerb,
+			rememberNpcIndex, ratsCaught, lastLoginDate, recoveryLastChangedDay, passwordLastChangedDay, selectedSkill, newHerb,
 			newItem, newXp, doingHerb, herbAmount, treeX, treeY, lastH, easterEvent, ectoTokens,
 			cookingItem, smeltingItem, cookingObject, summonId, npcId2 = 0, leatherType = -1,
 			weightCarried, teleotherType, rockX, rockY, itemUsing, tzKekTimer,

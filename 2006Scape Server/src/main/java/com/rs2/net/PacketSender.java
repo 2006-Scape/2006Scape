@@ -77,11 +77,23 @@ public class PacketSender {
 		return sendUpdateItems(frame, items);
 	}
 
+	public PacketSender sendLastLoginInfo377() {
+		if (player.getOutStream() != null) {
+			player.outStream.createFrame(76);
+			player.outStream.writeWord(Player.getJagexDay());
+			player.outStream.writeWord(player.recoveryLastChangedDay);
+			player.outStream.writeWord(player.passwordLastChangedDay);
+			player.flushOutStream();
+		}
+		return this;
+	}
+
 	public PacketSender loginPlayer() {
 		if (Constants.GUI_ENABLED) {
 			ControlPanel.addEntity(player.playerName);
 		}
 		if (!Constants.TUTORIAL_ISLAND || player.getPluginData().getInt("tutorial_island", "stage", player.tutorialProgress) > 0) {
+			sendLastLoginInfo377();
 			player.getPlayerAssistant().loginScreen();
 		}
 		if (Connection.isNamedBanned(player.playerName)) {

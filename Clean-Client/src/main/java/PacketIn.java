@@ -35,6 +35,7 @@ public final class PacketIn {
     public static final int INPUT_NAME = 187;
     public static final int INV_CLEAR = 72;
     public static final int LAST_LOGIN_INFO = 176;
+    public static final int LAST_LOGIN_INFO_377 = 76;
     public static final int LOCAL_PLAYER = 249;
     public static final int LOC_ADD = 151;
     public static final int LOC_CHANGE = 160;
@@ -126,6 +127,7 @@ public final class PacketIn {
         SIZE[IF_SETHIDE] = 3;
         SIZE[SYNTH_SOUND] = 5;
         SIZE[LAST_LOGIN_INFO] = 10;
+        SIZE[LAST_LOGIN_INFO_377] = 6;
         SIZE[CAM_LOOKAT] = 6;
         SIZE[IF_SETPLAYERHEAD] = 2;
         SIZE[MESSAGE_PUBLIC] = -1;

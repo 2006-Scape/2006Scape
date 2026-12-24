@@ -14,6 +14,8 @@ import java.net.Socket;
 import java.net.URI;
 import java.net.UnknownHostException;
 import java.util.Arrays;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.zip.CRC32;
 
 import org.apache.commons.math3.random.ISAACRandom;
@@ -584,6 +586,9 @@ public class Game extends GameShell {
     private boolean welcomeScreenWasOpen;
     public DrawArea areaChatback;
     public int daysSinceRecoveriesChanged;
+    public int currentDay;
+    public int recoveriesLastChangedDay;
+    public int daysSincePasswordChanged;
     public Connection connection;
     public int messageCounter;
     public int minimapZoom;
@@ -6649,7 +6654,59 @@ public class Game extends GameShell {
                 return;
             }
             iface.text = "Do this from the 'account management' area on our front webpage";
+            return;
         }
+
+        if (type == 661) {
+            if (recoveriesLastChangedDay == 0) {
+                iface.text = "\\nYou have not yet set any recovery questions.\\nIt is @lre@strongly@yel@ recommended that you do so.\\n\\nIf you don't you will be @lre@unable to recover your\\n@lre@password@yel@ if you forget it, or it is stolen.";
+            } else if (recoveriesLastChangedDay <= currentDay) {
+                iface.text = "\\n\\nRecovery Questions Last Set:\\n@gre@" + getDateString(recoveriesLastChangedDay);
+            } else {
+                int daysAgo = (currentDay + 14) - recoveriesLastChangedDay;
+                String text;
+                if (daysAgo <= 0) {
+                    text = "Earlier today";
+                } else if (daysAgo == 1) {
+                    text = "Yesterday";
+                } else {
+                    text = daysAgo + " days ago";
+                }
+                iface.text = text + " you requested@lre@ new recovery\\n@lre@questions.@yel@ The requested change will occur\\non: @lre@" + getDateString(recoveriesLastChangedDay) + "\\n\\nIf you do not remember making this request\\ncancel it immediately, and change your password.";
+            }
+            return;
+        }
+
+        if (type == 663) {
+            if (daysSincePasswordChanged > 0 && daysSincePasswordChanged <= currentDay + 10) {
+                iface.text = "Last password change:\\n@gre@" + getDateString(daysSincePasswordChanged);
+            } else {
+                iface.text = "Last password change:\\n@gre@Never changed";
+            }
+            return;
+        }
+
+        if (type == 668) {
+            if (recoveriesLastChangedDay > currentDay) {
+                iface.text = "To cancel this request:\\n1) Logout and return to the frontpage of this website.\\n2) Choose 'Cancel recovery questions'.";
+            } else {
+                iface.text = "To change your recovery questions:\\n1) Logout and return to the frontpage of this website.\\n2) Choose 'Set new recovery questions'.";
+            }
+        }
+    }
+
+    private String getDateString(int day) {
+        if (day > currentDay + 10) {
+            return "Unknown";
+        }
+        long millis = ((long) day + 11745L) * 86400000L;
+        Calendar calendar = Calendar.getInstance();
+        calendar.setTime(new Date(millis));
+        int date = calendar.get(Calendar.DAY_OF_MONTH);
+        int month = calendar.get(Calendar.MONTH);
+        int year = calendar.get(Calendar.YEAR);
+        String[] months = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+        return date + "-" + months[month] + "-" + year;
     }
 
     public void drawPrivateMessages() {
@@ -11313,6 +11370,10 @@ public class Game extends GameShell {
                     readLastLoginInfo();
                     break;
 
+                case PacketIn.LAST_LOGIN_INFO_377:
+                    readLastLoginInfo377();
+                    break;
+
                 case PacketIn.ZONE_CLEAR:
                     readZoneClear();
                     break;
@@ -11588,6 +11649,12 @@ public class Game extends GameShell {
         }
 
         return true;
+    }
+
+    private void readLastLoginInfo377() {
+        currentDay = in.readU16();
+        recoveriesLastChangedDay = in.readU16();
+        daysSincePasswordChanged = in.readU16();
     }
 
     private void readLastLoginInfo() {

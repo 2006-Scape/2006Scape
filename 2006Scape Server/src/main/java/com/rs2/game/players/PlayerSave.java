@@ -385,6 +385,12 @@ public class PlayerSave {
 							case "lastLoginDate":
 								player.lastLoginDate = Integer.parseInt(token2);
 								break;
+							case "recoveryLastChangedDay":
+								player.recoveryLastChangedDay = Integer.parseInt(token2);
+								break;
+							case "passwordLastChangedDay":
+								player.passwordLastChangedDay = Integer.parseInt(token2);
+								break;
 							case "hasBankpin":
 								player.hasBankpin = Boolean.parseBoolean(token2);
 								break;
@@ -775,6 +781,10 @@ public class PlayerSave {
 			characterfile.write("requestPinDelete = " + player.requestPinDelete);
 			characterfile.newLine();
 			characterfile.write("lastLoginDate = " + player.lastLoginDate);
+			characterfile.newLine();
+			characterfile.write("recoveryLastChangedDay = " + player.recoveryLastChangedDay);
+			characterfile.newLine();
+			characterfile.write("passwordLastChangedDay = " + player.passwordLastChangedDay);
 			characterfile.newLine();
 			characterfile.write("setPin = " + player.setPin);
 			characterfile.newLine();

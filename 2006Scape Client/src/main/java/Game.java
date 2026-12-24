@@ -11236,6 +11236,13 @@ public class Game extends RSApplet {
 				pktType = -1;
 				return true;
 			}
+			if (pktType == 76) {
+				anInt1170 = inStream.readUnsignedWord();
+				anInt1034 = inStream.readUnsignedWord();
+				anInt1083 = inStream.readUnsignedWord();
+				pktType = -1;
+				return true;
+			}
 			if (pktType == 176) {
 				daysSinceRecovChange = inStream.method427();
 				unreadMessages = inStream.method435();
