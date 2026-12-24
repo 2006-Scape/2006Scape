@@ -12,7 +12,7 @@ public class GameFrame extends JFrame {
 
     public GameFrame(GameShell shell) {
         this.shell = shell;
-        setTitle(ClientSettings.SERVER_NAME + " World " + ClientSettings.SERVER_WORLD);
+        setTitle(ClientSettings.SERVER_NAME + " World: " + ClientSettings.SERVER_WORLD);
         setResizable(false);
         setLayout(new BorderLayout());
         add(shell, BorderLayout.CENTER);
