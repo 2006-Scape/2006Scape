@@ -610,10 +610,6 @@ public class PacketSender {
 
 
 	public PacketSender openUpBank() {
-		if (player.isBanking = false) {
-			player.getPacketSender().closeAllWindows();
-			return this;
-		}
 		if (SkillHandler.isSkilling(player)) {
 			player.getPacketSender().closeAllWindows();
 			player.isBanking = false;

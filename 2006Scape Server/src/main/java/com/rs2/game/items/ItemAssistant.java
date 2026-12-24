@@ -1769,6 +1769,9 @@ public class ItemAssistant {
 	}
 
 	public boolean bankItem(int itemID, int fromSlot, int amount) {
+		if (amount <= 0 || fromSlot < 0 || fromSlot >= player.playerItems.length) {
+			return false;
+		}
 		if (player.inTrade) {
 			player.getPacketSender().sendMessage("You can't store items while trading!");
 			return false;
@@ -1789,15 +1792,19 @@ public class ItemAssistant {
 			return false;
 		}
 
-		if (!(player.lastMainFrameInterface == MainFrameIDs.DEPOSIT_BOX || player.lastMainFrameInterface == MainFrameIDs.BANK || Boundary.isIn(player, Boundary.BANK_AREA))) { //Packet exploit prevention
+		if (!(player.lastMainFrameInterface == MainFrameIDs.DEPOSIT_BOX || player.lastMainFrameInterface == MainFrameIDs.BANK)) { //Packet exploit prevention
 			player.getPacketSender().sendMessage("You don't have a bank open! Report this ID to developers: " + player.lastMainFrameInterface);
 			return false;
 		}
 
-		if (player.playerItemsN[fromSlot] <= 0) {
+		if (player.playerItems[fromSlot] <= 0 || player.playerItemsN[fromSlot] <= 0 || player.playerItems[fromSlot] - 1 != itemID) {
 			return false;
 		}
-		if (!ItemDefinition.lookup(player.playerItems[fromSlot] - 1).isNote()) {
+		ItemDefinition itemDef = ItemDefinition.lookup(player.playerItems[fromSlot] - 1);
+		if (itemDef == null) {
+			return false;
+		}
+		if (!itemDef.isNote()) {
 			if (player.playerItems[fromSlot] <= 0) {
 				return false;
 			}
