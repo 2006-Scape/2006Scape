@@ -739,4 +739,167 @@ public class PluginGraphics {
         if (sx < 1 || sy < 1 || sx + 1 >= DrawingArea.width || sy + 1 >= DrawingArea.height) return;
         DrawingArea.fillArea(3, sy - 1, rgb, 3, sx - 1);
     }
+
+    /**
+     * Draws a clipped 1px line in screen coordinates using Bresenham's algorithm.
+     */
+    public void drawLine(int x0, int y0, int x1, int y1, int rgb) {
+        int[] pixels = DrawingArea.pixels;
+        int w = DrawingArea.width;
+        if (pixels == null || w <= 0) return;
+        int minX = Math.max(0, DrawingArea.topX);
+        int maxX = Math.min(w, DrawingArea.bottomX);
+        int minY = Math.max(0, DrawingArea.topY);
+        int maxY = Math.min(DrawingArea.height, DrawingArea.bottomY);
+        int color = rgb & 0xffffff;
+
+        int dx = Math.abs(x1 - x0);
+        int sx = x0 < x1 ? 1 : -1;
+        int dy = -Math.abs(y1 - y0);
+        int sy = y0 < y1 ? 1 : -1;
+        int err = dx + dy;
+        while (true) {
+            if (x0 >= minX && x0 < maxX && y0 >= minY && y0 < maxY) {
+                pixels[x0 + y0 * w] = color;
+            }
+            if (x0 == x1 && y0 == y1) break;
+            int e2 = 2 * err;
+            if (e2 >= dy) {
+                err += dy;
+                x0 += sx;
+            }
+            if (e2 <= dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+    }
+
+    /**
+     * Draws a line between two world coordinates projected to screen space.
+     */
+    public void drawWorldLine(int x1, int y1, int x2, int y2, int heightOffset, int rgb) {
+        int[] p1 = worldToScreen(x1, y1, heightOffset);
+        int[] p2 = worldToScreen(x2, y2, heightOffset);
+        if (p1 == null || p2 == null) return;
+        drawLine(p1[0], p1[1], p2[0], p2[1], rgb);
+    }
+
+    /**
+     * Draws an item icon sprite at the given screen coordinates.
+     */
+    public void drawItemSprite(int itemId, int x, int y) {
+        drawItemSprite(itemId, 1, x, y);
+    }
+
+    /**
+     * Draws an item icon sprite for the specified stack amount at the given screen coordinates.
+     */
+    public void drawItemSprite(int itemId, int amount, int x, int y) {
+        if (itemId < 0) return;
+        try {
+            Sprite sprite = ItemDef.getSprite(itemId, Math.max(1, amount), 0);
+            if (sprite != null) {
+                sprite.drawSprite(x, y);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Draws a projected 3D bounding-box hull around an NPC.
+     */
+    public void drawNpcHull(PluginContext.NpcWrapper npc, int rgb) {
+        if (npc == null) return;
+        int size = Math.max(1, npc.size);
+        drawTileBox(npc.worldX, npc.worldY, size, size, 120, rgb);
+    }
+
+    /**
+     * Draws a projected 3D bounding-box outline around a scene object.
+     */
+    public void drawObjectOutline(PluginContext.SceneObjectWrapper obj, int rgb) {
+        if (obj == null) return;
+        drawTileBox(obj.worldX, obj.worldY, 1, 1, 110, rgb);
+    }
+
+    private int[] worldCornerToScreen(int worldX, int worldY, int heightOffset) {
+        int localX = worldX - game.baseX;
+        int localY = worldY - game.baseY;
+        if (localX < 0 || localX > 104 || localY < 0 || localY > 104) {
+            return null;
+        }
+        game.calcEntityScreenPos(localX * 128, heightOffset, localY * 128);
+        if (game.spriteDrawX < 0 || game.spriteDrawY < 0) {
+            return null;
+        }
+        return new int[]{game.spriteDrawX, game.spriteDrawY};
+    }
+
+    private void drawTileBox(int worldX, int worldY, int sizeX, int sizeY, int height, int rgb) {
+        int x2 = worldX + sizeX;
+        int y2 = worldY + sizeY;
+        int[] b0 = worldCornerToScreen(worldX, worldY, 0);
+        int[] b1 = worldCornerToScreen(x2, worldY, 0);
+        int[] b2 = worldCornerToScreen(x2, y2, 0);
+        int[] b3 = worldCornerToScreen(worldX, y2, 0);
+        int[] t0 = worldCornerToScreen(worldX, worldY, height);
+        int[] t1 = worldCornerToScreen(x2, worldY, height);
+        int[] t2 = worldCornerToScreen(x2, y2, height);
+        int[] t3 = worldCornerToScreen(worldX, y2, height);
+        if (b0 != null && b1 != null) drawLine(b0[0], b0[1], b1[0], b1[1], rgb);
+        if (b1 != null && b2 != null) drawLine(b1[0], b1[1], b2[0], b2[1], rgb);
+        if (b2 != null && b3 != null) drawLine(b2[0], b2[1], b3[0], b3[1], rgb);
+        if (b3 != null && b0 != null) drawLine(b3[0], b3[1], b0[0], b0[1], rgb);
+        if (t0 != null && t1 != null) drawLine(t0[0], t0[1], t1[0], t1[1], rgb);
+        if (t1 != null && t2 != null) drawLine(t1[0], t1[1], t2[0], t2[1], rgb);
+        if (t2 != null && t3 != null) drawLine(t2[0], t2[1], t3[0], t3[1], rgb);
+        if (t3 != null && t0 != null) drawLine(t3[0], t3[1], t0[0], t0[1], rgb);
+        if (b0 != null && t0 != null) drawLine(b0[0], b0[1], t0[0], t0[1], rgb);
+        if (b1 != null && t1 != null) drawLine(b1[0], b1[1], t1[0], t1[1], rgb);
+        if (b2 != null && t2 != null) drawLine(b2[0], b2[1], t2[0], t2[1], rgb);
+        if (b3 != null && t3 != null) drawLine(b3[0], b3[1], t3[0], t3[1], rgb);
+    }
+
+    public static final class OverlayButton {
+        public final String id;
+        public final int x;
+        public final int y;
+        public final int w;
+        public final int h;
+
+        OverlayButton(String id, int x, int y, int w, int h) {
+            this.id = id;
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+        }
+
+        boolean contains(int px, int py) {
+            return px >= x && px < x + w && py >= y && py < y + h;
+        }
+    }
+
+    private final java.util.List<OverlayButton> overlayButtons = new java.util.ArrayList<>();
+
+    public void clearOverlayButtons() {
+        if (!overlayButtons.isEmpty()) {
+            overlayButtons.clear();
+        }
+    }
+
+    public void registerOverlayButton(String id, int x, int y, int w, int h) {
+        if (id == null || w <= 0 || h <= 0) return;
+        overlayButtons.add(new OverlayButton(id, x, y, w, h));
+    }
+
+    public String hitTestOverlayButton(int screenX, int screenY) {
+        for (int i = overlayButtons.size() - 1; i >= 0; i--) {
+            OverlayButton btn = overlayButtons.get(i);
+            if (btn.contains(screenX, screenY)) {
+                return btn.id;
+            }
+        }
+        return null;
+    }
 }

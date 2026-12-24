@@ -13,6 +13,8 @@ import java.util.*;
 public class ScriptInterpreter {
 
     private static final Map<Class<?>, Map<String, List<Method>>> METHOD_CACHE = new HashMap<>();
+    private static final int MAX_ARITY_CACHE_SIZE = 512;
+    private static final Map<String, Method> METHOD_BY_ARITY_CACHE = new HashMap<>();
 
     private static List<Method> getCachedMethods(Class<?> clazz, String methodName) {
         Map<String, List<Method>> byName = METHOD_CACHE.get(clazz);
@@ -153,6 +155,30 @@ public class ScriptInterpreter {
         private final Set<String> reportedErrors = new HashSet<>();
 
         public Environment() {
+            globals.put("Skills", buildSkillConstants());
+            globals.put("Tabs", buildTabConstants());
+        }
+
+        private static Map<String, Integer> buildSkillConstants() {
+            Map<String, Integer> m = new HashMap<>();
+            m.put("ATTACK", 0); m.put("DEFENCE", 1); m.put("STRENGTH", 2);
+            m.put("HITPOINTS", 3); m.put("RANGED", 4); m.put("PRAYER", 5);
+            m.put("MAGIC", 6); m.put("COOKING", 7); m.put("WOODCUTTING", 8);
+            m.put("FLETCHING", 9); m.put("FISHING", 10); m.put("FIREMAKING", 11);
+            m.put("CRAFTING", 12); m.put("SMITHING", 13); m.put("MINING", 14);
+            m.put("HERBLORE", 15); m.put("AGILITY", 16); m.put("THIEVING", 17);
+            m.put("SLAYER", 18); m.put("FARMING", 19); m.put("RUNECRAFTING", 20);
+            return m;
+        }
+
+        private static Map<String, Integer> buildTabConstants() {
+            Map<String, Integer> m = new HashMap<>();
+            m.put("COMBAT", 0); m.put("STATS", 1); m.put("QUESTS", 2);
+            m.put("INVENTORY", 3); m.put("EQUIPMENT", 4); m.put("PRAYER", 5);
+            m.put("MAGIC", 6); m.put("FRIENDS", 8); m.put("IGNORES", 9);
+            m.put("LOGOUT", 10); m.put("OPTIONS", 11); m.put("EMOTES", 12);
+            m.put("MUSIC", 13);
+            return m;
         }
 
         public void setVariable(String name, Object value) {
@@ -177,6 +203,21 @@ public class ScriptInterpreter {
             return fn.execute(this, args);
         }
 
+        /**
+         * Invokes a hook function whether the script declares a leading {@code ctx} parameter or not.
+         */
+        public Object invokeWithOptionalCtx(String name, PluginContext ctx, Object... args) {
+            FunctionDef fn = functions.get(name);
+            if (fn == null) return null;
+            if (fn.params.size() == args.length) {
+                return fn.execute(this, args);
+            }
+            Object[] withCtx = new Object[args.length + 1];
+            withCtx[0] = ctx;
+            System.arraycopy(args, 0, withCtx, 1, args.length);
+            return fn.execute(this, withCtx);
+        }
+
         void reportRuntimeError(String fnName, Throwable t) {
             if (!reportedErrors.add(fnName)) return;
             String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
@@ -195,17 +236,21 @@ public class ScriptInterpreter {
         final String name;
         final List<String> params;
         final List<Stmt> stmts;
+        final Map<String, Integer> localSlotMap = new HashMap<>();
 
         FunctionDef(String name, List<String> params, String body) {
             this.name = name;
             this.params = params;
+            for (int i = 0; i < params.size(); i++) {
+                localSlotMap.put(params.get(i), i);
+            }
             this.stmts = parseBlock(body);
         }
 
         public Object execute(Environment parentEnv, Object[] argValues) {
-            Scope scope = new Scope(parentEnv.globals);
+            Scope scope = new Scope(parentEnv.globals, false, localSlotMap);
             for (int i = 0; i < params.size() && i < argValues.length; i++) {
-                scope.setLocal(params.get(i), argValues[i]);
+                scope.setLocalSlot(i, argValues[i]);
             }
             try {
                 return executeStmts(stmts, scope, parentEnv);
@@ -222,39 +267,90 @@ public class ScriptInterpreter {
 
     public static class Scope {
         private final Map<String, Object> globals;
-        private final Map<String, Object> locals = new HashMap<>();
+        private final Map<String, Integer> slotMap;
+        private Object[] slots;
+        private boolean[] slotAssigned;
         private final boolean isGlobal;
 
         public Scope(Map<String, Object> globals) {
-            this(globals, false);
+            this(globals, false, new HashMap<String, Integer>());
         }
 
         public Scope(Map<String, Object> globals, boolean isGlobal) {
+            this(globals, isGlobal, isGlobal ? null : new HashMap<String, Integer>());
+        }
+
+        public Scope(Map<String, Object> globals, boolean isGlobal, Map<String, Integer> slotMap) {
             this.globals = globals;
             this.isGlobal = isGlobal;
+            this.slotMap = slotMap;
+            if (!isGlobal && slotMap != null) {
+                int cap = Math.max(8, slotMap.size());
+                this.slots = new Object[cap];
+                this.slotAssigned = new boolean[cap];
+            }
+        }
+
+        private int ensureSlot(String name) {
+            Integer idx = slotMap.get(name);
+            if (idx == null) {
+                idx = slotMap.size();
+                slotMap.put(name, idx);
+            }
+            if (idx >= slots.length) {
+                int newCap = Math.max(idx + 1, slots.length * 2);
+                slots = Arrays.copyOf(slots, newCap);
+                slotAssigned = Arrays.copyOf(slotAssigned, newCap);
+            }
+            return idx;
+        }
+
+        public void setLocalSlot(int idx, Object value) {
+            if (idx >= slots.length) {
+                int newCap = Math.max(idx + 1, slots.length * 2);
+                slots = Arrays.copyOf(slots, newCap);
+                slotAssigned = Arrays.copyOf(slotAssigned, newCap);
+            }
+            slots[idx] = value;
+            slotAssigned[idx] = true;
+        }
+
+        private boolean hasAssignedLocal(String name) {
+            if (isGlobal || slotMap == null) return false;
+            Integer idx = slotMap.get(name);
+            return idx != null && idx < slotAssigned.length && slotAssigned[idx];
         }
 
         public void set(String name, Object value) {
             if (isGlobal) {
                 globals.put(name, value);
-            } else if (globals.containsKey(name) && !locals.containsKey(name)) {
+            } else if (globals.containsKey(name) && !hasAssignedLocal(name)) {
                 globals.put(name, value);
             } else {
-                locals.put(name, value);
+                setLocalSlot(ensureSlot(name), value);
             }
         }
 
         public void setLocal(String name, Object value) {
-            locals.put(name, value);
+            if (isGlobal) {
+                globals.put(name, value);
+            } else {
+                setLocalSlot(ensureSlot(name), value);
+            }
         }
 
         public Object get(String name) {
-            if (locals.containsKey(name)) return locals.get(name);
+            if (!isGlobal && slotMap != null) {
+                Integer idx = slotMap.get(name);
+                if (idx != null && idx < slotAssigned.length && slotAssigned[idx]) {
+                    return slots[idx];
+                }
+            }
             return globals.get(name);
         }
 
         public boolean contains(String name) {
-            return locals.containsKey(name) || globals.containsKey(name);
+            return hasAssignedLocal(name) || globals.containsKey(name);
         }
     }
 
@@ -914,9 +1010,14 @@ public class ScriptInterpreter {
         }
         int divIdx = findTopLevelOp(expr, "/");
         if (divIdx != -1) {
-            double a = toDouble(evalExpression(expr.substring(0, divIdx), scope, env));
-            double b = toDouble(evalExpression(expr.substring(divIdx + 1), scope, env));
-            return b != 0 ? a / b : 0;
+            Object a = evalExpression(expr.substring(0, divIdx), scope, env);
+            Object b = evalExpression(expr.substring(divIdx + 1), scope, env);
+            if (isIntegral(a) && isIntegral(b)) {
+                long lb = ((Number) b).longValue();
+                return lb != 0 ? toIntegralResult(a, b, ((Number) a).longValue() / lb) : 0;
+            }
+            double db = toDouble(b);
+            return db != 0 ? toDouble(a) / db : 0;
         }
         int modIdx = findTopLevelOp(expr, "%");
         if (modIdx != -1) {
@@ -1598,10 +1699,99 @@ public class ScriptInterpreter {
                 pg.drawOverlayPanel(safeToString(args.get(0)), (int) toDouble(args.get(1)), safeToString(args.get(2)), (List<?>) args.get(3));
                 return null;
             }
+            if ("drawMinimapDot".equals(methodName) && args.size() == 3) {
+                pg.drawMinimapDot((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)));
+                return null;
+            }
+            if ("drawLine".equals(methodName) && args.size() == 5) {
+                pg.drawLine((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), (int) toDouble(args.get(4)));
+                return null;
+            }
+            if ("drawWorldLine".equals(methodName) && args.size() == 6) {
+                pg.drawWorldLine((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), (int) toDouble(args.get(4)), (int) toDouble(args.get(5)));
+                return null;
+            }
+            if ("drawItemSprite".equals(methodName)) {
+                if (args.size() == 3) {
+                    pg.drawItemSprite((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)));
+                    return null;
+                }
+                if (args.size() == 4) {
+                    pg.drawItemSprite((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)));
+                    return null;
+                }
+            }
+            if ("drawNpcHull".equals(methodName) && args.size() == 2 && (args.get(0) == null || args.get(0) instanceof PluginContext.NpcWrapper)) {
+                pg.drawNpcHull((PluginContext.NpcWrapper) args.get(0), (int) toDouble(args.get(1)));
+                return null;
+            }
+            if ("drawObjectOutline".equals(methodName) && args.size() == 2 && (args.get(0) == null || args.get(0) instanceof PluginContext.SceneObjectWrapper)) {
+                pg.drawObjectOutline((PluginContext.SceneObjectWrapper) args.get(0), (int) toDouble(args.get(1)));
+                return null;
+            }
+            if ("registerOverlayButton".equals(methodName) && args.size() == 5) {
+                pg.registerOverlayButton(safeToString(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)), (int) toDouble(args.get(4)));
+                return null;
+            }
+        }
+        if (target instanceof PluginContext) {
+            PluginContext pc = (PluginContext) target;
+            if (args.isEmpty()) {
+                if ("isLoggedIn".equals(methodName)) return pc.isLoggedIn();
+                if ("getPlayerX".equals(methodName)) return pc.getPlayerX();
+                if ("getPlayerY".equals(methodName)) return pc.getPlayerY();
+                if ("getPlane".equals(methodName)) return pc.getPlane();
+                if ("getPlayerAnim".equals(methodName)) return pc.getPlayerAnim();
+                if ("getChatboxText".equals(methodName)) return pc.getChatboxText();
+                if ("isPlayerIdle".equals(methodName)) return pc.isPlayerIdle();
+                if ("isPlayerMoving".equals(methodName)) return pc.isPlayerMoving();
+                if ("isPlayerInCombat".equals(methodName)) return pc.isPlayerInCombat();
+                if ("getPlayerHp".equals(methodName)) return pc.getPlayerHp();
+                if ("getPlayerMaxHp".equals(methodName)) return pc.getPlayerMaxHp();
+                if ("getPlayerHpPercent".equals(methodName)) return pc.getPlayerHpPercent();
+                if ("getEnergy".equals(methodName)) return pc.getEnergy();
+                if ("getInventoryCount".equals(methodName)) return pc.getInventoryCount();
+                if ("getEmptySlots".equals(methodName)) return pc.getEmptySlots();
+                if ("isInventoryFull".equals(methodName)) return pc.isInventoryFull();
+            } else if (args.size() == 1) {
+                if ("getVarp".equals(methodName)) return pc.getVarp((int) toDouble(args.get(0)));
+                if ("getSkillLevel".equals(methodName)) return pc.getSkillLevel((int) toDouble(args.get(0)));
+                if ("getSkillXp".equals(methodName)) return pc.getSkillXp((int) toDouble(args.get(0)));
+                if ("getInventoryItemCount".equals(methodName)) {
+                    Object a0 = args.get(0);
+                    return (a0 instanceof String) ? pc.getInventoryItemCount((String) a0) : pc.getInventoryItemCount((int) toDouble(a0));
+                }
+            } else if (args.size() == 2) {
+                if ("distanceTo".equals(methodName)) return pc.distanceTo((int) toDouble(args.get(0)), (int) toDouble(args.get(1)));
+                if ("isWalkBlocked".equals(methodName)) return pc.isWalkBlocked((int) toDouble(args.get(0)), (int) toDouble(args.get(1)));
+                if ("isProjectileBlocked".equals(methodName)) return pc.isProjectileBlocked((int) toDouble(args.get(0)), (int) toDouble(args.get(1)));
+                if ("emitEvent".equals(methodName)) {
+                    pc.emitEvent(safeToString(args.get(0)), args.get(1));
+                    return null;
+                }
+            } else if (args.size() == 4 && "hasProjectileLineOfSight".equals(methodName)) {
+                return pc.hasProjectileLineOfSight((int) toDouble(args.get(0)), (int) toDouble(args.get(1)), (int) toDouble(args.get(2)), (int) toDouble(args.get(3)));
+            }
         }
         boolean isStaticClass = target instanceof Class<?>;
         Class<?> clazz = isStaticClass ? (Class<?>) target : target.getClass();
         Object invokeTarget = isStaticClass ? null : target;
+
+        String arityKey = clazz.getName() + "#" + methodName + "#" + args.size() + "#" + isStaticClass;
+        Method cached = METHOD_BY_ARITY_CACHE.get(arityKey);
+        if (cached != null) {
+            try {
+                Class<?>[] pTypes = cached.getParameterTypes();
+                Object[] convertedArgs = new Object[args.size()];
+                for (int i = 0; i < args.size(); i++) {
+                    convertedArgs[i] = convertArg(args.get(i), pTypes[i]);
+                }
+                Object res = cached.invoke(invokeTarget, convertedArgs);
+                return cached.getReturnType() == void.class ? null : DesktopHooks.boxReflectValue(res, cached.getReturnType());
+            } catch (Throwable ignored) {
+                // Fall through to full overload scan if another overload matches these arg types.
+            }
+        }
 
         List<Method> candidates = getCachedMethods(clazz, methodName);
         Throwable lastErr = null;
@@ -1618,6 +1808,9 @@ public class ScriptInterpreter {
                     }
                     m.setAccessible(true);
                     Object res = m.invoke(invokeTarget, convertedArgs);
+                    if (METHOD_BY_ARITY_CACHE.size() < MAX_ARITY_CACHE_SIZE) {
+                        METHOD_BY_ARITY_CACHE.put(arityKey, m);
+                    }
                     return m.getReturnType() == void.class ? null : DesktopHooks.boxReflectValue(res, m.getReturnType());
                 } catch (Throwable t) {
                     lastErr = t;
@@ -1640,9 +1833,25 @@ public class ScriptInterpreter {
                     }
                     Class<?> varCompType = pTypes[fixedCount].getComponentType();
                     int varCount = args.size() - fixedCount;
-                    Object varArray = java.lang.reflect.Array.newInstance(varCompType, varCount);
-                    for (int i = 0; i < varCount; i++) {
-                        java.lang.reflect.Array.set(varArray, i, convertArg(args.get(fixedCount + i), varCompType));
+                    Object varArray;
+                    if (varCount == 1 && args.get(fixedCount) instanceof List<?>) {
+                        List<?> listArg = (List<?>) args.get(fixedCount);
+                        varArray = java.lang.reflect.Array.newInstance(varCompType, listArg.size());
+                        for (int i = 0; i < listArg.size(); i++) {
+                            java.lang.reflect.Array.set(varArray, i, convertArg(listArg.get(i), varCompType));
+                        }
+                    } else if (varCount == 1 && args.get(fixedCount) != null && args.get(fixedCount).getClass().isArray()) {
+                        Object rawArr = args.get(fixedCount);
+                        int arrLen = java.lang.reflect.Array.getLength(rawArr);
+                        varArray = java.lang.reflect.Array.newInstance(varCompType, arrLen);
+                        for (int i = 0; i < arrLen; i++) {
+                            java.lang.reflect.Array.set(varArray, i, convertArg(java.lang.reflect.Array.get(rawArr, i), varCompType));
+                        }
+                    } else {
+                        varArray = java.lang.reflect.Array.newInstance(varCompType, varCount);
+                        for (int i = 0; i < varCount; i++) {
+                            java.lang.reflect.Array.set(varArray, i, convertArg(args.get(fixedCount + i), varCompType));
+                        }
                     }
                     convertedArgs[fixedCount] = varArray;
                     m.setAccessible(true);
@@ -1653,7 +1862,8 @@ public class ScriptInterpreter {
             }
         }
 
-        System.err.println("Method not found or error invoking: " + clazz.getSimpleName() + "." + methodName + " with " + args.size() + " args"
+        String exprHint = (lastEvalExpr != null && !lastEvalExpr.isEmpty()) ? " [" + lastEvalExpr + "|" + lastPhase + "]" : "";
+        System.err.println("Method not found or error invoking: " + clazz.getSimpleName() + "." + methodName + " with " + args.size() + " args" + exprHint
                 + (lastErr != null ? " (" + lastErr + (lastErr.getCause() != null ? " -> " + lastErr.getCause() : "") + ")" : ""));
         return null;
     }
@@ -1874,14 +2084,23 @@ public class ScriptInterpreter {
         @Override
         public void onPreMenuRender(List<MenuEntry> entries) {
             if (env.hasFunction("onPreMenuRender")) {
-                env.invoke("onPreMenuRender", ctx, entries);
+                env.invokeWithOptionalCtx("onPreMenuRender", ctx, entries);
             }
+        }
+
+        @Override
+        public boolean onMenuAction(MenuEntry entry) {
+            if (env.hasFunction("onMenuAction")) {
+                Object res = env.invokeWithOptionalCtx("onMenuAction", ctx, entry);
+                return res == null || isTruthy(res);
+            }
+            return true;
         }
 
         @Override
         public void onChatMessage(int type, String sender, String message) {
             if (env.hasFunction("onChatMessage")) {
-                env.invoke("onChatMessage", ctx, type, sender, message);
+                env.invokeWithOptionalCtx("onChatMessage", ctx, type, sender, message);
             }
         }
 
@@ -1889,6 +2108,175 @@ public class ScriptInterpreter {
         public void onXpGained(int skillId, int deltaXp) {
             if (env.hasFunction("onXpGained")) {
                 env.invoke("onXpGained", ctx, skillId, deltaXp);
+            }
+        }
+
+        @Override
+        public void onSkillUpdate(int skillId, int experience, int level) {
+            if (env.hasFunction("onSkillUpdate")) {
+                env.invoke("onSkillUpdate", ctx, skillId, experience, level);
+            }
+        }
+
+        @Override
+        public void onVarpChanged(int varpId, int oldValue, int newValue) {
+            if (env.hasFunction("onVarpChanged")) {
+                env.invoke("onVarpChanged", ctx, varpId, oldValue, newValue);
+            }
+        }
+
+        @Override
+        public void onServerTick() {
+            if (env.hasFunction("onServerTick")) {
+                env.invoke("onServerTick", ctx);
+            }
+        }
+
+        @Override
+        public void onInventoryChanged(int slot, int oldId, int oldAmount, int newId, int newAmount) {
+            if (env.hasFunction("onInventoryChanged")) {
+                env.invoke("onInventoryChanged", ctx, slot, oldId, oldAmount, newId, newAmount);
+            }
+        }
+
+        @Override
+        public void onInterfaceOpened(int interfaceId) {
+            if (env.hasFunction("onInterfaceOpened")) {
+                env.invoke("onInterfaceOpened", ctx, interfaceId);
+            }
+        }
+
+        @Override
+        public void onInterfaceClosed(int interfaceId) {
+            if (env.hasFunction("onInterfaceClosed")) {
+                env.invoke("onInterfaceClosed", ctx, interfaceId);
+            }
+        }
+
+        @Override
+        public void onCustomEvent(String topic, Object payload) {
+            if (env.hasFunction("onCustomEvent")) {
+                env.invoke("onCustomEvent", ctx, topic, payload);
+            }
+        }
+
+        @Override
+        public void onNpcSpawned(PluginContext.NpcWrapper npc) {
+            if (env.hasFunction("onNpcSpawned")) {
+                env.invoke("onNpcSpawned", ctx, npc);
+            }
+        }
+
+        @Override
+        public void onNpcDespawned(int npcIndex, int npcId) {
+            if (env.hasFunction("onNpcDespawned")) {
+                env.invoke("onNpcDespawned", ctx, npcIndex, npcId);
+            }
+        }
+
+        @Override
+        public void onObjectSpawned(int objectId, int worldX, int worldY, int plane, int type) {
+            if (env.hasFunction("onObjectSpawned")) {
+                env.invoke("onObjectSpawned", ctx, objectId, worldX, worldY, plane, type);
+            }
+        }
+
+        @Override
+        public void onHitsplat(boolean isNpc, int entityIndex, int damage, int hitType, int currentHp, int maxHp) {
+            if (env.hasFunction("onHitsplat")) {
+                env.invoke("onHitsplat", ctx, isNpc, entityIndex, damage, hitType, currentHp, maxHp);
+            }
+        }
+
+        @Override
+        public void onProjectileMoved(int projectileId, int startWorldX, int startWorldY, int targetWorldX, int targetWorldY, int targetIndex) {
+            if (env.hasFunction("onProjectileMoved")) {
+                env.invoke("onProjectileMoved", ctx, projectileId, startWorldX, startWorldY, targetWorldX, targetWorldY, targetIndex);
+            }
+        }
+
+        @Override
+        public void onPlayerSpawned(PluginContext.PlayerWrapper player) {
+            if (env.hasFunction("onPlayerSpawned")) {
+                env.invoke("onPlayerSpawned", ctx, player);
+            }
+        }
+
+        @Override
+        public boolean onOverlayButtonClicked(String buttonId) {
+            if (env.hasFunction("onOverlayButtonClicked")) {
+                return isTruthy(env.invoke("onOverlayButtonClicked", ctx, buttonId));
+            }
+            return false;
+        }
+
+        @Override
+        public void onObjectDespawned(int worldX, int worldY, int plane, int type) {
+            if (env.hasFunction("onObjectDespawned")) {
+                env.invoke("onObjectDespawned", ctx, worldX, worldY, plane, type);
+            }
+        }
+
+        @Override
+        public void onGroundItemDespawned(int itemId, int worldX, int worldY, int plane) {
+            if (env.hasFunction("onGroundItemDespawned")) {
+                env.invoke("onGroundItemDespawned", ctx, itemId, worldX, worldY, plane);
+            }
+        }
+
+        @Override
+        public void onPlayerDespawned(int playerIndex) {
+            if (env.hasFunction("onPlayerDespawned")) {
+                env.invoke("onPlayerDespawned", ctx, playerIndex);
+            }
+        }
+
+        @Override
+        public void onTabChanged(int oldTab, int newTab) {
+            if (env.hasFunction("onTabChanged")) {
+                env.invoke("onTabChanged", ctx, oldTab, newTab);
+            }
+        }
+
+        @Override
+        public void onOverheadText(boolean isNpc, int entityIndex, String text) {
+            if (env.hasFunction("onOverheadText")) {
+                env.invoke("onOverheadText", ctx, isNpc, entityIndex, text);
+            }
+        }
+
+        @Override
+        public void onEquipmentChanged(int slot, int oldId, int oldAmount, int newId, int newAmount) {
+            if (env.hasFunction("onEquipmentChanged")) {
+                env.invoke("onEquipmentChanged", ctx, slot, oldId, oldAmount, newId, newAmount);
+            }
+        }
+
+        @Override
+        public void onSoundEffect(int soundId, int type, int delay) {
+            if (env.hasFunction("onSoundEffect")) {
+                env.invoke("onSoundEffect", ctx, soundId, type, delay);
+            }
+        }
+
+        @Override
+        public void onKeyPressed(int keyCode) {
+            if (env.hasFunction("onKeyPressed")) {
+                env.invoke("onKeyPressed", ctx, keyCode);
+            }
+        }
+
+        @Override
+        public void onKeyReleased(int keyCode) {
+            if (env.hasFunction("onKeyReleased")) {
+                env.invoke("onKeyReleased", ctx, keyCode);
+            }
+        }
+
+        @Override
+        public void onRegionChanged(int regionX, int regionY) {
+            if (env.hasFunction("onRegionChanged")) {
+                env.invoke("onRegionChanged", ctx, regionX, regionY);
             }
         }
 
@@ -1902,7 +2290,7 @@ public class ScriptInterpreter {
         @Override
         public void onGroundItemSpawned(PluginContext.GroundItemWrapper item) {
             if (env.hasFunction("onGroundItemSpawned")) {
-                env.invoke("onGroundItemSpawned", ctx, item);
+                env.invokeWithOptionalCtx("onGroundItemSpawned", ctx, item);
             }
         }
 
@@ -1990,8 +2378,14 @@ public class ScriptInterpreter {
         @Override
         public boolean onCommand(String command, String[] args) {
             if (env.hasFunction("onCommand")) {
-                String joined = (args != null && args.length > 0) ? String.join(" ", args) : "";
-                Object res = env.invoke("onCommand", command, joined);
+                FunctionDef fn = env.functions.get("onCommand");
+                Object res;
+                if (fn != null && fn.params.size() >= 3) {
+                    res = fn.execute(env, new Object[] { ctx, command, args != null ? args : new String[0] });
+                } else {
+                    String joined = (args != null && args.length > 0) ? String.join(" ", args) : "";
+                    res = env.invoke("onCommand", command, joined);
+                }
                 return Boolean.TRUE.equals(res);
             }
             return false;
@@ -2094,6 +2488,175 @@ public class ScriptInterpreter {
         }
 
         @Override
+        public void onSkillUpdate(int skillId, int experience, int level) {
+            if (env.hasFunction("onSkillUpdate")) {
+                env.invoke("onSkillUpdate", ctx, skillId, experience, level);
+            }
+        }
+
+        @Override
+        public void onVarpChanged(int varpId, int oldValue, int newValue) {
+            if (env.hasFunction("onVarpChanged")) {
+                env.invoke("onVarpChanged", ctx, varpId, oldValue, newValue);
+            }
+        }
+
+        @Override
+        public void onServerTick() {
+            if (env.hasFunction("onServerTick")) {
+                env.invoke("onServerTick", ctx);
+            }
+        }
+
+        @Override
+        public void onInventoryChanged(int slot, int oldId, int oldAmount, int newId, int newAmount) {
+            if (env.hasFunction("onInventoryChanged")) {
+                env.invoke("onInventoryChanged", ctx, slot, oldId, oldAmount, newId, newAmount);
+            }
+        }
+
+        @Override
+        public void onInterfaceOpened(int interfaceId) {
+            if (env.hasFunction("onInterfaceOpened")) {
+                env.invoke("onInterfaceOpened", ctx, interfaceId);
+            }
+        }
+
+        @Override
+        public void onInterfaceClosed(int interfaceId) {
+            if (env.hasFunction("onInterfaceClosed")) {
+                env.invoke("onInterfaceClosed", ctx, interfaceId);
+            }
+        }
+
+        @Override
+        public void onCustomEvent(String topic, Object payload) {
+            if (env.hasFunction("onCustomEvent")) {
+                env.invoke("onCustomEvent", ctx, topic, payload);
+            }
+        }
+
+        @Override
+        public void onNpcSpawned(PluginContext.NpcWrapper npc) {
+            if (env.hasFunction("onNpcSpawned")) {
+                env.invoke("onNpcSpawned", ctx, npc);
+            }
+        }
+
+        @Override
+        public void onNpcDespawned(int npcIndex, int npcId) {
+            if (env.hasFunction("onNpcDespawned")) {
+                env.invoke("onNpcDespawned", ctx, npcIndex, npcId);
+            }
+        }
+
+        @Override
+        public void onObjectSpawned(int objectId, int worldX, int worldY, int plane, int type) {
+            if (env.hasFunction("onObjectSpawned")) {
+                env.invoke("onObjectSpawned", ctx, objectId, worldX, worldY, plane, type);
+            }
+        }
+
+        @Override
+        public void onHitsplat(boolean isNpc, int entityIndex, int damage, int hitType, int currentHp, int maxHp) {
+            if (env.hasFunction("onHitsplat")) {
+                env.invoke("onHitsplat", ctx, isNpc, entityIndex, damage, hitType, currentHp, maxHp);
+            }
+        }
+
+        @Override
+        public void onProjectileMoved(int projectileId, int startWorldX, int startWorldY, int targetWorldX, int targetWorldY, int targetIndex) {
+            if (env.hasFunction("onProjectileMoved")) {
+                env.invoke("onProjectileMoved", ctx, projectileId, startWorldX, startWorldY, targetWorldX, targetWorldY, targetIndex);
+            }
+        }
+
+        @Override
+        public void onPlayerSpawned(PluginContext.PlayerWrapper player) {
+            if (env.hasFunction("onPlayerSpawned")) {
+                env.invoke("onPlayerSpawned", ctx, player);
+            }
+        }
+
+        @Override
+        public boolean onOverlayButtonClicked(String buttonId) {
+            if (env.hasFunction("onOverlayButtonClicked")) {
+                return isTruthy(env.invoke("onOverlayButtonClicked", ctx, buttonId));
+            }
+            return false;
+        }
+
+        @Override
+        public void onObjectDespawned(int worldX, int worldY, int plane, int type) {
+            if (env.hasFunction("onObjectDespawned")) {
+                env.invoke("onObjectDespawned", ctx, worldX, worldY, plane, type);
+            }
+        }
+
+        @Override
+        public void onGroundItemDespawned(int itemId, int worldX, int worldY, int plane) {
+            if (env.hasFunction("onGroundItemDespawned")) {
+                env.invoke("onGroundItemDespawned", ctx, itemId, worldX, worldY, plane);
+            }
+        }
+
+        @Override
+        public void onPlayerDespawned(int playerIndex) {
+            if (env.hasFunction("onPlayerDespawned")) {
+                env.invoke("onPlayerDespawned", ctx, playerIndex);
+            }
+        }
+
+        @Override
+        public void onTabChanged(int oldTab, int newTab) {
+            if (env.hasFunction("onTabChanged")) {
+                env.invoke("onTabChanged", ctx, oldTab, newTab);
+            }
+        }
+
+        @Override
+        public void onOverheadText(boolean isNpc, int entityIndex, String text) {
+            if (env.hasFunction("onOverheadText")) {
+                env.invoke("onOverheadText", ctx, isNpc, entityIndex, text);
+            }
+        }
+
+        @Override
+        public void onEquipmentChanged(int slot, int oldId, int oldAmount, int newId, int newAmount) {
+            if (env.hasFunction("onEquipmentChanged")) {
+                env.invoke("onEquipmentChanged", ctx, slot, oldId, oldAmount, newId, newAmount);
+            }
+        }
+
+        @Override
+        public void onSoundEffect(int soundId, int type, int delay) {
+            if (env.hasFunction("onSoundEffect")) {
+                env.invoke("onSoundEffect", ctx, soundId, type, delay);
+            }
+        }
+
+        @Override
+        public void onKeyPressed(int keyCode) {
+            if (env.hasFunction("onKeyPressed")) {
+                env.invoke("onKeyPressed", ctx, keyCode);
+            }
+        }
+
+        @Override
+        public void onKeyReleased(int keyCode) {
+            if (env.hasFunction("onKeyReleased")) {
+                env.invoke("onKeyReleased", ctx, keyCode);
+            }
+        }
+
+        @Override
+        public void onRegionChanged(int regionX, int regionY) {
+            if (env.hasFunction("onRegionChanged")) {
+                env.invoke("onRegionChanged", ctx, regionX, regionY);
+            }
+        }
+
+        @Override
         public void onAnimationChanged(int animId) {
             if (env.hasFunction("onAnimationChanged")) {
                 env.invoke("onAnimationChanged", ctx, animId);
@@ -2103,7 +2666,7 @@ public class ScriptInterpreter {
         @Override
         public void onGroundItemSpawned(PluginContext.GroundItemWrapper item) {
             if (env.hasFunction("onGroundItemSpawned")) {
-                env.invoke("onGroundItemSpawned", ctx, item);
+                env.invokeWithOptionalCtx("onGroundItemSpawned", ctx, item);
             }
         }
 
@@ -2134,5 +2697,80 @@ public class ScriptInterpreter {
                 env.invoke("onRenderOverlay", ctx, g);
             }
         }
+    }
+
+    /**
+     * Lightweight static validator for script/plugin source files.
+     * Checks calls on {@code ctx.} and {@code g.} against known {@link PluginContext}
+     * and {@link PluginGraphics} methods, returning line-numbered warnings.
+     */
+    public static List<String> validateApiCalls(String source) {
+        List<String> warnings = new ArrayList<>();
+        if (source == null || source.isEmpty()) return warnings;
+        Set<String> ctxMethods = collectMethodNames(PluginContext.class);
+        Set<String> gfxMethods = collectMethodNames(PluginGraphics.class);
+        String[] lines = source.split("\\r?\\n");
+        boolean inBlockComment = false;
+        for (int li = 0; li < lines.length; li++) {
+            String line = lines[li];
+            int len = line.length();
+            boolean inStr = false;
+            for (int i = 0; i < len; i++) {
+                char c = line.charAt(i);
+                if (inBlockComment) {
+                    if (c == '*' && i + 1 < len && line.charAt(i + 1) == '/') {
+                        inBlockComment = false;
+                        i++;
+                    }
+                    continue;
+                }
+                if (inStr) {
+                    if (c == '\\') { i++; continue; }
+                    if (c == '"') inStr = false;
+                    continue;
+                }
+                if (c == '"') { inStr = true; continue; }
+                if (c == '/' && i + 1 < len && line.charAt(i + 1) == '/') break;
+                if (c == '/' && i + 1 < len && line.charAt(i + 1) == '*') { inBlockComment = true; i++; continue; }
+                if (c == '.' && i >= 1) {
+                    String receiver = null;
+                    if (i >= 3 && line.startsWith("ctx", i - 3) && (i == 3 || !isIdentChar(line.charAt(i - 4)))) {
+                        receiver = "ctx";
+                    } else if (i >= 1 && line.charAt(i - 1) == 'g' && (i == 1 || !isIdentChar(line.charAt(i - 2)))) {
+                        receiver = "g";
+                    }
+                    if (receiver != null) {
+                        int j = i + 1;
+                        while (j < len && isIdentChar(line.charAt(j))) j++;
+                        if (j > i + 1) {
+                            String name = line.substring(i + 1, j);
+                            int k = j;
+                            while (k < len && Character.isWhitespace(line.charAt(k))) k++;
+                            if (k < len && line.charAt(k) == '(') {
+                                Set<String> known = "ctx".equals(receiver) ? ctxMethods : gfxMethods;
+                                if (!known.isEmpty() && !known.contains(name)) {
+                                    warnings.add("Line " + (li + 1) + ": unknown method " + receiver + "." + name + "(...)");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return warnings;
+    }
+
+    private static boolean isIdentChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
+    }
+
+    private static Set<String> collectMethodNames(Class<?> clazz) {
+        Set<String> names = new HashSet<>();
+        try {
+            for (Method m : clazz.getMethods()) {
+                names.add(m.getName());
+            }
+        } catch (Throwable ignored) {}
+        return names;
     }
 }

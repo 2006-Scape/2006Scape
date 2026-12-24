@@ -136,6 +136,31 @@ public class PluginContext {
         return pm != null && pm.setPluginConfigByName(pluginName, key, value);
     }
 
+    public String getPluginData(String namespace, String key, String defaultValue) {
+        PluginManager pm = PluginManager.get();
+        return pm != null ? pm.getPluginData(namespace, key, defaultValue) : defaultValue;
+    }
+
+    public void setPluginData(String namespace, String key, String value) {
+        PluginManager pm = PluginManager.get();
+        if (pm != null) {
+            pm.setPluginData(namespace, key, value);
+        }
+    }
+
+    public void emitEvent(String topic, Object payload) {
+        PluginManager pm = PluginManager.get();
+        if (pm != null) {
+            pm.emitCustomEvent(topic, payload);
+        }
+    }
+
+    public String getChatboxText() {
+        String t1 = getWidgetText(6180);
+        String t2 = getWidgetText(6181);
+        return ((t1 == null ? "" : t1) + " " + (t2 == null ? "" : t2)).trim();
+    }
+
     public int getSkillLevel(int skillId) {
         if (skillId >= 0 && skillId < game.currentExp.length) {
             return game.currentStats[skillId];
@@ -338,6 +363,7 @@ public class PluginContext {
         public final int interactingEntity;
         public final int currentHealth;
         public final int maxHealth;
+        public final int size;
         public final String[] actions;
         public final boolean isAttackingPlayer;
         private final int playerDist;
@@ -355,6 +381,7 @@ public class PluginContext {
             this.interactingEntity = npc.interactingEntity;
             this.currentHealth = npc.currentHealth;
             this.maxHealth = npc.maxHealth;
+            this.size = npc.desc != null ? Math.max(1, npc.desc.aByte68) : 1;
             this.actions = npc.desc != null && npc.desc.actions != null ? npc.desc.actions.clone() : new String[0];
             int dx = worldX - px;
             int dy = worldY - py;
@@ -951,6 +978,42 @@ public class PluginContext {
         return null;
     }
 
+    /**
+     * Non-varargs fast lookup for a single object ID, checking interactive objects first.
+     */
+    public SceneObjectWrapper findObjectById(int id, int radius) {
+        List<SceneObjectWrapper> interactive = getInteractiveObjects(radius);
+        for (SceneObjectWrapper obj : interactive) {
+            if (obj.id == id) return obj;
+        }
+        List<SceneObjectWrapper> all = getSceneObjects(radius);
+        for (SceneObjectWrapper obj : all) {
+            if (obj.id == id) return obj;
+        }
+        return null;
+    }
+
+    /**
+     * Finds the scene object whose name contains {@code name} closest to (worldX, worldY) within maxDelta tiles.
+     */
+    public SceneObjectWrapper findObjectNear(String name, int worldX, int worldY, int maxDelta) {
+        if (name == null || !isLoggedIn()) return null;
+        String needle = name.toLowerCase();
+        List<SceneObjectWrapper> objs = getSceneObjects(18);
+        SceneObjectWrapper best = null;
+        int bestDist = maxDelta + 1;
+        for (SceneObjectWrapper obj : objs) {
+            if (obj == null || obj.name == null) continue;
+            if (!obj.name.toLowerCase().contains(needle)) continue;
+            int d = Math.abs(obj.worldX - worldX) + Math.abs(obj.worldY - worldY);
+            if (d <= maxDelta && d < bestDist) {
+                bestDist = d;
+                best = obj;
+            }
+        }
+        return best;
+    }
+
     // =========================================================================
     // Collision, Line-of-Sight & Reachability API
     // =========================================================================
@@ -980,6 +1043,52 @@ public class PluginContext {
     public boolean isTileWalkable(int worldX, int worldY) {
         int clip = getClipping(worldX, worldY);
         return (clip & 0x1280100) == 0;
+    }
+
+    public boolean isWalkBlocked(int worldX, int worldY) {
+        return !isTileWalkable(worldX, worldY);
+    }
+
+    /**
+     * Checks the RS2 projectile blocking flag (0x20000).
+     * Low fences and bars that block walking often allow ranged/magic projectiles through.
+     */
+    public boolean isProjectileBlocked(int worldX, int worldY) {
+        int clip = getClipping(worldX, worldY);
+        return (clip & 0x20000) != 0;
+    }
+
+    public boolean hasProjectileLineOfSight(int startX, int startY, int endX, int endY) {
+        if (startX == endX && startY == endY) return true;
+        int dx = Math.abs(endX - startX);
+        int dy = Math.abs(endY - startY);
+        int sx = startX < endX ? 1 : -1;
+        int sy = startY < endY ? 1 : -1;
+        int err = dx - dy;
+
+        int curX = startX;
+        int curY = startY;
+        while (curX != endX || curY != endY) {
+            int e2 = 2 * err;
+            int nextX = curX;
+            int nextY = curY;
+            if (e2 > -dy) {
+                err -= dy;
+                nextX += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                nextY += sy;
+            }
+            if (nextX != endX || nextY != endY) {
+                if (isProjectileBlocked(nextX, nextY)) {
+                    return false;
+                }
+            }
+            curX = nextX;
+            curY = nextY;
+        }
+        return true;
     }
 
     public boolean canStep(int fromX, int fromY, int toX, int toY) {
@@ -1275,6 +1384,51 @@ public class PluginContext {
         return count;
     }
 
+    public int getInventoryItemCount(String name) {
+        if (name == null || name.isEmpty()) return 0;
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        int count = 0;
+        for (InventoryItemWrapper item : getInventoryItems()) {
+            if (item.name != null && item.name.toLowerCase(java.util.Locale.ROOT).contains(lower)) {
+                count += item.amount;
+            }
+        }
+        return count;
+    }
+
+    public boolean interactNearestNpc(String name, String action) {
+        NpcWrapper npc = findNearestNpc(name);
+        return npc != null && interactNpc(npc, action);
+    }
+
+    public boolean interactNearestObject(String name, String action) {
+        SceneObjectWrapper obj = findNearestObject(name);
+        return obj != null && interactObject(obj, action);
+    }
+
+    public boolean ensureEquipped(String name) {
+        if (name == null || name.isEmpty() || !isLoggedIn()) return false;
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        for (InventoryItemWrapper eq : getEquipment()) {
+            if (eq != null && eq.name != null && eq.name.toLowerCase(java.util.Locale.ROOT).contains(lower)) {
+                return true;
+            }
+        }
+        for (InventoryItemWrapper item : getInventoryItems()) {
+            if (item != null && item.name != null && item.name.toLowerCase(java.util.Locale.ROOT).contains(lower)) {
+                if (item.actions != null) {
+                    for (String a : item.actions) {
+                        if ("Wear".equalsIgnoreCase(a) || "Wield".equalsIgnoreCase(a) || "Equip".equalsIgnoreCase(a)) {
+                            return interactInventoryItem(item.slot, a);
+                        }
+                    }
+                }
+                return interactInventoryItem(item.slot, "Wear");
+            }
+        }
+        return false;
+    }
+
     // =========================================================================
     // Actions & Interaction Dispatch
     // =========================================================================
@@ -1404,6 +1558,51 @@ public class PluginContext {
 
     public boolean buryInventoryItem(int slot) {
         return interactInventoryItem(slot, "Bury");
+    }
+
+    public int getInventorySlotByName(String needle) {
+        if (needle == null || needle.isEmpty() || !isLoggedIn()) return -1;
+        String lower = needle.toLowerCase();
+        List<InventoryItemWrapper> items = getInventoryItems();
+        for (int i = 0; i < items.size(); i++) {
+            InventoryItemWrapper item = items.get(i);
+            if (item != null && item.name != null && item.name.toLowerCase().contains(lower)) {
+                return item.slot;
+            }
+        }
+        return -1;
+    }
+
+    public boolean eatFood() {
+        if (!isLoggedIn()) return false;
+        List<InventoryItemWrapper> items = getInventoryItems();
+        for (int i = 0; i < items.size(); i++) {
+            InventoryItemWrapper item = items.get(i);
+            if (item == null || item.actions == null) continue;
+            for (int a = 0; a < item.actions.length; a++) {
+                if (item.actions[a] != null && "Eat".equalsIgnoreCase(item.actions[a])) {
+                    return interactInventoryItem(item.slot, "Eat");
+                }
+            }
+        }
+        return false;
+    }
+
+    public boolean walkToAndInteractObject(String name, String action, int worldX, int worldY) {
+        if (name == null || action == null || !isLoggedIn()) return false;
+        SceneObjectWrapper obj = findObjectNear(name, worldX, worldY, 2);
+        if (obj != null) {
+            if (obj.getDistance() > 10) {
+                walkToSmart(worldX, worldY);
+                return true;
+            }
+            return interactObject(obj, action);
+        }
+        if (worldX > 0 && worldY > 0) {
+            walkToSmart(worldX, worldY);
+            return true;
+        }
+        return false;
     }
 
     /**

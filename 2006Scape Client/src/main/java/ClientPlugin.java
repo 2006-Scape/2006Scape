@@ -86,6 +86,79 @@ public abstract class ClientPlugin {
     public void onXpGained(int skillId, int deltaXp) {
     }
 
+    public void onSkillUpdate(int skillId, int experience, int level) {
+    }
+
+    public void onVarpChanged(int varpId, int oldValue, int newValue) {
+    }
+
+    public void onServerTick() {
+    }
+
+    public void onInventoryChanged(int slot, int oldId, int oldAmount, int newId, int newAmount) {
+    }
+
+    public void onInterfaceOpened(int interfaceId) {
+    }
+
+    public void onInterfaceClosed(int interfaceId) {
+    }
+
+    public void onCustomEvent(String topic, Object payload) {
+    }
+
+    public void onNpcSpawned(PluginContext.NpcWrapper npc) {
+    }
+
+    public void onNpcDespawned(int npcIndex, int npcId) {
+    }
+
+    public void onObjectSpawned(int objectId, int worldX, int worldY, int plane, int type) {
+    }
+
+    public void onHitsplat(boolean isNpc, int entityIndex, int damage, int hitType, int currentHp, int maxHp) {
+    }
+
+    public void onProjectileMoved(int projectileId, int startWorldX, int startWorldY, int targetWorldX, int targetWorldY, int targetIndex) {
+    }
+
+    public void onPlayerSpawned(PluginContext.PlayerWrapper player) {
+    }
+
+    public boolean onOverlayButtonClicked(String buttonId) {
+        return false;
+    }
+
+    public void onObjectDespawned(int worldX, int worldY, int plane, int type) {
+    }
+
+    public void onGroundItemDespawned(int itemId, int worldX, int worldY, int plane) {
+    }
+
+    public void onPlayerDespawned(int playerIndex) {
+    }
+
+    public void onTabChanged(int oldTab, int newTab) {
+    }
+
+    public void onOverheadText(boolean isNpc, int entityIndex, String text) {
+    }
+
+    public void onEquipmentChanged(int slot, int oldId, int oldAmount, int newId, int newAmount) {
+    }
+
+    public void onSoundEffect(int soundId, int type, int delay) {
+    }
+
+    public void onKeyPressed(int keyCode) {
+    }
+
+    public void onKeyReleased(int keyCode) {
+    }
+
+    public void onRegionChanged(int regionX, int regionY) {
+    }
+
     public void onAnimationChanged(int animId) {
     }
 
