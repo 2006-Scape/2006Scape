@@ -18,9 +18,6 @@ public final class ToggleRunButtons extends ButtonClick {
                 player.isRunning2 = false;
                 break;
             case 153:
-                if (player.tutorialProgress == 11) {
-                    player.getDialogueHandler().sendDialogues(3041, 0);
-                }
                 player.getPacketSender().sendConfig(173, 1);
                 player.isRunning = true;
                 player.isRunning2 = true;

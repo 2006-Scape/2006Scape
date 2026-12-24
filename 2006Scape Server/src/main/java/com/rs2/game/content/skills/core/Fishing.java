@@ -5,6 +5,7 @@ import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
 import com.rs2.event.impl.RandomActionEvent;
+import com.rs2.event.impl.SkillActionEvent;
 import com.rs2.game.content.skills.SkillHandler;
 import com.rs2.game.items.DeprecatedItems;
 import com.rs2.game.players.Player;
@@ -98,94 +99,11 @@ public class Fishing extends SkillHandler {
                     return;
                 }
                 c.playerSkilling[Constants.FISHING] = true;
-                if (c.tutorialProgress == 6) { // if tutorial prog = 6
-                    c.startAnimation(c.playerSkillProp[Constants.FISHING][0]);
-                    c.stopPlayerSkill = true;
-                    c.getPacketSender().drawHeadicon(0, 0, 0, 0); // deletes
-                    // headicon
-                    c.getPacketSender().chatbox(6180);
-                    c.getDialogueHandler()
-                            .chatboxText(
-                                    "This should only take a few seconds.",
-                                    "As you gain Fishing experience you'll find that there are many",
-                                    "types of fish and many ways to catch them.",
-                                    "", "Please wait");
-                    c.getPacketSender().chatbox(6179);
-                    CycleEventHandler.getSingleton().addEvent(c, new CycleEvent() {
-                        @Override
-                        public void execute(CycleEventContainer container) {
-
-                            if (c.playerSkillProp[Constants.FISHING][5] > 0) {
-                                if (c.playerLevel[Constants.FISHING] >= c.playerSkillProp[Constants.FISHING][6]) {
-                                    c.playerSkillProp[Constants.FISHING][1] = c.playerSkillProp[Constants.FISHING][Misc
-                                            .random(1) == 0 ? 7 : 5];
-                                }
-                            }
-
-                            if (!c.stopPlayerSkill) {
-                                container.stop();
-                            }
-                            if (!c.playerSkilling[Constants.FISHING]) {
-                                container.stop();
-                            }
-
-                            if (c.playerSkillProp[Constants.FISHING][1] > 0) {
-                                c.startAnimation(c.playerSkillProp[Constants.FISHING][0]);
-                            }
-
-                        }
-
-                        @Override
-                        public void stop() {
-                            resetFishing(c);
-                        }
-                    }, 5);
-                    CycleEventHandler.getSingleton().addEvent(c,
-                            new CycleEvent() {
-
-                                @Override
-                                public void execute(
-                                        CycleEventContainer container) {
-                                    if (c.playerSkillProp[Constants.FISHING][5] > 0) {
-                                        if (c.playerLevel[Constants.FISHING] >= c.playerSkillProp[Constants.FISHING][6]) {
-                                            c.playerSkillProp[Constants.FISHING][1] = c.playerSkillProp[Constants.FISHING][Misc
-                                                    .random(1) == 0 ? 7 : 5];
-                                        }
-                                    }
-                                    if (c.playerSkillProp[Constants.FISHING][2] > 0) {
-                                        c.getPlayerAssistant().addSkillXP(
-                                                c.playerSkillProp[Constants.FISHING][2],
-                                                Constants.FISHING);
-                                    }
-                                    if (c.playerSkillProp[Constants.FISHING][1] > 0) {
-                                        c.getItemAssistant().addItem(c.playerSkillProp[Constants.FISHING][1], 1);
-                                        c.startAnimation(c.playerSkillProp[Constants.FISHING][0]);
-                                        c.getDialogueHandler().sendDialogues(3019, -1);
-                                        container.stop();
-                                    }
-                                    if (!noInventorySpace(c, "fishing")) {
-                                        container.stop();
-                                    }
-                                    if (!c.stopPlayerSkill) {
-                                        container.stop();
-                                    }
-                                    if (!c.playerSkilling[Constants.FISHING]) {
-                                        container.stop();
-                                    }
-                                }
-
-                                @Override
-                                public void stop() {
-                                    resetFishing(c);
-                                }
-                            }, getTimer(c, npcId) + 5 + playerFishingLevel(c));
-                    return;
+                SkillActionEvent fishStart = new SkillActionEvent(Constants.FISHING, SkillActionEvent.Phase.START, c.playerSkillProp[Constants.FISHING][1], "");
+                c.post(fishStart);
+                if (!fishStart.isHandled()) {
+                    c.getPacketSender().sendMessage("" + messages(c));
                 }
-
-                // end of tutorial island fishing
-
-                c.getPacketSender().sendMessage("" + messages(c));
-                // c.getPA().sendSound(379, 100, 1); // fishing
                 c.startAnimation(c.playerSkillProp[Constants.FISHING][0]);
                 c.stopPlayerSkill = true;
                 CycleEventHandler.getSingleton().addEvent(eventId, c,
@@ -278,10 +196,16 @@ public class Fishing extends SkillHandler {
                                 if (c.playerSkillProp[Constants.FISHING][1] > 0 && c.randomEventsEnabled) {
                                     randomEvents(c);
                                 }
+                                boolean stopAfterCatch = false;
                                 if (c.playerSkillProp[Constants.FISHING][1] > 0) {
                                     c.getItemAssistant().deleteItem(c.playerSkillProp[Constants.FISHING][3], c.getItemAssistant().getItemSlot(c.playerSkillProp[Constants.FISHING][3]), 1);
                                     c.getItemAssistant().addItem(c.playerSkillProp[Constants.FISHING][1], 1);
-                                    c.startAnimation(c.playerSkillProp[Constants.FISHING][0]);
+                                    SkillActionEvent fishComplete = new SkillActionEvent(Constants.FISHING, SkillActionEvent.Phase.COMPLETE, c.playerSkillProp[Constants.FISHING][1], "");
+                                    c.post(fishComplete);
+                                    stopAfterCatch = fishComplete.isCancelled();
+                                    if (!stopAfterCatch) {
+                                        c.startAnimation(c.playerSkillProp[Constants.FISHING][0]);
+                                    }
                                 }
                                 if (c.playerSkillProp[Constants.FISHING][5] > 0
                                         && c.playerLevel[Constants.FISHING] >= c.playerSkillProp[Constants.FISHING][6]) {
@@ -292,6 +216,11 @@ public class Fishing extends SkillHandler {
                                     c.getPlayerAssistant().addSkillXP(
                                             c.playerSkillProp[Constants.FISHING][2],
                                             Constants.FISHING);
+                                }
+                                if (stopAfterCatch) {
+                                    resetFishing(c);
+                                    container.stop();
+                                    return;
                                 }
                                 if (c.playerSkillProp[Constants.FISHING][3] > 0) {
                                     if (!c.getItemAssistant().playerHasItem(

@@ -183,4 +183,43 @@ public class ScriptInterpreterTest {
         assertEquals("other", env.invoke("testSwitchAndBracelessIf", 99));
         assertEquals("Coins", env.invoke("testMenuEntryFastPath"));
     }
+
+    @Test
+    public void executesDrawingAndConfigChangeInInterpreter() {
+        String src =
+            "// @name Inline Orb Test\n" +
+            "// @config showIcons|Show Icons|bool|true\n" +
+            "boolean showIcons = true;\n" +
+            "void drawOrb(Object g, int x, int y, int color) {\n" +
+            "    g.fillRect(x, y, 20, 20, 0x151310, 256);\n" +
+            "    g.fillRect(x + 2, y + 2, 16, 16, color, 256);\n" +
+            "    g.drawRect(x, y, 20, 20, 0x5c5347);\n" +
+            "}\n" +
+            "void onConfigChanged(String key, Object value) {\n" +
+            "    if (key == \"showIcons\") {\n" +
+            "        showIcons = value;\n" +
+            "    }\n" +
+            "}\n";
+
+        DrawingArea.initDrawingArea(156, 249, new int[249 * 156]);
+        PluginGraphics g = new PluginGraphics(null);
+        ScriptInterpreter.Environment env = ScriptInterpreter.compile(src);
+        env.invoke("drawOrb", g, 1, 39, 0x9b1818);
+
+        boolean foundLiquid = false;
+        boolean foundFrame = false;
+        for (int px : DrawingArea.pixels) {
+            if (px == 0x9b1818) foundLiquid = true;
+            if (px == 0x5c5347) foundFrame = true;
+        }
+        assertTrue("Expected liquid fill color in DrawingArea.pixels", foundLiquid);
+        assertTrue("Expected frame border color in DrawingArea.pixels", foundFrame);
+
+        ScriptInterpreter.ScriptMetadata meta = ScriptInterpreter.parseMetadata(src);
+        ScriptInterpreter.InterpretedPlugin plugin = new ScriptInterpreter.InterpretedPlugin(meta, env);
+        plugin.onConfigChanged("showIcons", Boolean.FALSE);
+        assertEquals(Boolean.FALSE, env.getVariable("showIcons"));
+        plugin.onConfigChanged("showIcons", Boolean.TRUE);
+        assertEquals(Boolean.TRUE, env.getVariable("showIcons"));
+    }
 }

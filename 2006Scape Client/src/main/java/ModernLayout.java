@@ -37,7 +37,7 @@ public final class ModernLayout {
         if (x >= w - 249 && y <= 168) {
             int localX = x - (w - 249);
             int localY = y;
-            if (isInsideMinimap(localX, localY)) {
+            if (isInsideMinimap(localX, localY) || Game.isMinimapBezelOverlayPixel(localX, localY - 4)) {
                 return TARGET_MINIMAP;
             }
         }
@@ -81,10 +81,10 @@ public final class ModernLayout {
     }
 
     public static boolean isInsideMinimap(int localX, int localY) {
-        // 1. Compass circular area (centered at (16, 16), radius 16)
-        int cDx = localX - 16;
-        int cDy = localY - 16;
-        if (cDx * cDx + cDy * cDy <= 16 * 16) {
+        // 1. Compass circular area (fixed 551..577, 7..40 -> localX 35..61, localY 7..40; centered at (48, 23), radius 17)
+        int cDx = localX - 48;
+        int cDy = localY - 23;
+        if (cDx * cDx + cDy * cDy <= 17 * 17) {
             return true;
         }
 

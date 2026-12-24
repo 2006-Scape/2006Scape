@@ -186,6 +186,11 @@ public final class DialogueFactory {
         return append(new OptionDialogue(option1, action1, option2, action2));
     }
 
+    public DialogueFactory sendOptionWithHeader(String header, String option1, Runnable action1,
+                                                String option2, Runnable action2) {
+        return append(new OptionDialogue(header, option1, action1, option2, action2));
+    }
+
     public DialogueFactory sendOption(String option1, Runnable action1, String option2,
                                       Runnable action2, String option3, Runnable action3) {
         return append(new OptionDialogue(option1, action1, option2, action2, option3, action3));
@@ -210,6 +215,9 @@ public final class DialogueFactory {
         String[] options = dialogue.getLines();
         validateLength(options);
         player.getDialogueHandler().sendOption(applyKeywords(options));
+        if (dialogue.getHeader() != null && options.length == 2) {
+            player.getPacketSender().sendString(dialogue.getHeader(), 2460);
+        }
         return this;
     }
 

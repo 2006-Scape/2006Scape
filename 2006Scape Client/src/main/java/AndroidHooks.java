@@ -10,6 +10,10 @@ public final class AndroidHooks {
         return false;
     }
 
+    public static int[] getTutorialProgressOrigin() {
+        return null;
+    }
+
     public static void decodeImage(Sprite sprite, byte[] abyte0) {}
 
     public static String getClipBoard() {

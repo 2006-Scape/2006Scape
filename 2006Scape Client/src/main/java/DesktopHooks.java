@@ -305,10 +305,21 @@ public final class DesktopHooks {
 
     public static void hideKeyboard() {}
 
+    public static boolean hasCachedMainDat(String cacheDir) {
+        return cacheDir != null && new File(cacheDir + "main_file_cache.dat").length() > 0;
+    }
+
     private static BufferedImage modernMinimapBezel = null;
     private static BufferedImage modernMinimapHole = null;
     private static BufferedImage modernMinimapComposite = null;
     private static BufferedImage modernMinimapContent = null;
+    private static volatile int[] modernMinimapOverlayPixels = null;
+    private static int[] lastModernMinimapOverlayRef = null;
+    private static BufferedImage modernMinimapOverlayImg = null;
+
+    public static void setModernMinimapOverlay(int[] overlay249x156) {
+        modernMinimapOverlayPixels = overlay249x156;
+    }
     private static BufferedImage modernChatFrame = null;
     private static BufferedImage modernChatComposite = null;
     private static BufferedImage modernChatContent = null;
@@ -438,6 +449,22 @@ public final class DesktopHooks {
         g2d.drawImage(modernMinimapHole, 0, 0, null);
         g2d.setComposite(AlphaComposite.SrcOver);
         g2d.drawImage(modernMinimapBezel, 0, 0, null);
+        int[] ov = modernMinimapOverlayPixels;
+        if (ov != null && ov.length >= 249 * 156) {
+            if (modernMinimapOverlayImg == null) {
+                modernMinimapOverlayImg = new BufferedImage(249, 156, BufferedImage.TYPE_INT_ARGB);
+                lastModernMinimapOverlayRef = null;
+            }
+            if (ov != lastModernMinimapOverlayRef) {
+                int[] argb = ((java.awt.image.DataBufferInt) modernMinimapOverlayImg.getRaster().getDataBuffer()).getData();
+                for (int i = 0; i < 249 * 156; i++) {
+                    int p = ov[i];
+                    argb[i] = (p == Game.MODERN_BEZEL_SENTINEL || p == 0) ? 0 : (0xff000000 | p);
+                }
+                lastModernMinimapOverlayRef = ov;
+            }
+            g2d.drawImage(modernMinimapOverlayImg, 0, 4, null);
+        }
         g2d.dispose();
 
         g.drawImage(modernMinimapComposite, windowWidth - 249, 0, null);

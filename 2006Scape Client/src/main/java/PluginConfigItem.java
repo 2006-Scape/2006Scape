@@ -9,7 +9,10 @@ public class PluginConfigItem {
         BOOLEAN,
         INTEGER,
         STRING,
-        CHOICE
+        CHOICE,
+        COLOR,
+        SLIDER,
+        KEYBIND
     }
 
     private final String key;
@@ -20,6 +23,8 @@ public class PluginConfigItem {
     private final String[] choices;
     private final int minValue;
     private final int maxValue;
+    private int stepValue = 1;
+    private String section;
     private String visibleWhen;
 
     public PluginConfigItem(String key, String label, String description, boolean defaultValue) {
@@ -79,6 +84,38 @@ public class PluginConfigItem {
 
     public int getMaxValue() {
         return maxValue;
+    }
+
+    public static PluginConfigItem slider(String key, String label, String description, int defaultValue, int minValue, int maxValue, int stepValue) {
+        PluginConfigItem item = new PluginConfigItem(key, label, description, Type.SLIDER, defaultValue, null, minValue, maxValue);
+        item.stepValue = Math.max(1, stepValue);
+        return item;
+    }
+
+    public static PluginConfigItem color(String key, String label, String description, int defaultRgb) {
+        return new PluginConfigItem(key, label, description, Type.COLOR, defaultRgb & 0xffffff, null, 0, 0xffffff);
+    }
+
+    public static PluginConfigItem keybind(String key, String label, String description, String defaultKeyName) {
+        return new PluginConfigItem(key, label, description, Type.KEYBIND, defaultKeyName != null ? defaultKeyName : "", null, 0, 0);
+    }
+
+    public int getStepValue() {
+        return stepValue;
+    }
+
+    public PluginConfigItem setStepValue(int stepValue) {
+        this.stepValue = Math.max(1, stepValue);
+        return this;
+    }
+
+    public String getSection() {
+        return section;
+    }
+
+    public PluginConfigItem setSection(String section) {
+        this.section = section;
+        return this;
     }
 
     public PluginConfigItem setVisibleWhen(String key) {

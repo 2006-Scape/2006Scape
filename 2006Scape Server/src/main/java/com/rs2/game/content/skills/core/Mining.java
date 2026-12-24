@@ -5,6 +5,7 @@ import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
 import com.rs2.event.impl.RandomActionEvent;
+import com.rs2.event.impl.SkillActionEvent;
 import com.rs2.game.content.StaticItemList;
 import com.rs2.game.content.StaticObjectList;
 import com.rs2.game.items.DeprecatedItems;
@@ -216,12 +217,9 @@ public class Mining {
         player.rockY = objectY;
         player.miningRock = true;
 
-        // Tutorial only stuff
-        if (player.tutorialProgress == 17 || player.tutorialProgress == 18) {
-            player.getPacketSender().chatbox(6180);
-            player.getDialogueHandler().chatboxText("", "Your character is now attempting to mine the rock.", "This should only take a few seconds.", "", "Please wait");
-            player.getPacketSender().chatbox(6179);
-        } else {
+        SkillActionEvent mineStart = new SkillActionEvent(Constants.MINING, SkillActionEvent.Phase.START, 0, rock.name());
+        player.post(mineStart);
+        if (!mineStart.isHandled()) {
             player.getPacketSender().sendMessage("You swing your pick at the rock.");
         }
 
@@ -239,34 +237,19 @@ public class Mining {
                         player.getItemAssistant().addItem(oreID, 1);
                         player.getPlayerAssistant().addSkillXP(rock.getXp(), Constants.MINING);
                         player.getPacketSender().sendMessage("You manage to mine some " + DeprecatedItems.getItemName(oreID).toLowerCase() + ".");
-                        if (player.tutorialProgress >= 36) {
+                        if (!player.inTutorial()) {
                             player.post(new RandomActionEvent("mining"));
                         }
                     } else {
                         obtainGem(player);
                     }
                 }
-                if (player.tutorialProgress == 17) {
-                    if (rock != rockData.TIN) {
-                        player.getDialogueHandler().sendStatement("You should mine tin first.");
-                        resetMining(player);
-                        return;
-                    }
-                    if (player.getItemAssistant().playerHasItem(StaticItemList.TIN_ORE)) {
-                        player.getPacketSender().createArrow(3086, 9501, player.getH(), 2);
-                        player.getDialogueHandler().chatboxText("Now you have some tin ore you must need some copper ore, then", "you'll have all you need to create a bronze bar. As you did before", "right click on the copper rock and select 'mine'.", "", "Mining");
-                        player.tutorialProgress = 18;
-                    }
-                } else if (player.tutorialProgress == 18) {
-                    if (rock != rockData.COPPER) {
-                        player.getDialogueHandler().sendStatement("You have already mined this type of ore, now try the other.");
-                        resetMining(player);
-                        return;
-                    }
-                    if (player.getItemAssistant().playerHasItem(StaticItemList.COPPER_ORE)) {
-                        player.getPacketSender().createArrow(3078, 9495, 0, 2);
-                        player.getDialogueHandler().sendDialogues(3061, -1);
-                    }
+                SkillActionEvent mineComplete = new SkillActionEvent(Constants.MINING, SkillActionEvent.Phase.COMPLETE, oreID, rock.name());
+                player.post(mineComplete);
+                if (mineComplete.isCancelled()) {
+                    resetMining(player);
+                    container.stop();
+                    return;
                 }
                 if (player.getItemAssistant().freeSlots() < 1) {
                     player.getPacketSender().sendMessage("You have ran out of inventory slots.");
@@ -281,7 +264,9 @@ public class Mining {
 
             @Override
             public void stop() {
-                player.getPacketSender().closeAllWindows();
+                if (!player.inTutorial()) {
+                    player.getPacketSender().closeAllWindows();
+                }
                 player.startAnimation(65535);
                 player.isMining = false;
                 player.rockX = 0;
@@ -293,7 +278,9 @@ public class Mining {
     }
 
     public static void resetMining(Player player) {
-        player.getPacketSender().closeAllWindows();
+        if (!player.inTutorial()) {
+            player.getPacketSender().closeAllWindows();
+        }
         player.startAnimation(65535);
         player.isMining = false;
         player.rockX = 0;
@@ -329,57 +316,9 @@ public class Mining {
     }
 
     public static void prospectRock(final Player player, final String itemName) {
-        if (player.tutorialProgress == 15 || player.tutorialProgress == 16) {
-            player.getPacketSender().closeAllWindows();
-            player.getPacketSender().chatbox(6180);
-            player.getDialogueHandler()
-                    .chatboxText(
-                            "Please wait.",
-                            "Your character is now attempting to prospect the rock. This should",
-                            "only take a few seconds.", "", "");
-            player.getPacketSender().chatbox(6179);
-            CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
-                @Override
-                public void execute(CycleEventContainer container) {
-                    if (player.tutorialProgress == 15) {
-                        player.getPacketSender().sendMessage("This rock contains " + itemName.toLowerCase() + ".");
-                        player.getPacketSender().chatbox(6180);
-                        player.getDialogueHandler()
-                                .chatboxText(
-                                        "",
-                                        "So now you know there's tin in the grey rocks. Try prospecting",
-                                        "the brown ones next.", "",
-                                        "It's tin");
-                        player.getPacketSender().createArrow(3086, 9501,
-                                player.getH(), 2);
-                        player.getPacketSender().chatbox(6179);
-                        player.tutorialProgress = 16;
-                        container.stop();
-                        return;
-                    } else if (player.tutorialProgress == 16) {
-                        player.getPacketSender().sendMessage("This rock contains " + itemName.toLowerCase() + ".");
-                        player.getPacketSender().chatbox(6180);
-                        player.getDialogueHandler()
-                                .chatboxText(
-                                        "Talk to the Mining Instructor to find out about these types of",
-                                        "ore and how you can mine them. He'll even give you the",
-                                        "required tools.", "",
-                                        "It's copper");
-                        player.getPacketSender().createArrow(1, 5);
-                        player.getPacketSender().chatbox(6179);
-                        container.stop();
-                        return;
-                    }
-                    player.getPacketSender().sendMessage("This rock contains " + itemName.toLowerCase() + ".");
-                    container.stop();
-                }
-
-                @Override
-                public void stop() {
-
-                }
-
-            }, 3);
+        SkillActionEvent prospectEvent = new SkillActionEvent(Constants.MINING, SkillActionEvent.Phase.PROSPECT, 0, itemName);
+        player.post(prospectEvent);
+        if (prospectEvent.isHandled()) {
             return;
         }
         player.getPacketSender().sendMessage("You examine the rock for ores...");

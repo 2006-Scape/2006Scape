@@ -29,4 +29,11 @@ public interface EventSubscriber<E extends Event> extends Predicate<E> {
 		return true;
 	}
 
+	/**
+	 * Returns the execution priority for this subscriber.
+	 */
+	default EventPriority.Level priority() {
+		return EventPriority.Level.NORMAL;
+	}
+
 }

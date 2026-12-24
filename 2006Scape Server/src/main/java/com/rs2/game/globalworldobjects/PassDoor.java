@@ -3,8 +3,11 @@ package com.rs2.game.globalworldobjects;
 import com.rs2.event.CycleEvent;
 import com.rs2.event.CycleEventContainer;
 import com.rs2.event.CycleEventHandler;
+import com.rs2.game.objects.Objects;
 import com.rs2.game.players.Player;
 import com.rs2.game.players.Position;
+import com.rs2.world.clip.Region;
+import com.rs2.world.clip.Region;
 
 /**
  * Passdoor
@@ -22,13 +25,18 @@ public class PassDoor {
 
 		final int objX = player.objectX;
 		final int objY = player.objectY;
+		final Objects realObj = Region.getObject(objectType, objX, objY, height);
+		final int clipType = realObj != null ? realObj.objectType : type;
+		final int clipFace = realObj != null ? realObj.objectFace : face2;
 
+		Region.removeObject(objectType, objX, objY, height, clipType, clipFace);
 		player.getPacketSender().object(objectType, objX, objY, height, face1, type);
 		player.getPlayerAssistant().walkTo(x, y);
 		player.stopPlayer = true;
 		CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
 			@Override
 			public void execute(CycleEventContainer container) {
+				Region.addObject(objectType, objX, objY, height, clipType, clipFace, false);
 				player.getPacketSender().object(objectType, objX, objY, height, face2, type);
 				container.stop();
 			}

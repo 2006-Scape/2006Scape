@@ -2,6 +2,7 @@ package com.rs2.net.packets.impl;
 
 import com.rs2.Constants;
 import com.rs2.GameEngine;
+import com.rs2.event.impl.ItemDropEvent;
 import com.rs2.game.content.minigames.castlewars.CastleWars;
 import com.rs2.game.content.music.sound.SoundList;
 import com.rs2.game.content.skills.SkillHandler;
@@ -53,9 +54,9 @@ public class DropItem implements PacketType {
 			return;
 		}
 		SkillHandler.resetSkills(player);
-		if (player.tutorialProgress < 36 && Constants.TUTORIAL_ISLAND) {
-			player.getPacketSender().sendMessage(
-					"You can't drop items on tutorial island!");
+		ItemDropEvent dropEvent = new ItemDropEvent(itemId);
+		player.post(dropEvent);
+		if (dropEvent.isCancelled()) {
 			return;
 		}
 		if (Pets.isCatItem(itemId)) {

@@ -462,6 +462,9 @@ public class Climbing {
 						&& client.heightLevel == 0) {
 					client.getPlayerAssistant().movePlayer(2897, 3428, 1);
 					client.resetWalkingQueue();
+				} else {
+					client.getPlayerAssistant().movePlayer(client.absX, client.absY, client.heightLevel + 1);
+					client.resetWalkingQueue();
 				}
 				break;
 			case 3443:

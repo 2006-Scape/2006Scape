@@ -22,7 +22,11 @@ public class ItemClick2 implements PacketType {
 		}
 
 		player.endCurrentTask();
-		player.post(new ItemSecondClickEvent(itemId));
+		ItemSecondClickEvent itemEvent = new ItemSecondClickEvent(itemId);
+		player.post(itemEvent);
+		if (itemEvent.isCancelled()) {
+			return;
+		}
 
 		if (HandleEmpty.canEmpty(player, itemId)) {
 			HandleEmpty.handleEmptyItem(player, itemId, HandleEmpty.filledToEmpty(player, itemId));

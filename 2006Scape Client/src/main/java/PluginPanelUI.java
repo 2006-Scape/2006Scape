@@ -18,6 +18,53 @@ public class PluginPanelUI {
     private static String searchQuery = "";
     private static boolean searchFocused = false;
     private static String editingStringKey = null;
+    private static String capturingKeybindKey = null;
+    private static final int[] COLOR_PALETTE = {
+        0xffd700, 0xff4444, 0x44ff44, 0x00ffff,
+        0x4488ff, 0xaa66ff, 0xff8800, 0xff66cc,
+        0xffffff, 0xc0c0c0, 0x88ff00, 0xffff00
+    };
+
+    private static String formatHexRgb(int rgb) {
+        String hex = Integer.toHexString(rgb & 0xffffff).toUpperCase();
+        while (hex.length() < 6) hex = "0" + hex;
+        return "#" + hex;
+    }
+
+    private static String keyCodeToName(int keyCode) {
+        if (keyCode == 27) return ""; // Escape clears keybind
+        if (keyCode >= 112 && keyCode <= 123) return "F" + (keyCode - 111);
+        if (keyCode >= 65 && keyCode <= 90) return String.valueOf((char) keyCode);
+        if (keyCode >= 48 && keyCode <= 57) return String.valueOf((char) keyCode);
+        if (keyCode == 16) return "SHIFT";
+        if (keyCode == 17) return "CTRL";
+        if (keyCode == 18) return "ALT";
+        if (keyCode == 32) return "SPACE";
+        if (keyCode == 9) return "TAB";
+        if (keyCode == 10) return "ENTER";
+        return "KEY_" + keyCode;
+    }
+
+    public static boolean handleKeybindCapture(int keyCode) {
+        if (!modalOpen || currentModalTab != 3 || capturingKeybindKey == null) {
+            return false;
+        }
+        PluginManager pm = PluginManager.get();
+        if (pm != null && configTarget != null) {
+            List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
+            if (items != null) {
+                String keyName = keyCodeToName(keyCode);
+                for (PluginConfigItem item : items) {
+                    if (capturingKeybindKey.equals(item.getKey())) {
+                        pm.setConfigValue(configTarget, item, keyName);
+                        break;
+                    }
+                }
+            }
+        }
+        capturingKeybindKey = null;
+        return true;
+    }
     private static String editingStringValue = "";
     private static int editingStringCursor = 0;
     private static List<String> editorLines = null;
@@ -33,6 +80,9 @@ public class PluginPanelUI {
 
     private static boolean isDragging = false;
     private static boolean isDraggingScrollBar = false;
+    private static PluginConfigItem draggingSliderItem = null;
+    private static int draggingSliderX = 0;
+    private static int draggingSliderW = 150;
     private static int lastDragY = -1;
     private static int dragStartY = -1;
     private static boolean wasDrag = false;
@@ -63,6 +113,7 @@ public class PluginPanelUI {
                 }
             }
         }
+        capturingKeybindKey = null;
         editingStringKey = null;
         editingStringValue = "";
         editingStringCursor = 0;
@@ -97,7 +148,8 @@ public class PluginPanelUI {
             } else if (ch == 10 || ch == 13) {
                 commitStringEdit(PluginManager.get());
             } else if (ch == 27) {
-                editingStringKey = null;
+                capturingKeybindKey = null;
+        editingStringKey = null;
                 editingStringValue = "";
                 editingStringCursor = 0;
                 editorLines = null;
@@ -261,8 +313,14 @@ public class PluginPanelUI {
         int wellInnerW = wellW - 4 - 16;
 
         int rowY = contentY + headerH + 2 - scrollOffset;
+        String lastSection = null;
         for (int i = 0; i < items.size(); i++) {
             PluginConfigItem item = items.get(i);
+            String section = item.getSection();
+            if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                lastSection = section;
+                rowY += 20;
+            }
             if (openDropdownKey.equals(item.getKey())) {
                 String[] choices = item.getChoices();
                 if (choices == null || choices.length == 0) return null;
@@ -270,8 +328,12 @@ public class PluginPanelUI {
                 int dropH = visibleCount * DROPDOWN_ROW_H + 2;
                 int dropX = wellInnerX + wellInnerW - DROPDOWN_WIDTH;
                 int dropY = rowY + 31;
-                if (dropY + dropH > contentY + contentH) {
-                    dropY = Math.max(contentY + 2, rowY + 1 - dropH);
+                int maxWellBottom = contentY + contentH - 2;
+                if (dropY + dropH > maxWellBottom) {
+                    dropY = Math.max(contentY + headerH + 2, rowY + 1 - dropH);
+                }
+                if (dropY + dropH > maxWellBottom) {
+                    dropH = Math.max(DROPDOWN_ROW_H + 2, maxWellBottom - dropY);
                 }
                 return new int[]{dropX, dropY, DROPDOWN_WIDTH, dropH, i, choices.length};
             }
@@ -340,7 +402,17 @@ public class PluginPanelUI {
             }
             List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
             if (items == null || items.isEmpty()) return contentH;
-            return (items.size() * 32) + getConfigHeaderHeight() + 4;
+            int totalH = getConfigHeaderHeight() + 4;
+            String lastSection = null;
+            for (int i = 0; i < items.size(); i++) {
+                String section = items.get(i).getSection();
+                if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                    lastSection = section;
+                    totalH += 20;
+                }
+                totalH += 32;
+            }
+            return totalH;
         }
         return contentH;
     }
@@ -447,10 +519,65 @@ public class PluginPanelUI {
         return lx >= mx + 10 && lx <= mx + MODAL_WIDTH - 10 && ly >= contentY && ly <= contentY + contentH;
     }
 
+    private static void applySliderValue(PluginManager pm, PluginConfigItem item, int pointerX, int trackX, int trackW) {
+        if (pm == null || item == null || configTarget == null) return;
+        int minV = item.getMinValue();
+        int maxV = Math.max(minV + 1, item.getMaxValue());
+        int step = Math.max(1, item.getStepValue());
+        int clampedX = Math.max(trackX, Math.min(trackX + trackW, pointerX));
+        int raw = minV + (int) Math.round(((double) (clampedX - trackX) / (double) trackW) * (maxV - minV));
+        int snapped = minV + ((raw - minV + step / 2) / step) * step;
+        snapped = Math.max(minV, Math.min(maxV, snapped));
+        int current = pm.getConfigInt(configTarget, item);
+        if (snapped != current) {
+            pm.setConfigValue(configTarget, item, snapped);
+        }
+    }
+
+    private static boolean tryBeginSliderDrag(PluginManager pm, int mx, int my, int maxScroll) {
+        if (pm == null || currentModalTab != 3 || configTarget == null || openDropdownKey != null) return false;
+        List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
+        if (items == null || items.isEmpty()) return false;
+        int modalX = Math.max(0, (getModalAreaWidth() - MODAL_WIDTH) / 2);
+        int contentX = modalX + 10;
+        int contentW = MODAL_WIDTH - 20;
+        int contentY = getContentAreaY();
+        int contentH = getContentAreaHeight();
+        int headerH = getConfigHeaderHeight();
+        int sbX = modalX + MODAL_WIDTH - 28;
+        int wellInnerX = contentX + 1;
+        int wellInnerW = (maxScroll > 0) ? (sbX - wellInnerX) : (contentW - 2);
+        int trackW = 150;
+        int trackX = wellInnerX + wellInnerW - trackW;
+
+        int rowY = contentY + headerH + 2 - scrollOffset;
+        String lastSection = null;
+        for (PluginConfigItem item : items) {
+            String section = item.getSection();
+            if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                lastSection = section;
+                rowY += 20;
+            }
+            if (item.getType() == PluginConfigItem.Type.SLIDER
+                    && rowY + 32 >= contentY + headerH && rowY <= contentY + contentH) {
+                if (mx >= trackX && mx <= trackX + trackW && my >= rowY + 1 && my <= rowY + 31) {
+                    draggingSliderItem = item;
+                    draggingSliderX = trackX;
+                    draggingSliderW = trackW;
+                    applySliderValue(pm, item, mx, trackX, trackW);
+                    return true;
+                }
+            }
+            rowY += 32;
+        }
+        return false;
+    }
+
     public static void processInput(Game game) {
         if (!modalOpen || game == null) {
             isDragging = false;
             isDraggingScrollBar = false;
+            draggingSliderItem = null;
             lastDragY = -1;
             return;
         }
@@ -484,6 +611,13 @@ public class PluginPanelUI {
                     lastDragY = my;
                     dragStartY = my;
                     wasDrag = false;
+                } else if (tryBeginSliderDrag(pm, mx, my, maxScroll)) {
+                    isDragging = true;
+                    isDraggingScrollBar = false;
+                    isDraggingDropdown = false;
+                    lastDragY = my;
+                    dragStartY = my;
+                    wasDrag = true;
                 } else if (isContentAreaAt(game.mouseX, game.mouseY)) {
                     int[] dropBounds = getOpenDropdownBounds(pm);
                     isDragging = true;
@@ -498,7 +632,10 @@ public class PluginPanelUI {
                 if (Math.abs(my - dragStartY) > 5) {
                     wasDrag = true;
                 }
-                if (isDraggingDropdown) {
+                if (draggingSliderItem != null) {
+                    applySliderValue(pm, draggingSliderItem, mx, draggingSliderX, draggingSliderW);
+                    wasDrag = true;
+                } else if (isDraggingDropdown) {
                     int maxDropScroll = getOpenDropdownMaxScroll(pm);
                     if (maxDropScroll > 0) {
                         int deltaY = my - lastDragY;
@@ -525,6 +662,7 @@ public class PluginPanelUI {
             isDragging = false;
             isDraggingScrollBar = false;
             isDraggingDropdown = false;
+            draggingSliderItem = null;
             lastDragY = -1;
         }
     }
@@ -591,7 +729,7 @@ public class PluginPanelUI {
 
             // 1. "PLUGIN HUB" (Opens Viewport Modal)
             game.drawButton(modalOpen, centerX - 73, currentY, 146);
-            game.aTextDrawingArea_1271.textCenterShadow(0x00ffff, centerX, "PLUGIN HUB", currentY + textTop, true);
+            game.aTextDrawingArea_1271.textCenterShadow(0xff981f, centerX, "PLUGIN HUB", currentY + textTop, true);
             game.aTextDrawingArea_1271.textCenterShadow(RSColors.YELLOW, centerX, "[Open Modal]", currentY + textBottom, true);
 
             // Hide remaining QoL buttons when QoL client settings are disabled
@@ -739,6 +877,8 @@ public class PluginPanelUI {
             currentModalTab = 0;
         }
         drawStoneBox(g, mx, my, MODAL_WIDTH, MODAL_HEIGHT);
+        // Subtle carved header bar behind title
+        g.fillRect(mx + 3, my + 3, MODAL_WIDTH - 6, 24, 0x3b3227, 255);
 
         // 2. Centered Header in Authentic RuneScape Gold with drop shadow
         String title = scriptsAvailable ? ClientSettings.SERVER_NAME + " PLUGIN & SCRIPT HUB" : ClientSettings.SERVER_NAME + " PLUGIN HUB";
@@ -852,10 +992,10 @@ public class PluginPanelUI {
                 try {
                     DrawingArea.setDrawingArea(contentY + contentH - 1, wellInnerX, wellInnerX + wellInnerW, contentY + headerH);
                     drawConfigEditor(g, pm, wellInnerX, contentY + headerH + 2 - scrollOffset, wellInnerW);
+                    drawConfigDropdownOverlay(g, pm, wellInnerX, wellInnerW, contentY, contentH, headerH);
                 } finally {
                     DrawingArea.defaultDrawingAreaSize();
                 }
-                drawConfigDropdownOverlay(g, pm, wellInnerX, wellInnerW, contentY, contentH, headerH);
                 drawConfigStringEditorOverlay(g, pm, wellInnerX, wellInnerW, contentY, contentH, headerH);
             } else {
                 currentModalTab = 0;
@@ -923,107 +1063,102 @@ public class PluginPanelUI {
     private static void drawStoneBox(PluginGraphics g, int x, int y, int w, int h) {
         // Outer black border (use 0x010101 so it is non-zero in drawing buffer)
         g.drawRect(x, y, w, h, 0x010101);
-        // Bevel layer 1 (outer stone edge)
-        g.drawHorizontalLine(x + 1, y + 1, w - 2, 0x5c5040);
-        g.drawVerticalLine(x + 1, y + 1, h - 2, 0x5c5040);
-        g.drawHorizontalLine(x + 1, y + h - 2, w - 2, 0x1f1a14);
-        g.drawVerticalLine(x + w - 2, y + 1, h - 2, 0x1f1a14);
+        // Bevel layer 1 (outer stone highlight & shadow)
+        g.drawHorizontalLine(x + 1, y + 1, w - 2, 0x6e5f4d);
+        g.drawVerticalLine(x + 1, y + 1, h - 2, 0x6e5f4d);
+        g.drawHorizontalLine(x + 1, y + h - 2, w - 2, 0x191510);
+        g.drawVerticalLine(x + w - 2, y + 1, h - 2, 0x191510);
         // Bevel layer 2 (inner stone frame)
-        g.drawHorizontalLine(x + 2, y + 2, w - 4, 0x483e32);
-        g.drawVerticalLine(x + 2, y + 2, h - 4, 0x483e32);
-        g.drawHorizontalLine(x + 2, y + h - 3, w - 4, 0x252019);
-        g.drawVerticalLine(x + w - 3, y + 2, h - 4, 0x252019);
-        // Authentic RS interface dark parchment/stone background
-        g.fillRect(x + 3, y + 3, w - 6, h - 6, 0x2a251e, 255);
+        g.drawHorizontalLine(x + 2, y + 2, w - 4, 0x524638);
+        g.drawVerticalLine(x + 2, y + 2, h - 4, 0x524638);
+        g.drawHorizontalLine(x + 2, y + h - 3, w - 4, 0x221d17);
+        g.drawVerticalLine(x + w - 3, y + 2, h - 4, 0x221d17);
+        // Warm RS2 stone panel background
+        g.fillRect(x + 3, y + 3, w - 6, h - 6, 0x322b23, 255);
+        // Classic 377 corner stone rivets
+        g.fillRect(x + 4, y + 4, 2, 2, 0x6e5f4d, 255);
+        g.fillRect(x + w - 6, y + 4, 2, 2, 0x6e5f4d, 255);
+        g.fillRect(x + 4, y + h - 6, 2, 2, 0x6e5f4d, 255);
+        g.fillRect(x + w - 6, y + h - 6, 2, 2, 0x6e5f4d, 255);
     }
 
     private static void drawStoneWell(PluginGraphics g, int x, int y, int w, int h) {
         // Outer dark stone border
-        g.drawRect(x, y, w, h, 0x383025);
+        g.drawRect(x, y, w, h, 0x3b3227);
         // Recessed well fill
-        g.fillRect(x + 1, y + 1, w - 2, h - 2, 0x1f1b16, 255);
+        g.fillRect(x + 1, y + 1, w - 2, h - 2, 0x1c1813, 255);
         // Inner shadow on top and left
-        g.drawHorizontalLine(x + 1, y + 1, w - 2, 0x14110e);
-        g.drawVerticalLine(x + 1, y + 1, h - 2, 0x14110e);
+        g.drawHorizontalLine(x + 1, y + 1, w - 2, 0x0f0c09);
+        g.drawVerticalLine(x + 1, y + 1, h - 2, 0x0f0c09);
         // Inner subtle highlight on bottom and right
-        g.drawHorizontalLine(x + 1, y + h - 2, w - 2, 0x2e271f);
-        g.drawVerticalLine(x + w - 2, y + 1, h - 2, 0x2e271f);
+        g.drawHorizontalLine(x + 1, y + h - 2, w - 2, 0x443a2e);
+        g.drawVerticalLine(x + w - 2, y + 1, h - 2, 0x443a2e);
     }
 
     private static void drawEtchedLine(PluginGraphics g, int x, int y, int w) {
         // Carved stone groove: dark shadow line above, light highlight line below
-        g.drawHorizontalLine(x, y, w, 0x1a1510);
-        g.drawHorizontalLine(x, y + 1, w, 0x5c5040);
+        g.drawHorizontalLine(x, y, w, 0x16120e);
+        g.drawHorizontalLine(x, y + 1, w, 0x625443);
     }
 
     private static void drawCloseButton(PluginGraphics g, int x, int y, int size) {
-        // Authentic circular / beveled red stone close button
+        // Authentic 377 beveled red stone close button
         g.drawRect(x, y, size, size, 0x010101);
-        // Bevel highlight (top & left)
-        g.drawHorizontalLine(x + 1, y + 1, size - 2, 0xb82828);
-        g.drawVerticalLine(x + 1, y + 1, size - 2, 0xb82828);
-        // Bevel shadow (bottom & right)
-        g.drawHorizontalLine(x + 1, y + size - 2, size - 2, 0x480808);
-        g.drawVerticalLine(x + size - 2, y + 1, size - 2, 0x480808);
-        // Red stone fill
-        g.fillRect(x + 2, y + 2, size - 4, size - 4, 0x801414, 255);
-        // Crisp white 'X'
-        g.drawCenteredString("X", x + (size / 2), y + 13, 0xffffff);
+        g.drawHorizontalLine(x + 1, y + 1, size - 2, 0xc43636);
+        g.drawVerticalLine(x + 1, y + 1, size - 2, 0xc43636);
+        g.drawHorizontalLine(x + 1, y + size - 2, size - 2, 0x450909);
+        g.drawVerticalLine(x + size - 2, y + 1, size - 2, 0x450909);
+        g.fillRect(x + 2, y + 2, size - 4, size - 4, 0x861818, 255);
+        // Crisp pixel-art 'X' with 1px drop shadow (centered in 18x18 box)
+        int cx = x + 4;
+        int cy = y + 4;
+        int span = size - 10;
+        for (int i = 0; i <= span; i++) {
+            g.fillRect(cx + i + 1, cy + i + 1, 2, 2, 0x2a0505, 255);
+            g.fillRect(cx + span - i + 1, cy + i + 1, 2, 2, 0x2a0505, 255);
+        }
+        for (int i = 0; i <= span; i++) {
+            g.fillRect(cx + i, cy + i, 2, 2, 0xf2e6d0, 255);
+            g.fillRect(cx + span - i, cy + i, 2, 2, 0xf2e6d0, 255);
+        }
     }
 
     private static void drawSubTab(PluginGraphics g, int x, int y, int w, int h, String label, boolean selected) {
         g.drawRect(x, y, w, h, 0x010101);
         if (selected) {
-            // Selected tab: lighter stone, connects seamlessly into content well below
-            g.fillRect(x + 1, y + 1, w - 2, h, 0x2a251e, 255);
-            g.drawHorizontalLine(x + 1, y + 1, w - 2, 0x6e604d);
-            g.drawVerticalLine(x + 1, y + 1, h - 1, 0x6e604d);
-            g.drawVerticalLine(x + w - 2, y + 1, h - 1, 0x1f1a14);
-            // Open seam at bottom
-            g.drawHorizontalLine(x + 1, y + h, w - 2, 0x2a251e);
-            g.drawStringBold(label, x + (w - g.getTextWidth(label)) / 2, y + (h / 2) + 4, 0xff981f, true);
+            // Selected tab: warm RS2 stone, merges into content area
+            g.fillRect(x + 1, y + 1, w - 2, h, 0x322b23, 255);
+            g.drawHorizontalLine(x + 1, y + 1, w - 2, 0x766654);
+            g.drawHorizontalLine(x + 1, y + 2, w - 2, 0x5c5040);
+            g.drawVerticalLine(x + 1, y + 1, h - 1, 0x6e5f4d);
+            g.drawVerticalLine(x + w - 2, y + 1, h - 1, 0x191510);
+            g.drawHorizontalLine(x + 1, y + h, w - 2, 0x322b23);
+            g.drawStringBold(label, x + (w - g.getTextWidthBold(label)) / 2, y + (h / 2) + 4, 0xff981f, true);
         } else {
-            // Unselected tab: recessed dark stone, closed bottom
-            g.fillRect(x + 1, y + 1, w - 2, h - 2, 0x1f1b16, 255);
-            g.drawHorizontalLine(x + 1, y + 1, w - 2, 0x3e3529);
-            g.drawVerticalLine(x + 1, y + 1, h - 2, 0x3e3529);
+            // Unselected tab: recessed dark stone
+            g.fillRect(x + 1, y + 1, w - 2, h - 2, 0x211c16, 255);
+            g.drawHorizontalLine(x + 1, y + 1, w - 2, 0x3b3227);
+            g.drawVerticalLine(x + 1, y + 1, h - 2, 0x3b3227);
             g.drawHorizontalLine(x + 1, y + h - 1, w - 2, 0x383025);
-            g.drawVerticalLine(x + w - 2, y + 1, h - 2, 0x16130f);
-            g.drawString(label, x + (w - g.getTextWidth(label)) / 2, y + (h / 2) + 4, 0x9c907e, false);
+            g.drawVerticalLine(x + w - 2, y + 1, h - 2, 0x14110e);
+            g.drawString(label, x + (w - g.getTextWidth(label)) / 2, y + (h / 2) + 4, 0xa89b88, true);
         }
     }
 
     private static void drawSegmentedFooter(PluginGraphics g, int x, int y, int w1, int w2, int h) {
-        int totalW = w1 + w2;
-        g.drawRect(x, y, totalW, h, 0x010101);
-
-        // Segment 1 (Open Files)
-        g.fillRect(x + 1, y + 1, w1 - 1, h - 2, 0x3e3529, 255);
-        g.drawHorizontalLine(x + 1, y + 1, w1 - 1, 0x655542);
-        g.drawVerticalLine(x + 1, y + 1, h - 2, 0x655542);
-        g.drawHorizontalLine(x + 1, y + h - 2, w1 - 1, 0x1f1a14);
-        g.drawStringBold("Open Files", x + (w1 - g.getTextWidth("Open Files")) / 2, y + (h / 2) + 4, 0xff981f, true);
-
-        // Center divider line
-        g.drawVerticalLine(x + w1, y, h, 0x010101);
-
-        // Segment 2 (Reload Extensions)
-        g.fillRect(x + w1 + 1, y + 1, w2 - 2, h - 2, 0x3e3529, 255);
-        g.drawHorizontalLine(x + w1 + 1, y + 1, w2 - 2, 0x655542);
-        g.drawHorizontalLine(x + w1 + 1, y + h - 2, w2 - 2, 0x1f1a14);
-        g.drawVerticalLine(x + totalW - 2, y + 1, h - 2, 0x1f1a14);
-        g.drawStringBold("Reload Extensions", x + w1 + (w2 - g.getTextWidth("Reload Extensions")) / 2, y + (h / 2) + 4, 0xff981f, true);
+        drawStoneButton(g, x + 2, y + 1, w1 - 5, h - 2, "Open Files", 0xff981f, false);
+        drawStoneButton(g, x + w1 + 3, y + 1, w2 - 5, h - 2, "Reload Extensions", 0xff981f, false);
     }
 
     private static void drawSegmentedToggleGroup(PluginGraphics g, int x, int y, int toggleW, int gearW, int h, boolean enabled, String toggleText) {
         int totalW = toggleW + gearW;
         g.drawRect(x, y, totalW, h, 0x010101);
 
-        // Toggle segment (left)
-        int fill = enabled ? 0x1b461f : 0x332c23;
-        int hl = enabled ? 0x347c3c : 0x52473a;
-        int sh = enabled ? 0x0f2611 : 0x181410;
-        int txtColor = enabled ? 0x76ff76 : 0x9c907e;
+        // Toggle segment (left) - muted authentic RS2 emerald or stone
+        int fill = enabled ? 0x245228 : 0x362f26;
+        int hl = enabled ? 0x438e49 : 0x55493a;
+        int sh = enabled ? 0x142e16 : 0x191510;
+        int txtColor = enabled ? 0x8cff8c : 0xb0a390;
         g.fillRect(x + 1, y + 1, toggleW - 1, h - 2, fill, 255);
         g.drawHorizontalLine(x + 1, y + 1, toggleW - 1, hl);
         g.drawVerticalLine(x + 1, y + 1, h - 2, hl);
@@ -1033,44 +1168,99 @@ public class PluginPanelUI {
         // Center divider line
         g.drawVerticalLine(x + toggleW, y, h, 0x010101);
 
-        // CFG segment (right)
-        g.fillRect(x + toggleW + 1, y + 1, gearW - 2, h - 2, 0x3e3529, 255);
-        g.drawHorizontalLine(x + toggleW + 1, y + 1, gearW - 2, 0x655542);
-        g.drawHorizontalLine(x + toggleW + 1, y + h - 2, gearW - 2, 0x1f1a14);
-        g.drawVerticalLine(x + totalW - 2, y + 1, h - 2, 0x1f1a14);
-        g.drawStringBold("CFG", x + toggleW + (gearW - g.getTextWidth("CFG")) / 2, y + (h / 2) + 4, 0xffd700, true);
+        // CFG segment (right) - pixel-art gear icon
+        int cfgFill = 0x42382c;
+        g.fillRect(x + toggleW + 1, y + 1, gearW - 2, h - 2, cfgFill, 255);
+        g.drawHorizontalLine(x + toggleW + 1, y + 1, gearW - 2, 0x6c5c49);
+        g.drawHorizontalLine(x + toggleW + 1, y + h - 2, gearW - 2, 0x1c1712);
+        g.drawVerticalLine(x + totalW - 2, y + 1, h - 2, 0x1c1712);
+        drawGearIcon(g, x + toggleW + (gearW / 2), y + (h / 2), 0xffb833, 0x1a1510, cfgFill);
     }
 
     private static void drawSegmentedScriptGroup(PluginGraphics g, int x, int y, int stopW, int pauseW, int gearW, int h, boolean paused) {
         int totalW = stopW + pauseW + gearW;
         g.drawRect(x, y, totalW, h, 0x010101);
 
-        // Stop segment
+        // Stop segment (left) - crimson square icon
         g.fillRect(x + 1, y + 1, stopW - 1, h - 2, 0x5a1818, 255);
         g.drawHorizontalLine(x + 1, y + 1, stopW - 1, 0x8a2626);
         g.drawVerticalLine(x + 1, y + 1, h - 2, 0x8a2626);
         g.drawHorizontalLine(x + 1, y + h - 2, stopW - 1, 0x300c0c);
-        g.drawStringBold("STOP", x + (stopW - g.getTextWidth("STOP")) / 2, y + (h / 2) + 4, 0xff7676, true);
+        drawStopIcon(g, x + (stopW / 2), y + (h / 2), 0xff8a8a, 0x2a0808);
 
         // Divider 1
         g.drawVerticalLine(x + stopW, y, h, 0x010101);
 
-        // Pause segment
-        g.fillRect(x + stopW + 1, y + 1, pauseW - 1, h - 2, 0x544014, 255);
-        g.drawHorizontalLine(x + stopW + 1, y + 1, pauseW - 1, 0x866620);
-        g.drawHorizontalLine(x + stopW + 1, y + h - 2, pauseW - 1, 0x2c220a);
-        String pauseTxt = paused ? "RES" : "PAUS";
-        g.drawStringBold(pauseTxt, x + stopW + (pauseW - g.getTextWidth(pauseTxt)) / 2, y + (h / 2) + 4, 0xffd700, true);
+        // Pause / Resume segment (middle) - emerald play when paused, amber pause when running
+        int pFill = paused ? 0x245228 : 0x544014;
+        int pHl = paused ? 0x438e49 : 0x866620;
+        int pSh = paused ? 0x142e16 : 0x2c220a;
+        g.fillRect(x + stopW + 1, y + 1, pauseW - 1, h - 2, pFill, 255);
+        g.drawHorizontalLine(x + stopW + 1, y + 1, pauseW - 1, pHl);
+        g.drawHorizontalLine(x + stopW + 1, y + h - 2, pauseW - 1, pSh);
+        if (paused) {
+            drawPlayIcon(g, x + stopW + (pauseW / 2), y + (h / 2), 0x8cff8c, 0x102812);
+        } else {
+            drawPauseIcon(g, x + stopW + (pauseW / 2), y + (h / 2), 0xffd700, 0x241a06);
+        }
 
         // Divider 2
         g.drawVerticalLine(x + stopW + pauseW, y, h, 0x010101);
 
-        // CFG segment
-        g.fillRect(x + stopW + pauseW + 1, y + 1, gearW - 2, h - 2, 0x3e3529, 255);
-        g.drawHorizontalLine(x + stopW + pauseW + 1, y + 1, gearW - 2, 0x655542);
-        g.drawHorizontalLine(x + stopW + pauseW + 1, y + h - 2, gearW - 2, 0x1f1a14);
-        g.drawVerticalLine(x + totalW - 2, y + 1, h - 2, 0x1f1a14);
-        g.drawStringBold("CFG", x + stopW + pauseW + (gearW - g.getTextWidth("CFG")) / 2, y + (h / 2) + 4, 0xffd700, true);
+        // CFG segment (right) - pixel-art gear icon
+        int cfgFill = 0x42382c;
+        g.fillRect(x + stopW + pauseW + 1, y + 1, gearW - 2, h - 2, cfgFill, 255);
+        g.drawHorizontalLine(x + stopW + pauseW + 1, y + 1, gearW - 2, 0x6c5c49);
+        g.drawHorizontalLine(x + stopW + pauseW + 1, y + h - 2, gearW - 2, 0x1c1712);
+        g.drawVerticalLine(x + totalW - 2, y + 1, h - 2, 0x1c1712);
+        drawGearIcon(g, x + stopW + pauseW + (gearW / 2), y + (h / 2), 0xffb833, 0x1a1510, cfgFill);
+    }
+
+    private static void drawGearIcon(PluginGraphics g, int cx, int cy, int color, int shadow, int holeFill) {
+        // 1px drop shadow
+        g.fillRect(cx, cy - 4, 3, 11, shadow, 255);
+        g.fillRect(cx - 4, cy, 11, 3, shadow, 255);
+        g.fillRect(cx - 3, cy - 3, 2, 2, shadow, 255);
+        g.fillRect(cx + 4, cy - 3, 2, 2, shadow, 255);
+        g.fillRect(cx - 3, cy + 4, 2, 2, shadow, 255);
+        g.fillRect(cx + 4, cy + 4, 2, 2, shadow, 255);
+        g.fillRect(cx - 2, cy - 2, 7, 7, shadow, 255);
+        // Main gear
+        g.fillRect(cx - 1, cy - 5, 3, 11, color, 255);
+        g.fillRect(cx - 5, cy - 1, 11, 3, color, 255);
+        g.fillRect(cx - 4, cy - 4, 2, 2, color, 255);
+        g.fillRect(cx + 3, cy - 4, 2, 2, color, 255);
+        g.fillRect(cx - 4, cy + 3, 2, 2, color, 255);
+        g.fillRect(cx + 3, cy + 3, 2, 2, color, 255);
+        g.fillRect(cx - 3, cy - 3, 7, 7, color, 255);
+        // Center axle hole
+        g.fillRect(cx - 1, cy - 1, 3, 3, holeFill, 255);
+    }
+
+    private static void drawStopIcon(PluginGraphics g, int cx, int cy, int color, int shadow) {
+        g.fillRect(cx - 3, cy - 3, 8, 8, shadow, 255);
+        g.fillRect(cx - 4, cy - 4, 8, 8, color, 255);
+    }
+
+    private static void drawPauseIcon(PluginGraphics g, int cx, int cy, int color, int shadow) {
+        g.fillRect(cx - 3, cy - 4, 3, 10, shadow, 255);
+        g.fillRect(cx + 3, cy - 4, 3, 10, shadow, 255);
+        g.fillRect(cx - 4, cy - 5, 3, 10, color, 255);
+        g.fillRect(cx + 2, cy - 5, 3, 10, color, 255);
+    }
+
+    private static void drawPlayIcon(PluginGraphics g, int cx, int cy, int color, int shadow) {
+        int sx = cx - 2;
+        for (int col = 0; col < 5; col++) {
+            int colH = 9 - (col * 2);
+            int top = cy - (colH / 2);
+            g.fillRect(sx + col + 1, top + 1, 1, colH, shadow, 255);
+        }
+        for (int col = 0; col < 5; col++) {
+            int colH = 9 - (col * 2);
+            int top = cy - (colH / 2);
+            g.fillRect(sx + col, top, 1, colH, color, 255);
+        }
     }
 
     private static void drawStoneButton(PluginGraphics g, int x, int y, int w, int h, String label, int textRgb, boolean pressed) {
@@ -1101,22 +1291,28 @@ public class PluginPanelUI {
     // =========================================================================
 
     private static void drawSearchBar(PluginGraphics g, int x, int y, int w, int h) {
-        int bg = searchFocused ? 0x1a1510 : 0x16120d;
-        int border = searchFocused ? 0xffd700 : 0x453b2e;
+        int bg = searchFocused ? 0x17130f : 0x13100c;
+        int border = searchFocused ? 0xff981f : 0x3b3227;
         g.fillRect(x, y, w, h, bg, 255);
         g.drawRect(x, y, w, h, border);
+        g.drawHorizontalLine(x + 1, y + 1, w - 2, 0x090705);
+        g.drawVerticalLine(x + 1, y + 1, h - 2, 0x090705);
         boolean hasQuery = searchQuery != null && !searchQuery.isEmpty();
-        int textMaxW = hasQuery ? (w - 28) : (w - 12);
+        String prefix = "Search:";
+        int prefixW = g.getTextWidthBold(prefix) + 5;
+        g.drawStringBold(prefix, x + 6, y + 14, 0xff981f, true);
+        int textX = x + 6 + prefixW;
+        int textMaxW = (hasQuery ? (w - 28) : (w - 12)) - prefixW;
         if (hasQuery) {
             String display = searchFocused ? (searchQuery + "_") : searchQuery;
-            g.drawStringTruncated(display, x + 6, y + 14, textMaxW, 0xffffff, false);
+            g.drawStringTruncated(display, textX, y + 14, textMaxW, 0xffffff, true);
             int clearX = x + w - 20;
-            g.fillRect(clearX, y + 1, 19, h - 2, 0x352c22, 255);
-            g.drawString("X", clearX + 6, y + 14, 0xff9090, false);
+            g.fillRect(clearX, y + 1, 19, h - 2, 0x382e23, 255);
+            g.drawString("X", clearX + 6, y + 14, 0xff9090, true);
         } else {
-            String placeholder = searchFocused ? "_" : "Search...";
-            int col = searchFocused ? 0xffffff : 0x807464;
-            g.drawStringTruncated(placeholder, x + 6, y + 14, textMaxW, col, false);
+            String placeholder = searchFocused ? "_" : "Type to filter...";
+            int col = searchFocused ? 0xffffff : 0x7c7060;
+            g.drawStringTruncated(placeholder, textX, y + 14, textMaxW, col, true);
         }
     }
 
@@ -1128,37 +1324,32 @@ public class PluginPanelUI {
             for (; i < list.size(); i++) {
                 if (rowY + 36 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
                     ClientPlugin p = list.get(i);
-                    int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
+                    int rowFill = (i % 2 == 0) ? 0x2a241d : 0x231e18;
                     g.fillRect(x, rowY, w, 38, rowFill, 255);
                     g.drawHorizontalLine(x, rowY, w, 0x16130f);
-                    g.drawHorizontalLine(x, rowY + 37, w, 0x322b22);
+                    g.drawHorizontalLine(x, rowY + 37, w, 0x383025);
 
-                    // Seamless Segmented Toggle + CFG Control (docked flush against row borders and right edge)
                     int groupW = 84;
-                    int groupX = x + w - groupW;
-                    int btnY = rowY + 1;
+                    int groupX = x + w - groupW - 4;
+                    int btnY = rowY + 4;
                     int maxTextW = groupX - (x + 10) - 8;
 
-                    // Plugin Name and Description (bounded with RuneLite-style ellipsis truncation)
-                    g.drawStringBoldTruncated(p.getName() + " v" + p.getVersion(), x + 10, rowY + 16, maxTextW, 0xffffff, true);
-                    g.drawStringTruncated(p.getDescription(), x + 10, rowY + 30, maxTextW, 0xa09484, false);
+                    String name = p.getName();
+                    String ver = " v" + p.getVersion();
+                    int verW = g.getTextWidth(ver);
+                    int nameColor = p.isEnabled() ? 0xffd700 : 0xffffff;
+                    int nameMaxW = Math.max(40, maxTextW - verW);
+                    g.drawStringBoldTruncated(name, x + 10, rowY + 15, nameMaxW, nameColor, true);
+                    int drawnNameW = Math.min(nameMaxW, g.getTextWidthBold(name));
+                    g.drawString(ver, x + 10 + drawnNameW + 2, rowY + 15, 0x9c8e7a, true);
+                    g.drawStringTruncated(p.getDescription(), x + 10, rowY + 30, maxTextW, 0xb5a794, true);
 
-                    drawSegmentedToggleGroup(g, groupX, btnY, 50, 34, 36, p.isEnabled(), p.isEnabled() ? "ON" : "OFF");
+                    drawSegmentedToggleGroup(g, groupX, btnY, 50, 34, 30, p.isEnabled(), p.isEnabled() ? "ON" : "OFF");
                 }
                 rowY += 38;
             }
         } else if (searchQuery != null && !searchQuery.isEmpty()) {
-            g.drawString("No matching plugins.", x + 10, y + 20, 0xa09484, false);
-            return;
-        }
-        // Fill remaining well area with alternating empty rows
-        while (rowY <= DrawingArea.bottomY) {
-            int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
-            g.fillRect(x, rowY, w, 38, rowFill, 255);
-            g.drawHorizontalLine(x, rowY, w, 0x16130f);
-            g.drawHorizontalLine(x, rowY + 37, w, 0x322b22);
-            rowY += 38;
-            i++;
+            g.drawString("No matching plugins.", x + 10, y + 20, 0xa09484, true);
         }
     }
 
@@ -1170,41 +1361,36 @@ public class PluginPanelUI {
             for (; i < list.size(); i++) {
                 if (rowY + 36 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
                     ClientScript s = list.get(i);
-                    int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
+                    int rowFill = (i % 2 == 0) ? 0x2a241d : 0x231e18;
                     g.fillRect(x, rowY, w, 38, rowFill, 255);
                     g.drawHorizontalLine(x, rowY, w, 0x16130f);
-                    g.drawHorizontalLine(x, rowY + 37, w, 0x322b22);
+                    g.drawHorizontalLine(x, rowY + 37, w, 0x383025);
 
-                    // Seamless Segmented Controls (docked flush against row borders and right edge)
-                    int btnY = rowY + 1;
-                    int groupW = s.isRunning() ? (44 + 44 + 34) : (50 + 34);
-                    int groupX = x + w - groupW;
+                    int btnY = rowY + 4;
+                    int groupW = s.isRunning() ? (32 + 32 + 32) : (50 + 34);
+                    int groupX = x + w - groupW - 4;
                     int maxTextW = groupX - (x + 10) - 8;
 
-                    // Script Name and status (bounded with RuneLite-style ellipsis truncation)
-                    g.drawStringBoldTruncated(s.getName() + " v" + s.getVersion(), x + 10, rowY + 16, maxTextW, 0xffffff, true);
-                    g.drawStringTruncated(s.getDescription() + " [" + s.getStatus() + "]", x + 10, rowY + 30, maxTextW, s.isRunning() ? 0x60e080 : 0xa09484, false);
+                    String name = s.getName();
+                    String ver = " v" + s.getVersion();
+                    int verW = g.getTextWidth(ver);
+                    int nameColor = s.isRunning() ? 0xffd700 : 0xffffff;
+                    int nameMaxW = Math.max(40, maxTextW - verW);
+                    g.drawStringBoldTruncated(name, x + 10, rowY + 15, nameMaxW, nameColor, true);
+                    int drawnNameW = Math.min(nameMaxW, g.getTextWidthBold(name));
+                    g.drawString(ver, x + 10 + drawnNameW + 2, rowY + 15, 0x9c8e7a, true);
+                    g.drawStringTruncated(s.getDescription() + " [" + s.getStatus() + "]", x + 10, rowY + 30, maxTextW, s.isRunning() ? 0x8cff8c : 0xb5a794, true);
 
                     if (s.isRunning()) {
-                        drawSegmentedScriptGroup(g, groupX, btnY, 44, 44, 34, 36, s.isPaused());
+                        drawSegmentedScriptGroup(g, groupX, btnY, 32, 32, 32, 30, s.isPaused());
                     } else {
-                        drawSegmentedToggleGroup(g, groupX, btnY, 50, 34, 36, false, "START");
+                        drawSegmentedToggleGroup(g, groupX, btnY, 50, 34, 30, false, "START");
                     }
                 }
                 rowY += 38;
             }
         } else if (searchQuery != null && !searchQuery.isEmpty()) {
-            g.drawString("No matching scripts.", x + 10, y + 20, 0xa09484, false);
-            return;
-        }
-        // Fill remaining well area with alternating empty rows
-        while (rowY <= DrawingArea.bottomY) {
-            int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
-            g.fillRect(x, rowY, w, 38, rowFill, 255);
-            g.drawHorizontalLine(x, rowY, w, 0x16130f);
-            g.drawHorizontalLine(x, rowY + 37, w, 0x322b22);
-            rowY += 38;
-            i++;
+            g.drawString("No matching scripts.", x + 10, y + 20, 0xa09484, true);
         }
     }
 
@@ -1255,28 +1441,32 @@ public class PluginPanelUI {
         for (; i < entries.size(); i++) {
             if (rowY + 36 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
                 PluginRepoClient.RepoEntry entry = entries.get(i);
-                int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
+                int rowFill = (i % 2 == 0) ? 0x2a241d : 0x231e18;
                 g.fillRect(x, rowY, w, 38, rowFill, 255);
                 g.drawHorizontalLine(x, rowY, w, 0x16130f);
-                g.drawHorizontalLine(x, rowY + 37, w, 0x322b22);
+                g.drawHorizontalLine(x, rowY + 37, w, 0x383025);
 
                 int btnW = 74;
-                int btnX = x + w - btnW;
+                int btnX = x + w - btnW - 4;
                 int maxTextW = btnX - (x + 10) - 8;
 
                 String entryKey = entry.id.isEmpty() ? entry.name : entry.id;
                 boolean isBusy = busyId != null && busyId.equals(entryKey);
                 PluginRepoClient.InstallStatus status = PluginRepoClient.getInstallStatus(entry, pm);
-                String verText = "v" + entry.version;
+                String verText = " v" + entry.version;
                 if (status == PluginRepoClient.InstallStatus.UPDATE_AVAILABLE) {
                     SemVer installedVer = PluginRepoClient.findInstalledVersion(entry, pm);
                     if (installedVer != null) {
-                        verText = "v" + installedVer + " -> v" + entry.version;
+                        verText = " v" + installedVer + " -> v" + entry.version;
                     }
                 }
-                String title = entry.name + " " + verText + " (" + entry.author + ")";
-                g.drawStringBoldTruncated(title, x + 10, rowY + 16, maxTextW, 0xffffff, true);
-                g.drawStringTruncated(entry.description, x + 10, rowY + 30, maxTextW, 0xa09484, false);
+                String meta = verText + " (" + entry.author + ")";
+                int metaW = g.getTextWidth(meta);
+                int nameMaxW = Math.max(40, maxTextW - metaW);
+                g.drawStringBoldTruncated(entry.name, x + 10, rowY + 15, nameMaxW, 0xffffff, true);
+                int drawnNameW = Math.min(nameMaxW, g.getTextWidthBold(entry.name));
+                g.drawString(meta, x + 10 + drawnNameW + 2, rowY + 15, 0x9c8e7a, true);
+                g.drawStringTruncated(entry.description, x + 10, rowY + 30, maxTextW, 0xb5a794, true);
                 String btnLabel;
                 int btnColor;
                 if (isBusy) {
@@ -1293,19 +1483,11 @@ public class PluginPanelUI {
                     btnColor = 0xe06060;
                 } else {
                     btnLabel = "Install";
-                    btnColor = 0x60e080;
+                    btnColor = 0x8cff8c;
                 }
-                drawStoneButton(g, btnX, rowY + 1, btnW, 36, btnLabel, btnColor, false);
+                drawStoneButton(g, btnX, rowY + 4, btnW, 30, btnLabel, btnColor, false);
             }
             rowY += 38;
-        }
-        while (rowY <= DrawingArea.bottomY) {
-            int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
-            g.fillRect(x, rowY, w, 38, rowFill, 255);
-            g.drawHorizontalLine(x, rowY, w, 0x16130f);
-            g.drawHorizontalLine(x, rowY + 37, w, 0x322b22);
-            rowY += 38;
-            i++;
         }
     }
 
@@ -1354,9 +1536,21 @@ public class PluginPanelUI {
         }
 
         int rowY = y;
+        String lastSection = null;
         for (int i = 0; i < items.size(); i++) {
+            PluginConfigItem item = items.get(i);
+            String section = item.getSection();
+            if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                lastSection = section;
+                if (rowY + 20 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
+                    g.fillRect(x, rowY, w, 20, 0x1b1712, 255);
+                    g.drawHorizontalLine(x, rowY, w, 0x4e4230);
+                    g.drawHorizontalLine(x, rowY + 19, w, 0x322b22);
+                    g.drawStringBold(section.toUpperCase(), x + 10, rowY + 14, 0xffd700, true);
+                }
+                rowY += 20;
+            }
             if (rowY + 28 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
-                PluginConfigItem item = items.get(i);
                 int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
                 g.fillRect(x, rowY, w, 32, rowFill, 255);
                 g.drawHorizontalLine(x, rowY, w, 0x16130f);
@@ -1364,6 +1558,9 @@ public class PluginPanelUI {
 
                 int maxLabelW = (item.getType() == PluginConfigItem.Type.BOOLEAN) ? (w - 60 - 20)
                         : (item.getType() == PluginConfigItem.Type.INTEGER) ? (w - 126 - 20)
+                        : (item.getType() == PluginConfigItem.Type.SLIDER) ? (w - 150 - 52)
+                        : (item.getType() == PluginConfigItem.Type.COLOR) ? (w - 110 - 20)
+                        : (item.getType() == PluginConfigItem.Type.KEYBIND) ? (w - 110 - 20)
                         : (item.getType() == PluginConfigItem.Type.CHOICE) ? (w - DROPDOWN_WIDTH - 20) : (w - 230);
                 g.drawStringTruncated(item.getLabel(), x + 10, rowY + 20, maxLabelW, 0xffffff, false);
 
@@ -1410,6 +1607,46 @@ public class PluginPanelUI {
                     g.drawHorizontalLine(stepX + 98, btnY + btnH - 2, 27, 0x1f1a14);
                     g.drawVerticalLine(stepX + stepperW - 2, btnY + 1, btnH - 2, 0x1f1a14);
                     g.drawStringBold("+", stepX + 107, btnY + 19, 0xffffff, true);
+                } else if (item.getType() == PluginConfigItem.Type.SLIDER) {
+                    int currentVal = pm.getConfigInt(configTarget, item);
+                    int minV = item.getMinValue();
+                    int maxV = Math.max(minV + 1, item.getMaxValue());
+                    int clamped = Math.max(minV, Math.min(maxV, currentVal));
+                    int trackW = 150;
+                    int trackX = x + w - trackW;
+                    int trackY = rowY + 6;
+                    int trackH = 20;
+                    int fillW = (int) (((long) (clamped - minV) * (trackW - 4)) / (maxV - minV));
+                    g.fillRect(trackX, trackY, trackW, trackH, 0x1a1712, 255);
+                    g.drawRect(trackX, trackY, trackW, trackH, 0x4e4230);
+                    if (fillW > 0) {
+                        g.fillRect(trackX + 2, trackY + 2, fillW, trackH - 4, 0xb8860b, 255);
+                    }
+                    int knobX = Math.max(trackX + 2, Math.min(trackX + trackW - 6, trackX + 2 + fillW - 2));
+                    g.fillRect(knobX, trackY + 1, 4, trackH - 2, 0xffd700, 255);
+                    g.drawRightString(String.valueOf(clamped), trackX - 8, trackY + 14, 0xffd700);
+                } else if (item.getType() == PluginConfigItem.Type.COLOR) {
+                    int rgb = pm.getConfigInt(configTarget, item) & 0xffffff;
+                    int boxW = 110;
+                    int boxX = x + w - boxW;
+                    int boxY = rowY + 3;
+                    int boxH = 26;
+                    g.fillRect(boxX, boxY, boxW, boxH, 0x2a251e, 255);
+                    g.drawRect(boxX, boxY, boxW, boxH, 0x4e4230);
+                    g.fillRect(boxX + 4, boxY + 4, 22, boxH - 8, rgb, 255);
+                    g.drawRect(boxX + 4, boxY + 4, 22, boxH - 8, 0x010101);
+                    g.drawString(formatHexRgb(rgb), boxX + 34, boxY + 17, 0xffd700, true);
+                } else if (item.getType() == PluginConfigItem.Type.KEYBIND) {
+                    boolean capturing = item.getKey().equals(capturingKeybindKey);
+                    Object rawVal = pm.getConfigValue(configTarget, item);
+                    String keyLabel = capturing ? "Press key..." : (rawVal == null || String.valueOf(rawVal).isEmpty() ? "None" : String.valueOf(rawVal));
+                    int boxW = 110;
+                    int boxX = x + w - boxW;
+                    int boxY = rowY + 3;
+                    int boxH = 26;
+                    g.fillRect(boxX, boxY, boxW, boxH, capturing ? 0x3b2d14 : 0x2a251e, 255);
+                    g.drawRect(boxX, boxY, boxW, boxH, capturing ? 0xffd700 : 0x4e4230);
+                    g.drawCenteredStringShadow(keyLabel, boxX + boxW / 2, boxY + 17, capturing ? 0xffd700 : 0xffffff);
                 } else if (item.getType() == PluginConfigItem.Type.CHOICE) {
                     String currentVal = String.valueOf(pm.getConfigValue(configTarget, item));
                     int dropX = x + w - DROPDOWN_WIDTH;
@@ -1481,8 +1718,14 @@ public class PluginPanelUI {
 
         String currentVal = String.valueOf(pm.getConfigValue(configTarget, item));
         int listW = (maxDropScroll > 0) ? (dropW - 8) : (dropW - 2);
+        int savedTopX = DrawingArea.topX;
+        int savedTopY = DrawingArea.topY;
+        int savedBottomX = DrawingArea.bottomX;
+        int savedBottomY = DrawingArea.bottomY;
         try {
-            DrawingArea.setDrawingArea(dropY + dropH - 1, dropX + 1, dropX + 1 + listW, dropY + 1);
+            int clipTopY = Math.max(savedTopY, dropY + 1);
+            int clipBottomY = Math.min(savedBottomY, dropY + dropH - 1);
+            DrawingArea.setDrawingArea(clipBottomY, Math.max(savedTopX, dropX + 1), Math.min(savedBottomX, dropX + 1 + listW), clipTopY);
             int optY = dropY + 1 - dropdownScrollOffset;
             for (int ci = 0; ci < choices.length; ci++) {
                 if (optY + DROPDOWN_ROW_H >= dropY && optY <= dropY + dropH) {
@@ -1495,7 +1738,7 @@ public class PluginPanelUI {
                 optY += DROPDOWN_ROW_H;
             }
         } finally {
-            DrawingArea.defaultDrawingAreaSize();
+            DrawingArea.setDrawingArea(savedBottomY, savedTopX, savedBottomX, savedTopY);
         }
 
         if (maxDropScroll > 0) {
@@ -1781,9 +2024,9 @@ public class PluginPanelUI {
             for (ClientPlugin p : list) {
                 if (rowY + 36 >= contentY + 26 && rowY <= contentY + contentH) {
                     int groupW = 84;
-                    int groupX = wellInnerX + wellInnerW - groupW;
-                    int btnY = rowY + 1;
-                    int btnH = 36;
+                    int groupX = wellInnerX + wellInnerW - groupW - 4;
+                    int btnY = rowY + 4;
+                    int btnH = 30;
 
                     // Toggle segment
                     if (cx >= groupX && cx < groupX + 50 && cy >= btnY && cy <= btnY + btnH) {
@@ -1813,23 +2056,23 @@ public class PluginPanelUI {
             int rowY = contentY + 28 - scrollOffset;
             for (ClientScript s : list) {
                 if (rowY + 36 >= contentY + 26 && rowY <= contentY + contentH) {
-                    int btnY = rowY + 1;
-                    int btnH = 36;
+                    int btnY = rowY + 4;
+                    int btnH = 30;
                     if (s.isRunning()) {
-                        int groupW = 44 + 44 + 34; // 122px
-                        int groupX = wellInnerX + wellInnerW - groupW;
+                        int groupW = 32 + 32 + 32; // 96px
+                        int groupX = wellInnerX + wellInnerW - groupW - 4;
                         // STOP
-                        if (cx >= groupX && cx < groupX + 44 && cy >= btnY && cy <= btnY + btnH) {
+                        if (cx >= groupX && cx < groupX + 32 && cy >= btnY && cy <= btnY + btnH) {
                             pm.stopScript(s);
                             return true;
                         }
                         // PAUSE / RESUME
-                        if (cx >= groupX + 44 && cx < groupX + 88 && cy >= btnY && cy <= btnY + btnH) {
+                        if (cx >= groupX + 32 && cx < groupX + 64 && cy >= btnY && cy <= btnY + btnH) {
                             pm.pauseResumeScript(s);
                             return true;
                         }
                         // CFG
-                        if (cx >= groupX + 88 && cx <= groupX + groupW && cy >= btnY && cy <= btnY + btnH) {
+                        if (cx >= groupX + 64 && cx <= groupX + groupW && cy >= btnY && cy <= btnY + btnH) {
                             configTarget = s;
                             configReturnTab = 1;
                             currentModalTab = 3;
@@ -1838,7 +2081,7 @@ public class PluginPanelUI {
                         }
                     } else {
                         int groupW = 50 + 34; // 84px
-                        int groupX = wellInnerX + wellInnerW - groupW;
+                        int groupX = wellInnerX + wellInnerW - groupW - 4;
                         // START
                         if (cx >= groupX && cx < groupX + 50 && cy >= btnY && cy <= btnY + btnH) {
                             pm.startScript(s);
@@ -1954,7 +2197,8 @@ public class PluginPanelUI {
                 // Cancel
                 int cancelX = edX + edW - 10 - btnW * 2 - 8;
                 if (cx >= cancelX && cx <= cancelX + btnW && cy >= btnY && cy <= btnY + btnH) {
-                    editingStringKey = null;
+                    capturingKeybindKey = null;
+        editingStringKey = null;
                     editingStringValue = "";
                     editingStringCursor = 0;
                     editorLines = null;
@@ -2023,7 +2267,18 @@ public class PluginPanelUI {
                     return true;
                 }
                 int headerDropX = wellInnerX + wellInnerW - DROPDOWN_WIDTH;
-                int headerRowY = contentY + headerH + 2 - scrollOffset + dropBounds[4] * 32;
+                int headerRowY = contentY + headerH + 2 - scrollOffset;
+                String hdrLastSec = null;
+                for (int hi = 0; hi <= dropBounds[4] && hi < items.size(); hi++) {
+                    String hSec = items.get(hi).getSection();
+                    if (hSec != null && !hSec.isEmpty() && !hSec.equals(hdrLastSec)) {
+                        hdrLastSec = hSec;
+                        headerRowY += 20;
+                    }
+                    if (hi < dropBounds[4]) {
+                        headerRowY += 32;
+                    }
+                }
                 if (cx >= headerDropX && cx <= headerDropX + DROPDOWN_WIDTH
                         && cy >= headerRowY + 1 && cy <= headerRowY + 31) {
                     openDropdownKey = null;
@@ -2035,7 +2290,13 @@ public class PluginPanelUI {
             }
 
             int rowY = contentY + headerH + 2 - scrollOffset;
+            String lastSection = null;
             for (PluginConfigItem item : items) {
+                String section = item.getSection();
+                if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                    lastSection = section;
+                    rowY += 20;
+                }
                 if (rowY + 32 >= contentY + headerH && rowY <= contentY + contentH) {
                     int btnY = rowY + 1;
                     int btnH = 30;
@@ -2071,6 +2332,37 @@ public class PluginPanelUI {
                             int currentVal = pm.getConfigInt(configTarget, item);
                             int nextVal = Math.min(item.getMaxValue(), currentVal + step);
                             pm.setConfigValue(configTarget, item, nextVal);
+                            return true;
+                        }
+                    } else if (item.getType() == PluginConfigItem.Type.SLIDER) {
+                        int trackW = 150;
+                        int trackX = wellInnerX + wellInnerW - trackW;
+                        if (cx >= trackX && cx <= trackX + trackW && cy >= btnY && cy <= btnY + btnH) {
+                            applySliderValue(pm, item, cx, trackX, trackW);
+                            return true;
+                        }
+                    } else if (item.getType() == PluginConfigItem.Type.COLOR) {
+                        int boxW = 110;
+                        int boxX = wellInnerX + wellInnerW - boxW;
+                        if (cx >= boxX && cx <= boxX + boxW && cy >= btnY && cy <= btnY + btnH) {
+                            int curRgb = pm.getConfigInt(configTarget, item) & 0xffffff;
+                            int nextIdx = 0;
+                            for (int pi = 0; pi < COLOR_PALETTE.length; pi++) {
+                                if (COLOR_PALETTE[pi] == curRgb) {
+                                    nextIdx = (pi + 1) % COLOR_PALETTE.length;
+                                    break;
+                                }
+                            }
+                            pm.setConfigValue(configTarget, item, COLOR_PALETTE[nextIdx]);
+                            return true;
+                        }
+                    } else if (item.getType() == PluginConfigItem.Type.KEYBIND) {
+                        int boxW = 110;
+                        int boxX = wellInnerX + wellInnerW - boxW;
+                        if (cx >= boxX && cx <= boxX + boxW && cy >= btnY && cy <= btnY + btnH) {
+                            String targetKey = item.getKey().equals(capturingKeybindKey) ? null : item.getKey();
+                            commitStringEdit(pm);
+                            capturingKeybindKey = targetKey;
                             return true;
                         }
                     } else if (item.getType() == PluginConfigItem.Type.CHOICE && item.getChoices() != null && item.getChoices().length > 0) {

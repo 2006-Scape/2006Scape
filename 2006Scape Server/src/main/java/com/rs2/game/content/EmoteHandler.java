@@ -1,6 +1,7 @@
 package com.rs2.game.content;
 
 import java.util.HashMap;
+import com.rs2.event.impl.EmoteEvent;
 import com.rs2.game.players.Player;
 
 public class EmoteHandler {
@@ -58,9 +59,7 @@ public class EmoteHandler {
 		if (EMOTES != null && this.EMOTES == null) {
 			this.EMOTES = EMOTES;
 			if (EMOTES.animID != 1) {
-				if (player.tutorialProgress == 10) {
-					player.getDialogueHandler().sendDialogues(3039, 0);
-				}
+				player.post(new EmoteEvent(buttonId));
 				player.startAnimation(EMOTES.animID);
 				EMOTES = null;
 				this.EMOTES = null;

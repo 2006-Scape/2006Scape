@@ -1024,14 +1024,6 @@ public class Commands implements PacketType {
                 }
                 player.getPacketSender().sendSound(Integer.parseInt(arguments[0]), 100, 0);
                 break;
-            case "tutprog":
-                if (arguments.length == 0) {
-                    player.getPacketSender().sendMessage("You must specify an ID: ::tutprog 10");
-                    return;
-                }
-                player.tutorialProgress = Integer.parseInt(arguments[0]);
-                ;
-                break;
             case "song":
                 if (arguments.length == 0) {
                     player.getPacketSender().sendMessage("You must specify an ID: ::song 10");

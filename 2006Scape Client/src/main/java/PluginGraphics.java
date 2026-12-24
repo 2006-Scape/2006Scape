@@ -5,6 +5,33 @@
 public class PluginGraphics {
 
     private final Game game;
+    private int topLeftStackY = 0;
+    private int topRightStackY = 0;
+    private int bottomLeftStackY = 0;
+    private int bottomRightStackY = 0;
+    private static final int PANEL_BG_KEY = 0x121212;
+    private static final class CachedPanel {
+        Object rowsRef;
+        int rowsSize;
+        int width;
+        int height;
+        int[] pixels;
+    }
+    private final java.util.Map<String, CachedPanel> panelCache = new java.util.HashMap<>();
+
+    public void resetOverlayPanelStack() {
+        topLeftStackY = 0;
+        if (game != null && ClientSettings.isModernLayout()) {
+            if (game.showInfo) {
+                topLeftStackY = 106;
+            } else if (game.customSettingShowExperiencePerHour) {
+                topLeftStackY = 61;
+            }
+        }
+        topRightStackY = 0;
+        bottomLeftStackY = 0;
+        bottomRightStackY = 0;
+    }
 
     public PluginGraphics(Game game) {
         this.game = game;
@@ -53,6 +80,167 @@ public class PluginGraphics {
             drawHorizontalLine(x + 1, y + 20, w - 2, 0x5a5243);
             if (game.aTextDrawingArea_1271 != null) {
                 game.aTextDrawingArea_1271.textLeft(RSColors.WHITE_DARKER, title, y + 15, x + 6);
+            }
+        }
+    }
+
+    /**
+     * Draws an anchored translucent overlay panel from prebuilt row descriptors in compiled Java,
+     * avoiding per-frame script interpretation overhead.
+     */
+    public void drawOverlayPanel(String position, int maxWidth, String title, java.util.List<?> rows) {
+        if (game == null || rows == null) return;
+        int vw = getViewportWidth();
+        int vh = getViewportHeight();
+        int panelW = Math.max(170, Math.min(maxWidth, vw - 20));
+        int innerW = panelW - 14;
+
+        int contentH = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            Object entry = rows.get(i);
+            int gap = 0;
+            int step = 12;
+            if (entry instanceof java.util.Map<?, ?>) {
+                java.util.Map<?, ?> m = (java.util.Map<?, ?>) entry;
+                Object gObj = m.get("gap");
+                if (gObj instanceof Number) gap = ((Number) gObj).intValue();
+                Object hObj = m.get("height");
+                if (hObj instanceof Number) step = ((Number) hObj).intValue();
+            }
+            contentH += gap + step;
+        }
+        int panelH = 38 + contentH + 8;
+
+        int px = 8;
+        int py = 28;
+        if ("Top Right".equals(position)) {
+            px = Math.max(8, vw - panelW - 8);
+            py = 28 + topRightStackY;
+            topRightStackY += panelH + 4;
+        } else if ("Bottom Left".equals(position)) {
+            py = Math.max(28, vh - panelH - 8 - bottomLeftStackY);
+            bottomLeftStackY += panelH + 4;
+        } else if ("Bottom Right".equals(position)) {
+            px = Math.max(8, vw - panelW - 8);
+            py = Math.max(28, vh - panelH - 8 - bottomRightStackY);
+            bottomRightStackY += panelH + 4;
+        } else {
+            py = 28 + topLeftStackY;
+            topLeftStackY += panelH + 4;
+        }
+
+        String cacheKey = title != null ? title : "";
+        CachedPanel cp = panelCache.get(cacheKey);
+        if (cp == null || cp.rowsRef != rows || cp.rowsSize != rows.size() || cp.width != panelW || cp.height != panelH) {
+            if (panelCache.size() > 16) {
+                panelCache.clear();
+            }
+            if (cp == null) {
+                cp = new CachedPanel();
+                panelCache.put(cacheKey, cp);
+            }
+            int total = panelW * panelH;
+            int[] buf = (cp.pixels != null && cp.pixels.length == total) ? cp.pixels : new int[total];
+            java.util.Arrays.fill(buf, PANEL_BG_KEY);
+
+            // Save DrawingArea state
+            int[] oldPixels = DrawingArea.pixels;
+            int oldW = DrawingArea.width;
+            int oldH = DrawingArea.height;
+            int oldTopX = DrawingArea.topX;
+            int oldTopY = DrawingArea.topY;
+            int oldBotX = DrawingArea.bottomX;
+            int oldBotY = DrawingArea.bottomY;
+
+            DrawingArea.initDrawingArea(panelH, panelW, buf);
+
+            // Render opaque border, header, and text into cached buffer (background stays PANEL_BG_KEY)
+            drawRect(0, 0, panelW, panelH, 0x5a5243);
+            drawRect(1, 1, panelW - 2, panelH - 2, 0x2b271f);
+            if (title != null && !title.isEmpty()) {
+                fillRect(2, 2, panelW - 4, 18, 0x2b271f, 255);
+                drawHorizontalLine(1, 20, panelW - 2, 0x5a5243);
+                if (game.aTextDrawingArea_1271 != null) {
+                    game.aTextDrawingArea_1271.textLeft(RSColors.WHITE_DARKER, title, 15, 6);
+                }
+            }
+
+            int y = 33;
+            for (int i = 0; i < rows.size(); i++) {
+                Object entry = rows.get(i);
+                if (entry instanceof java.util.Map<?, ?>) {
+                    java.util.Map<?, ?> m = (java.util.Map<?, ?>) entry;
+                    Object gObj = m.get("gap");
+                    if (gObj instanceof Number) y += ((Number) gObj).intValue();
+                    String text = m.get("text") != null ? String.valueOf(m.get("text")) : "";
+                    int color = (m.get("color") instanceof Number) ? ((Number) m.get("color")).intValue() : 0xFFFFFF;
+                    boolean bold = Boolean.TRUE.equals(m.get("bold"));
+                    int indent = (m.get("indent") instanceof Number) ? ((Number) m.get("indent")).intValue() : 0;
+                    int rightReserve = (m.get("rightReserve") instanceof Number) ? ((Number) m.get("rightReserve")).intValue() : 0;
+                    int rowMaxW = innerW - indent - rightReserve;
+                    if (!text.isEmpty() && rowMaxW > 0) {
+                        if (bold) {
+                            drawStringBoldTruncated(text, 7 + indent, y, rowMaxW, color, true);
+                        } else {
+                            drawStringTruncated(text, 7 + indent, y, rowMaxW, color, true);
+                        }
+                    }
+                    if (m.get("rightText") != null) {
+                        String rText = String.valueOf(m.get("rightText"));
+                        int rCol = (m.get("rightColor") instanceof Number) ? ((Number) m.get("rightColor")).intValue() : 0xFFFFFF;
+                        drawRightString(rText, panelW - 7, y, rCol);
+                    }
+                    Object hObj = m.get("height");
+                    y += (hObj instanceof Number) ? ((Number) hObj).intValue() : 12;
+                } else if (entry != null) {
+                    drawStringTruncated(String.valueOf(entry), 7, y, innerW, 0xFFFFFF, true);
+                    y += 12;
+                }
+            }
+
+            // Restore DrawingArea state
+            DrawingArea.pixels = oldPixels;
+            DrawingArea.width = oldW;
+            DrawingArea.height = oldH;
+            DrawingArea.topX = oldTopX;
+            DrawingArea.topY = oldTopY;
+            DrawingArea.bottomX = oldBotX;
+            DrawingArea.bottomY = oldBotY;
+
+            cp.rowsRef = rows;
+            cp.rowsSize = rows.size();
+            cp.width = panelW;
+            cp.height = panelH;
+            cp.pixels = buf;
+        }
+
+        // Fast blit cached panel into DrawingArea (blend background pixels at alpha=190, copy others opaque)
+        int[] src = cp.pixels;
+        int[] dst = DrawingArea.pixels;
+        if (dst == null || src == null) return;
+        int dw = DrawingArea.width;
+        int minX = Math.max(DrawingArea.topX, px);
+        int maxX = Math.min(DrawingArea.bottomX, px + panelW);
+        int minY = Math.max(DrawingArea.topY, py);
+        int maxY = Math.min(DrawingArea.bottomY, py + panelH);
+        int inv = 65; // 255 - 190
+        int bgR = 0x12 * 190;
+        int bgG = 0x12 * 190;
+        int bgB = 0x12 * 190;
+        for (int dy = minY; dy < maxY; dy++) {
+            int sRow = (dy - py) * panelW;
+            int dRow = dy * dw;
+            for (int dx = minX; dx < maxX; dx++) {
+                int c = src[sRow + (dx - px)];
+                if (c == PANEL_BG_KEY) {
+                    int bg = dst[dRow + dx];
+                    int r = (bgR + ((bg >> 16) & 0xff) * inv) >> 8;
+                    int g = (bgG + ((bg >> 8) & 0xff) * inv) >> 8;
+                    int b = (bgB + (bg & 0xff) * inv) >> 8;
+                    dst[dRow + dx] = (r << 16) | (g << 8) | b;
+                } else {
+                    dst[dRow + dx] = c;
+                }
             }
         }
     }
@@ -340,5 +528,378 @@ public class PluginGraphics {
         if (label != null && !label.isEmpty()) {
             drawTileOverlay(area.centerX(), area.centerY(), rgb, label);
         }
+    }
+
+    public void drawCenteredStringShadow(String text, int x, int y, int rgb) {
+        if (text == null || text.isEmpty() || game == null) return;
+        TextDrawingArea font = game.aTextDrawingArea_1270 != null ? game.aTextDrawingArea_1270 : game.aTextDrawingArea_1271;
+        if (font != null) {
+            font.textCenterShadow(rgb, x, text, y, true);
+        }
+    }
+
+    public void drawPixel(int x, int y, int rgb) {
+        if (DrawingArea.pixels != null && x >= 0 && y >= 0 && x < DrawingArea.width && y < DrawingArea.height) {
+            DrawingArea.pixels[y * DrawingArea.width + x] = rgb;
+        }
+    }
+
+    public void fillCircle(int cx, int cy, int radius, int rgb) {
+        fillCircleClippedY(cx, cy, radius, cy - radius, rgb);
+    }
+
+    public void fillCircleClippedY(int cx, int cy, int radius, int minY, int rgb) {
+        if (DrawingArea.pixels == null || radius <= 0) return;
+        int rSq = radius * radius;
+        for (int dy = -radius; dy <= radius; dy++) {
+            int py = cy + dy;
+            if (py < minY || py < 0 || py >= DrawingArea.height) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
+                int px = cx + dx;
+                if (px < 0 || px >= DrawingArea.width) continue;
+                if (dx * dx + dy * dy <= rSq) {
+                    DrawingArea.pixels[py * DrawingArea.width + px] = rgb;
+                }
+            }
+        }
+    }
+
+    public void drawCircle(int cx, int cy, int radius, int rgb) {
+        if (DrawingArea.pixels == null || radius <= 0) return;
+        int innerSq = (radius - 1) * (radius - 1);
+        int outerSq = radius * radius;
+        for (int dy = -radius; dy <= radius; dy++) {
+            int py = cy + dy;
+            if (py < 0 || py >= DrawingArea.height) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
+                int px = cx + dx;
+                if (px < 0 || px >= DrawingArea.width) continue;
+                int distSq = dx * dx + dy * dy;
+                if (distSq > innerSq && distSq <= outerSq) {
+                    DrawingArea.pixels[py * DrawingArea.width + px] = rgb;
+                }
+            }
+        }
+    }
+
+    public void drawMonoBitmap(int x, int y, String rowsCsv, int rgb, boolean shadow) {
+        if (DrawingArea.pixels == null || rowsCsv == null || rowsCsv.isEmpty()) return;
+        String[] rows = rowsCsv.split(",");
+        for (int row = 0; row < rows.length; row++) {
+            String bits = rows[row];
+            for (int col = 0; col < bits.length(); col++) {
+                if (bits.charAt(col) == '1') {
+                    if (shadow) {
+                        drawPixel(x + col + 1, y + row + 1, 0x0b0907);
+                    }
+                    drawPixel(x + col, y + row, rgb);
+                }
+            }
+        }
+    }
+
+    private static final class CachedSprite {
+        final int width;
+        final int height;
+        final int[] pixels;
+
+        CachedSprite(int width, int height, int[] pixels) {
+            this.width = width;
+            this.height = height;
+            this.pixels = pixels;
+        }
+    }
+
+    private static final java.util.Map<String, CachedSprite> SPRITE_CACHE = new java.util.HashMap<>();
+
+    /**
+     * Decodes (once, cached by cacheKey) and alpha-blends a palette-RLE Base64 ARGB sprite.
+     */
+    public void drawBase64Sprite(String cacheKey, String base64Data, int x, int y) {
+        if (DrawingArea.pixels == null || cacheKey == null || base64Data == null || base64Data.isEmpty()) return;
+        CachedSprite sprite = SPRITE_CACHE.get(cacheKey);
+        if (sprite == null) {
+            sprite = decodeBase64Sprite(base64Data);
+            if (sprite == null) return;
+            SPRITE_CACHE.put(cacheKey, sprite);
+        }
+        int sw = sprite.width;
+        int sh = sprite.height;
+        int[] src = sprite.pixels;
+        int[] dst = DrawingArea.pixels;
+        int dw = DrawingArea.width;
+        int dh = DrawingArea.height;
+
+        for (int sy = 0; sy < sh; sy++) {
+            int dy = y + sy;
+            if (dy < 0 || dy >= dh) continue;
+            int srcRow = sy * sw;
+            int dstRow = dy * dw;
+            for (int sx = 0; sx < sw; sx++) {
+                int dx = x + sx;
+                if (dx < 0 || dx >= dw) continue;
+                int argb = src[srcRow + sx];
+                int alpha = (argb >>> 24) & 0xff;
+                if (alpha == 0) continue;
+                if (alpha == 255) {
+                    dst[dstRow + dx] = argb & 0xffffff;
+                } else {
+                    int inv = 255 - alpha;
+                    int bg = dst[dstRow + dx];
+                    int r = (((argb >> 16) & 0xff) * alpha + ((bg >> 16) & 0xff) * inv) / 255;
+                    int g = (((argb >> 8) & 0xff) * alpha + ((bg >> 8) & 0xff) * inv) / 255;
+                    int b = ((argb & 0xff) * alpha + (bg & 0xff) * inv) / 255;
+                    dst[dstRow + dx] = (r << 16) | (g << 8) | b;
+                }
+            }
+        }
+    }
+
+    private static CachedSprite decodeBase64Sprite(String b64) {
+        byte[] raw = decodeBase64Bytes(b64);
+        if (raw == null || raw.length < 6) return null;
+        int w = ((raw[0] & 0xff) << 8) | (raw[1] & 0xff);
+        int h = ((raw[2] & 0xff) << 8) | (raw[3] & 0xff);
+        int palLen = ((raw[4] & 0xff) << 8) | (raw[5] & 0xff);
+        int pos = 6;
+        if (w <= 0 || h <= 0 || palLen <= 0 || pos + palLen * 4 > raw.length) return null;
+        int[] palette = new int[palLen];
+        for (int i = 0; i < palLen; i++) {
+            palette[i] = ((raw[pos] & 0xff) << 24)
+                | ((raw[pos + 1] & 0xff) << 16)
+                | ((raw[pos + 2] & 0xff) << 8)
+                | (raw[pos + 3] & 0xff);
+            pos += 4;
+        }
+        int total = w * h;
+        int[] pixels = new int[total];
+        int out = 0;
+        while (pos < raw.length && out < total) {
+            int ctrl = raw[pos++] & 0xff;
+            if ((ctrl & 0x80) != 0) {
+                if (pos >= raw.length) break;
+                int count = (ctrl & 0x7f) + 1;
+                int idx = raw[pos++] & 0xff;
+                int col = (idx < palLen) ? palette[idx] : 0;
+                for (int k = 0; k < count && out < total; k++) {
+                    pixels[out++] = col;
+                }
+            } else {
+                pixels[out++] = (ctrl < palLen) ? palette[ctrl] : 0;
+            }
+        }
+        return new CachedSprite(w, h, pixels);
+    }
+
+    private static byte[] decodeBase64Bytes(String s) {
+        int len = s.length();
+        byte[] out = new byte[(len * 3) / 4];
+        int outIdx = 0;
+        int buf = 0;
+        int bits = 0;
+        for (int i = 0; i < len; i++) {
+            char c = s.charAt(i);
+            int val;
+            if (c >= 'A' && c <= 'Z') val = c - 'A';
+            else if (c >= 'a' && c <= 'z') val = c - 'a' + 26;
+            else if (c >= '0' && c <= '9') val = c - '0' + 52;
+            else if (c == '+') val = 62;
+            else if (c == '/') val = 63;
+            else continue;
+            buf = (buf << 6) | val;
+            bits += 6;
+            if (bits >= 8) {
+                bits -= 8;
+                out[outIdx++] = (byte) ((buf >> bits) & 0xff);
+            }
+        }
+        if (outIdx == out.length) return out;
+        byte[] trimmed = new byte[outIdx];
+        System.arraycopy(out, 0, trimmed, 0, outIdx);
+        return trimmed;
+    }
+
+    /**
+     * Draws a 3x3 colored dot on the minimap at the given world tile coordinates.
+     * Intended to be called from onRenderMinimap() while DrawingArea is bound to the minimap buffer.
+     */
+    public void drawMinimapDot(int worldX, int worldY, int rgb) {
+        if (game.myPlayer == null) return;
+        int dx = ((worldX - game.baseX) * 4 + 2) - (game.myPlayer.x / 32);
+        int dy = ((worldY - game.baseY) * 4 + 2) - (game.myPlayer.y / 32);
+        if (dx * dx + dy * dy > 6400) return;
+
+        int angle = (game.minimapInt1 + game.minimapInt2) & 0x7ff;
+        int sin = Model.modelIntArray1[angle] * 256 / (game.minimapInt3 + 256);
+        int cos = Model.modelIntArray2[angle] * 256 / (game.minimapInt3 + 256);
+        int mx = (dy * sin + dx * cos) >> 16;
+        int my = (dy * cos - dx * sin) >> 16;
+        int sx = 94 + mx + 4;
+        int sy = 83 - my - 4;
+        if (sx < 1 || sy < 1 || sx + 1 >= DrawingArea.width || sy + 1 >= DrawingArea.height) return;
+        DrawingArea.fillArea(3, sy - 1, rgb, 3, sx - 1);
+    }
+
+    /**
+     * Draws a clipped 1px line in screen coordinates using Bresenham's algorithm.
+     */
+    public void drawLine(int x0, int y0, int x1, int y1, int rgb) {
+        int[] pixels = DrawingArea.pixels;
+        int w = DrawingArea.width;
+        if (pixels == null || w <= 0) return;
+        int minX = Math.max(0, DrawingArea.topX);
+        int maxX = Math.min(w, DrawingArea.bottomX);
+        int minY = Math.max(0, DrawingArea.topY);
+        int maxY = Math.min(DrawingArea.height, DrawingArea.bottomY);
+        int color = rgb & 0xffffff;
+
+        int dx = Math.abs(x1 - x0);
+        int sx = x0 < x1 ? 1 : -1;
+        int dy = -Math.abs(y1 - y0);
+        int sy = y0 < y1 ? 1 : -1;
+        int err = dx + dy;
+        while (true) {
+            if (x0 >= minX && x0 < maxX && y0 >= minY && y0 < maxY) {
+                pixels[x0 + y0 * w] = color;
+            }
+            if (x0 == x1 && y0 == y1) break;
+            int e2 = 2 * err;
+            if (e2 >= dy) {
+                err += dy;
+                x0 += sx;
+            }
+            if (e2 <= dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+    }
+
+    /**
+     * Draws a line between two world coordinates projected to screen space.
+     */
+    public void drawWorldLine(int x1, int y1, int x2, int y2, int heightOffset, int rgb) {
+        int[] p1 = worldToScreen(x1, y1, heightOffset);
+        int[] p2 = worldToScreen(x2, y2, heightOffset);
+        if (p1 == null || p2 == null) return;
+        drawLine(p1[0], p1[1], p2[0], p2[1], rgb);
+    }
+
+    /**
+     * Draws an item icon sprite at the given screen coordinates.
+     */
+    public void drawItemSprite(int itemId, int x, int y) {
+        drawItemSprite(itemId, 1, x, y);
+    }
+
+    /**
+     * Draws an item icon sprite for the specified stack amount at the given screen coordinates.
+     */
+    public void drawItemSprite(int itemId, int amount, int x, int y) {
+        if (itemId < 0) return;
+        try {
+            Sprite sprite = ItemDef.getSprite(itemId, Math.max(1, amount), 0);
+            if (sprite != null) {
+                sprite.drawSprite(x, y);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Draws a projected 3D bounding-box hull around an NPC.
+     */
+    public void drawNpcHull(PluginContext.NpcWrapper npc, int rgb) {
+        if (npc == null) return;
+        int size = Math.max(1, npc.size);
+        drawTileBox(npc.worldX, npc.worldY, size, size, 120, rgb);
+    }
+
+    /**
+     * Draws a projected 3D bounding-box outline around a scene object.
+     */
+    public void drawObjectOutline(PluginContext.SceneObjectWrapper obj, int rgb) {
+        if (obj == null) return;
+        drawTileBox(obj.worldX, obj.worldY, 1, 1, 110, rgb);
+    }
+
+    private int[] worldCornerToScreen(int worldX, int worldY, int heightOffset) {
+        int localX = worldX - game.baseX;
+        int localY = worldY - game.baseY;
+        if (localX < 0 || localX > 104 || localY < 0 || localY > 104) {
+            return null;
+        }
+        game.calcEntityScreenPos(localX * 128, heightOffset, localY * 128);
+        if (game.spriteDrawX < 0 || game.spriteDrawY < 0) {
+            return null;
+        }
+        return new int[]{game.spriteDrawX, game.spriteDrawY};
+    }
+
+    private void drawTileBox(int worldX, int worldY, int sizeX, int sizeY, int height, int rgb) {
+        int x2 = worldX + sizeX;
+        int y2 = worldY + sizeY;
+        int[] b0 = worldCornerToScreen(worldX, worldY, 0);
+        int[] b1 = worldCornerToScreen(x2, worldY, 0);
+        int[] b2 = worldCornerToScreen(x2, y2, 0);
+        int[] b3 = worldCornerToScreen(worldX, y2, 0);
+        int[] t0 = worldCornerToScreen(worldX, worldY, height);
+        int[] t1 = worldCornerToScreen(x2, worldY, height);
+        int[] t2 = worldCornerToScreen(x2, y2, height);
+        int[] t3 = worldCornerToScreen(worldX, y2, height);
+        if (b0 != null && b1 != null) drawLine(b0[0], b0[1], b1[0], b1[1], rgb);
+        if (b1 != null && b2 != null) drawLine(b1[0], b1[1], b2[0], b2[1], rgb);
+        if (b2 != null && b3 != null) drawLine(b2[0], b2[1], b3[0], b3[1], rgb);
+        if (b3 != null && b0 != null) drawLine(b3[0], b3[1], b0[0], b0[1], rgb);
+        if (t0 != null && t1 != null) drawLine(t0[0], t0[1], t1[0], t1[1], rgb);
+        if (t1 != null && t2 != null) drawLine(t1[0], t1[1], t2[0], t2[1], rgb);
+        if (t2 != null && t3 != null) drawLine(t2[0], t2[1], t3[0], t3[1], rgb);
+        if (t3 != null && t0 != null) drawLine(t3[0], t3[1], t0[0], t0[1], rgb);
+        if (b0 != null && t0 != null) drawLine(b0[0], b0[1], t0[0], t0[1], rgb);
+        if (b1 != null && t1 != null) drawLine(b1[0], b1[1], t1[0], t1[1], rgb);
+        if (b2 != null && t2 != null) drawLine(b2[0], b2[1], t2[0], t2[1], rgb);
+        if (b3 != null && t3 != null) drawLine(b3[0], b3[1], t3[0], t3[1], rgb);
+    }
+
+    public static final class OverlayButton {
+        public final String id;
+        public final int x;
+        public final int y;
+        public final int w;
+        public final int h;
+
+        OverlayButton(String id, int x, int y, int w, int h) {
+            this.id = id;
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+        }
+
+        boolean contains(int px, int py) {
+            return px >= x && px < x + w && py >= y && py < y + h;
+        }
+    }
+
+    private final java.util.List<OverlayButton> overlayButtons = new java.util.ArrayList<>();
+
+    public void clearOverlayButtons() {
+        if (!overlayButtons.isEmpty()) {
+            overlayButtons.clear();
+        }
+    }
+
+    public void registerOverlayButton(String id, int x, int y, int w, int h) {
+        if (id == null || w <= 0 || h <= 0) return;
+        overlayButtons.add(new OverlayButton(id, x, y, w, h));
+    }
+
+    public String hitTestOverlayButton(int screenX, int screenY) {
+        for (int i = overlayButtons.size() - 1; i >= 0; i--) {
+            OverlayButton btn = overlayButtons.get(i);
+            if (btn.contains(screenX, screenY)) {
+                return btn.id;
+            }
+        }
+        return null;
     }
 }

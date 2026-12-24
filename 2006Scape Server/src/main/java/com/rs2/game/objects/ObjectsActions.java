@@ -946,11 +946,14 @@ public class ObjectsActions {
                 break;
 
 
+            case 416:
+            case 3500:
+                player.getPacketSender().sendSong(Misc.random(1) == 0 ? 39 : 40);
+                break;
+
             case 9391:
             case 62:
-            case 416:
             case 6545:
-            case 3500:
                 player.getPacketSender().sendMessage(
                         "This feature is currently disabled.");
                 break;
@@ -960,192 +963,9 @@ public class ObjectsActions {
                         objectX, objectY);
                 break;
 
-            /**
-             * tutorial island objects
+            /*
+             * tutorial island objects are handled by plugins/content/tutorial/TutorialObjectPlugin.kt
              */
-
-            case 1519:
-            case 1516:
-                if (player.tutorialProgress == 28 && player.absX == 3129) {
-                    player.getPlayerAssistant().movePlayer(player.absX - 1,
-                            player.absY, player.heightLevel);
-                } else if (player.tutorialProgress == 28 && player.absX == 3128) {
-                    player.getPlayerAssistant().movePlayer(player.absX + 1,
-                            player.absY, player.heightLevel);
-                }
-                break;
-
-            case 3015:
-            case 3016:
-                if (player.tutorialProgress == 7 || player.diedOnTut) {
-                    if (player.diedOnTut) {
-                        player.getPlayerAssistant().movePlayer(player.absX - 1,
-                                player.absY, 0);
-                        player.getPacketSender().createArrow(3078, 3084,
-                                player.getH(), 2);
-                        player.getDialogueHandler().sendStatement(
-                                "You have died and have already beat this step",
-                                "you may continue.");
-                    } else if (player.diedOnTut == false) {
-                        player.getPlayerAssistant().movePlayer(player.absX - 1,
-                                player.absY, 0);
-                        player.getDialogueHandler().sendDialogues(3020, -1);
-                    } else {
-                        player.getPacketSender().sendMessage(
-                                "You aren't on this part yet.");
-                        return;
-                    }
-                }
-                break;
-
-            case 3018: // door again
-                if (player.tutorialProgress > 9) {
-                    PassDoor.passThroughDoor(player, 3018, 1, 2, 0, -1, 0, 0);
-                    if (player.diedOnTut) {
-                        player.getDialogueHandler().sendStatement(
-                                "You have died and have already beat this step",
-                                "you may continue.");
-                        player.getPacketSender().createArrow(3086, 3126,
-                                player.getH(), 2);
-                    } else {
-                        player.getDialogueHandler().sendDialogues(3038, -1);
-                    }
-                }
-                break;
-
-            case 3017:// door tutorial island
-                if (player.tutorialProgress > 6 || player.diedOnTut) {
-                    if (player.diedOnTut && Position.checkPosition(player, 3079, 3084, 0)) {
-                        PassDoor.passThroughDoor(player, 3017, 3, 0, 0, -1, 0, 0);
-                        player.getDialogueHandler().sendStatement("You have died and have already beat this step", "you may continue.");
-                        player.getPacketSender().createArrow(3072, 3090, player.getH(), 2);
-                    } else if (player.diedOnTut == false && Position.checkPosition(player, 3079, 3084, 0)) {
-                        PassDoor.passThroughDoor(player, 3017, 3, 0, 0, -1, 0, 0);
-                        player.getPacketSender().drawHeadicon(1, 3, 0, 0);
-                    }
-                } else {
-                    player.getPacketSender().sendMessage("You aren't on this part yet.");
-                    return;
-                }
-                break;
-
-            case 3025:
-                if (player.tutorialProgress >= 28) {
-                    if (Position.checkPosition(player, 3129, 3124, 0)) {
-                        PassDoor.passThroughDoor(player, 3025, 3, 0, 0, 1, 0, 0);
-                    }
-                    // client.getPacketDispatcher().tutorialIslandInterface(70,
-                    // 15);
-                    player.getPacketSender().chatbox(6180);
-                    player.getDialogueHandler()
-                            .chatboxText(
-                                    "Follow the path to the chapel and enter it.",
-                                    "Once inside talk to the monk. He'll tell you all about the skill.",
-                                    "", "", "Prayer");
-                    player.getPacketSender().chatbox(6179);
-                    player.getPacketSender().drawHeadicon(1, 8, 0, 0); // sends
-                    // to
-                    // prayer
-                    // dude
-                }
-
-                break;
-            case 3026:
-                if (player.tutorialProgress >= 32) {
-                    // client.getPacketDispatcher().tutorialIslandInterface(80,
-                    // 17);
-                    player.getPacketSender().drawHeadicon(1, 9, 0, 0); // sends
-                    // to
-                    // prayer
-                    // dude
-                    if (Position.checkPosition(player, 3122, 3103, 0)) {
-                        PassDoor.passThroughDoor(player, 3026, 0, 1, 0, 0, -1, 0);
-                    }
-                }
-                break;
-
-            case 3024:
-                if (player.tutorialProgress >= 27) {
-                    if (Position.checkPosition(player, 3124, 3124, 0)) {
-                        PassDoor.passThroughDoor(player, 3024, 3, 0, 0, 1, 0, 0);
-                    }
-                    // client.getPacketDispatcher().tutorialIslandInterface(65,
-                    // 14);
-                    player.getPacketSender().chatbox(6180);
-                    player.getDialogueHandler()
-                            .chatboxText(
-                                    "The guide here will tell you all about making cash. Just click on",
-                                    "him to hear what he's got to say.", "", "",
-                                    "Financial advice");
-                    player.getPacketSender().chatbox(6179);
-                    player.getPacketSender().drawHeadicon(1, 7, 0, 0);
-                }
-                break;
-
-            case 3045:
-                if (player.tutorialProgress == 26) {
-                    player.getPacketSender().openUpBank();
-                    // client.getPacketDispatcher().tutorialIslandInterface(60,
-                    // 13);
-                    player.getPacketSender().createArrow(3125, 3124,
-                            player.getH(), 2);
-                    player.getPacketSender().chatbox(6180);
-                    player.getDialogueHandler()
-                            .chatboxText(
-                                    "You can store stuff here for safekeeping. If you die anything",
-                                    "in your bank will be saved. To deposit something, rich click it",
-                                    "and select 'store'. Once you've had a good look, close the",
-                                    "window and move on through the door indicated.",
-                                    "This is your bank box");
-                    player.getPacketSender().chatbox(6179);
-                    player.tutorialProgress = 27;
-                    player.getPacketSender().createArrow(1, 7);
-                } else if (player.tutorialProgress >= 27) {
-                    player.getDialogueHandler().sendDialogues(1013, 494);
-                }
-                break;
-
-            case 3039:
-                if (player.getItemAssistant().playerHasItem(2307) && player.tutorialProgress >= 8) {
-                    player.startAnimation(896);
-                    player.getPlayerAssistant().requestUpdates();
-                    player.getItemAssistant().deleteItem(2307, 1);
-                    player.getItemAssistant().addItem(2309, 1);
-                    player.getDialogueHandler().sendDialogues(3037, -1);
-                }
-                break;
-
-            case 3019:
-                if (player.tutorialProgress >= 11 || player.diedOnTut) {
-                    if (player.diedOnTut && Position.checkPosition(player, 3086, 3126, 0)) {
-                        PassDoor.passThroughDoor(player, 3019, 2, 3, 0, 0, -1, 0);
-                        player.getDialogueHandler().sendStatement(
-                                "You have died and have already beat this step",
-                                "you may continue.");
-                        player.getPacketSender().createArrow(3088, 3119,
-                                player.getH(), 2);
-                    } else {
-                        if (Position.checkPosition(player, 3086, 3126, 0)) {
-                            player.getDialogueHandler().sendDialogues(3042, -1);
-                        }
-                    }
-                }
-                break;
-
-
-            case 3014:
-                if (Position.checkPosition(player, 3097, 3107, 0) && player.tutorialProgress >= 2) {
-                    PassDoor.passThroughDoor(player, 3014, 1, 0, 0, 1, 0, 0);
-                    player.getDialogueHandler().sendDialogues(3011, -1);
-                    player.getPacketSender().createArrow(1, 2);
-                } else if (Position.checkPosition(player, 3097, 3107, 0) && player.diedOnTut) {
-                    player.getPacketSender().createArrow(3089, 3092, player.getH(), 2);
-                    player.getDialogueHandler().sendStatement("You have died and have already beat this step", "you may continue.");
-                } else if (player.tutorialProgress < 2 && player.diedOnTut != true) {
-                    player.getPacketSender().sendMessage("You aren't on this step yet.");
-                    return;
-                }
-                break;
 
             case 9299: //Lumbridge squeeze-through fence
                 if (player.absX == 3240) {
@@ -1181,142 +1001,6 @@ public class ObjectsActions {
                     player.getPacketSender().sendMessage("You can't do that from here.");
                 }
                 break;
-
-            case 3020:
-            case 3021:
-                if (player.diedOnTut && (player.getY() == 9502 || player.getY() == 9503)) {
-                    player.getDialogueHandler()
-                            .sendStatement(
-                                    "You have died so now all you need to do is continue",
-                                    "onto the next step.");
-                    player.getPacketSender().createArrow(3111, 9518,
-                            player.getH(), 2);
-                } else if (player.diedOnTut == false && player.tutorialProgress >= 21 && (player.getY() == 9502 || player.getY() == 9503)) {
-                    player.getPacketSender().chatbox(6180);
-                    player.getDialogueHandler()
-                            .chatboxText(
-                                    "In this area you will find out about combat with swords and",
-                                    "bows. Speak to the guide and he will tell you all about it.",
-                                    "", "", "Combat");
-                    player.getPacketSender().chatbox(6179);
-                    player.getPacketSender().object(-1, 3094, 9502, 0, 0);
-                    player.getPacketSender().object(3021, 3095, 9502, 7, 0);
-
-                    player.getPacketSender().object(-1, 3094, 9503, 0, 0);
-                    player.getPacketSender().object(3020, 3095, 9503, 1, 0);
-
-                    player.getPlayerAssistant().walkTo(1, 0);
-                    CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
-                        @Override
-                        public void execute(CycleEventContainer container) {
-                            player.getPacketSender().object(3020, 3094, 9503,
-                                    2, 0);
-                            player.getPacketSender().object(3021, 3094, 9502,
-                                    2, 0);
-                            // others
-                            player.getPacketSender().object(-1, 3095, 9502, 0,
-                                    0);
-                            player.getPacketSender().object(-1, 3095, 9503, 0,
-                                    0);
-                            player.getPacketSender().createArrow(1, 6); // draws
-                            // headicon
-                            // to
-                            // combat dude
-
-                            container.stop();
-                        }
-
-                        @Override
-                        public void stop() {
-
-                        }
-                    }, 2);
-                }
-                break;
-
-            case 3023:
-            case 3022:
-                if (player.tutorialProgress >= 24
-                        && (player.getY() == 9519 || player.getY() == 9518)
-                        || player.diedOnTut) {
-                    if (player.diedOnTut) {
-                        player.getDialogueHandler()
-                                .sendStatement("Be more careful this time",
-                                        "now continue to kill the rat and talk to the guide.");
-                    }
-                    player.getPacketSender().chatbox(6180);
-                    player.getDialogueHandler()
-                            .chatboxText(
-                                    "",
-                                    "To attack the rat, right click it and select the attack option. you",
-                                    "will then walk over to it and start hitting it.",
-                                    "", "Attacking");
-                    player.getPacketSender().chatbox(6179);
-                    player.getPacketSender().object(-1, 3111, 9518, 0, 0);
-                    player.getPacketSender().object(3022, 3110, 9518, 7, 0);
-
-                    player.getPacketSender().object(-1, 3111, 9519, 0, 0);
-                    player.getPacketSender().object(3023, 3110, 9519, 1, 0);
-
-                    CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
-                        @Override
-                        public void execute(CycleEventContainer container) {
-
-                            player.getPacketSender().object(3022, 3111, 9518,
-                                    0, 0);
-                            player.getPacketSender().object(3023, 3111, 9519,
-                                    0, 0);
-                            // others
-                            player.getPacketSender().object(-1, 3110, 9518, 7,
-                                    0);
-                            player.getPacketSender().object(-1, 3110, 9519, 1,
-                                    0);
-                            player.getPacketSender().createArrow(1, 6); // draws
-                            // headicon
-                            // to combat ude
-
-                            container.stop();
-                        }
-
-                        @Override
-                        public void stop() {
-
-                        }
-                    }, 4);
-                } else if (player.tutorialProgress >= 25
-                        && (player.getY() == 9519 || player.getY() == 9518)) {
-                    player.getPacketSender().object(-1, 3111, 9518, 0, 0);
-                    player.getPacketSender().object(3022, 3110, 9518, 7, 0);
-
-                    player.getPacketSender().object(-1, 3111, 9519, 0, 0);
-                    player.getPacketSender().object(3023, 3110, 9519, 1, 0);
-
-                    CycleEventHandler.getSingleton().addEvent(player, new CycleEvent() {
-                        @Override
-                        public void execute(CycleEventContainer container) {
-
-                            player.getPacketSender().object(3022, 3111, 9518,
-                                    0, 0);
-                            player.getPacketSender().object(3023, 3111, 9519,
-                                    0, 0);
-                            // others
-                            player.getPacketSender().object(-1, 3110, 9518, 7,
-                                    0);
-                            player.getPacketSender().object(-1, 3110, 9519, 1,
-                                    0);
-
-                            container.stop();
-                        }
-
-                        @Override
-                        public void stop() {
-
-                        }
-                    }, 4);
-                }
-                break;
-
-            // tutorial stuff end
 
             case 12349:
             case 12350:
@@ -1426,36 +1110,6 @@ public class ObjectsActions {
                 }
                 break;
 
-            case 3029:
-                if (player.tutorialProgress >= 14 || player.diedOnTut) {
-                    if (player.diedOnTut) {
-                        player.startAnimation(828);
-                        player.getPlayerAssistant().movePlayer(3088, 9520, 0);
-                        player.getPacketSender().createArrow(3094, 9503,
-                                player.getH(), 2);
-                        player.getDialogueHandler().sendStatement(
-                                "You have died and have already beat this step",
-                                "you may continue.");
-                    } else if (player.diedOnTut == false) {
-                        player.getDialogueHandler().sendDialogues(3051, -1);
-                        player.startAnimation(828);
-                        player.getPlayerAssistant().movePlayer(3088, 9520, 0);
-                    } else {
-                        player.getPacketSender().sendMessage(
-                                "You aren't on this part yet.");
-                        return;
-                    }
-                }
-                break;
-
-            case 3028:
-                if (player.tutorialProgress >= 14) {
-                    player.getPacketSender().sendMessage(
-                            "You have already completed this step.");
-                    return;
-                }
-                break;
-
             case 9300:
                 if (player.absY == 3335) {
                     player.getPlayerAssistant().movePlayer(player.absX,
@@ -1557,26 +1211,6 @@ public class ObjectsActions {
             case 9368:
                 if (player.absX > 2397 && player.absX < 2401 && player.absY == 5167) {
                     FightPits.removePlayer(player, false);
-                }
-                break;
-
-            case 3031:
-                if (player.tutorialProgress == 26) {
-                    player.getPacketSender().sendMessage(
-                            "You have already completed this step.");
-                    return;
-                } else if (player.tutorialProgress > 35) {
-                    UseOther.useDown(player, objectType);
-                }
-                break;
-
-            case 3030:
-                if (player.tutorialProgress == 26) {
-                    player.getDialogueHandler().sendDialogues(3078, -1);
-                    player.getPlayerAssistant().movePlayer(3111, 3125, 0);
-                    player.startAnimation(828);
-                } else if (player.tutorialProgress > 35) {
-                    UseOther.useUp(player, objectType);
                 }
                 break;
 

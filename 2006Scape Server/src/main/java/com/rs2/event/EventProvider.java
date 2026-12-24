@@ -18,11 +18,26 @@ public interface EventProvider {
 	void provideSubscriber(EventSubscriber<?> subscriber);
 
 	/**
+	 * Provides an {@link EventSubscriber} explicitly bound to {@code eventClass}.
+	 */
+	@SuppressWarnings("unchecked")
+	default <E extends Event> void provideSubscriber(Class<E> eventClass, EventSubscriber<E> subscriber) {
+		provideSubscriber(subscriber);
+	}
+
+	/**
 	 * Deprives an {@link EventSubscriber} for the specified event.
 	 *
 	 * @param subscriber The subscriber to deprive.
 	 */
 	void depriveSubscriber(EventSubscriber<?> subscriber);
+
+	/**
+	 * Deprives an {@link EventSubscriber} explicitly bound to {@code eventClass}.
+	 */
+	default <E extends Event> void depriveSubscriber(Class<E> eventClass, EventSubscriber<E> subscriber) {
+		depriveSubscriber(subscriber);
+	}
 
 	/**
 	 * Posts an {@link Event}, notifying all provided subscribers.

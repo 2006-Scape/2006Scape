@@ -34,6 +34,7 @@ public final class HD317Pipeline {
     public static volatile float cfgSaturation = 1.0f;
     public static volatile float cfgBrightness = 1.0f;
     public static volatile boolean cfgContrastCurve = true;
+    public static volatile boolean cfgFxaaEnabled = true;
 
     public static boolean isGpuActive() {
         return ClientSettings.HD_317 && backend != null && backend.isGpuReady();
@@ -175,7 +176,7 @@ public final class HD317Pipeline {
             "    if (vSurfType > 3.5) {\n" +
             "        worldBias += faceBias * 0.4;\n" +
             "    } else if (vSurfType > 2.5) {\n" +
-            "        worldBias += 1.8 + faceBias * 0.8;\n" +
+            "        worldBias += 1.8 + faceBias * 45.0;\n" +
             "    } else if (vSurfType > 0.5 && vSurfType < 1.5) {\n" +
             "        worldBias += 0.5 + faceBias * 1.2;\n" +
             "    }\n" +
@@ -286,14 +287,25 @@ public final class HD317Pipeline {
             "            vec2 wUv2 = vWorldPos.xz / 120.0 - vec2(uTime * 0.022, -uTime * 0.025);\n" +
             "            vec3 wn1 = textureLod(uNormalArray, vec3(wUv1, 62.0), texLod).rgb * 2.0 - 1.0;\n" +
             "            vec3 wn2 = textureLod(uNormalArray, vec3(wUv2, 63.0), texLod).rgb * 2.0 - 1.0;\n" +
-            "            vec3 waveTs = normalize(vec3(wn1.xy + wn2.xy, 1.6));\n" +
-            "            N = perturbNormalAnalytical(geomN, normalize(vec3(waveTs.x * 0.32, waveTs.y * 0.32, waveTs.z)));\n" +
-            "            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);\n" +
-            "            vec3 deepWater = vec3(0.14, 0.28, 0.42);\n" +
-            "            vec3 shallowWater = vec3(0.24, 0.44, 0.54);\n" +
-            "            baseAlbedo = mix(deepWater, mix(shallowWater, uSkyColor, 0.55), clamp(fresnel * 0.80, 0.0, 0.88));\n" +
-            "            specStrength = 0.45;\n" +
-            "            specGloss = 96.0;\n" +
+            "            vec3 waveTs = normalize(vec3(wn1.xy + wn2.xy, 1.5));\n" +
+            "            N = perturbNormalAnalytical(geomN, normalize(vec3(waveTs.x * 0.36, waveTs.y * 0.36, waveTs.z)));\n" +
+            "            float ndv = max(dot(N, V), 0.0);\n" +
+            "            float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 4.0);\n" +
+            "            float ripple = 0.5 + 0.5 * sin(vWorldPos.x * 0.024 + uTime * 1.4) * cos(vWorldPos.z * 0.024 - uTime * 1.1);\n" +
+            "            float waveMag = length(waveTs.xy);\n" +
+            "            float crestFoam = smoothstep(0.32, 0.58, waveMag + ripple * 0.08) * 0.30;\n" +
+            "            float caustic = smoothstep(0.45, 0.85, (wn1.x * wn2.y + wn1.y * wn2.x) * 2.0 + 0.5) * 0.14 * (1.0 - fresnel);\n" +
+            "            vec3 deepWater = vec3(0.08, 0.21, 0.36);\n" +
+            "            vec3 shallowWater = vec3(0.16, 0.42, 0.54);\n" +
+            "            vec3 reflDir = reflect(-V, N);\n" +
+            "            float sunGlint = pow(max(dot(reflDir, uSunDir), 0.0), 18.0);\n" +
+            "            vec3 skyRefl = mix(uSkyColor * 1.05, uSunColor * 1.15, sunGlint * 0.35);\n" +
+            "            vec3 waterCol = mix(deepWater, shallowWater, clamp(0.35 + ripple * 0.25, 0.0, 1.0));\n" +
+            "            waterCol += uSunColor * caustic;\n" +
+            "            waterCol = mix(waterCol, skyRefl, clamp(fresnel * 0.92, 0.0, 0.92));\n" +
+            "            baseAlbedo = mix(waterCol, vec3(0.88, 0.94, 0.99), crestFoam);\n" +
+            "            specStrength = 0.65;\n" +
+            "            specGloss = 148.0;\n" +
             "        } else {\n" +
             "            baseAlbedo = vec3(0.16, 0.32, 0.48);\n" +
             "            specStrength = 0.15;\n" +
@@ -351,10 +363,11 @@ public final class HD317Pipeline {
             "        if (mId >= 0.0) {\n" +
             "            vec2 modelUv = vUv;\n" +
             "            bool isWaterDroplet = (mId == 24.0 || mId == 17.0);\n" +
-            "            if (isWaterDroplet) {\n" +
+            "            bool isScrollingTex = (isWaterDroplet || mId == 40.0 || mId == 34.0);\n" +
+            "            if (isScrollingTex) {\n" +
             "                modelUv.y -= uTime * 0.48;\n" +
             "            }\n" +
-            "            float modelLod = isWaterDroplet ? 0.0 : texLod;\n" +
+            "            float modelLod = isScrollingTex ? 0.0 : texLod;\n" +
             "            vec4 dSample = textureLod(uDiffuseArray, vec3(modelUv, mId), modelLod);\n" +
             "            if (isWaterDroplet) {\n" +
             "                if (dSample.a < 0.25) discard;\n" +
@@ -379,7 +392,8 @@ public final class HD317Pipeline {
             "    float shadow = (uShadowsEnabled != 0 && !isEmissive && wrapDiff > 0.001) ? sampleShadowMap(vLightSpacePos, geomN) : 0.0;\n" +
             "    float sunVis = 1.0 - shadow * 0.65;\n" +
             "\n" +
-            "    vec3 ambient = uAmbientColor * (0.58 + 0.18 * max(-N.y, 0.0));\n" +
+            "    vec3 skyBounce = mix(uAmbientColor, uSkyColor * 0.85, 0.18);\n" +
+            "    vec3 ambient = mix(uAmbientColor * 0.54, skyBounce * 0.78, clamp(0.5 + 0.5 * (-N.y), 0.0, 1.0));\n" +
             "    vec3 direct = uSunColor * wrapDiff * 0.64 * sunVis;\n" +
             "\n" +
             "    vec3 H = normalize(uSunDir + V);\n" +
@@ -406,7 +420,10 @@ public final class HD317Pipeline {
             "    if (distToCam > uFogMin) {\n" +
             "        float fogT = clamp((distToCam - uFogMin) / max(1.0, uFogMax - uFogMin), 0.0, 1.0);\n" +
             "        fogT = fogT * fogT * (3.0 - 2.0 * fogT);\n" +
-            "        litColor = mix(litColor, uFogColor, fogT);\n" +
+            "        float sunScatter = pow(max(dot(-V, uSunDir), 0.0), 6.0);\n" +
+            "        float skyBrightness = clamp(dot(uFogColor, vec3(0.333)) * 2.0, 0.0, 1.0);\n" +
+            "        vec3 horizonFog = mix(uFogColor, uSunColor * 1.05, sunScatter * 0.24 * skyBrightness);\n" +
+            "        litColor = mix(litColor, horizonFog, fogT);\n" +
             "    }\n" +
             "\n" +
             "    litColor *= uBrightness;\n" +
@@ -441,10 +458,31 @@ public final class HD317Pipeline {
             "in vec2 vUv;\n" +
             "uniform sampler2D uSceneTex;\n" +
             "uniform vec2 uTexelSize;\n" +
+            "uniform int uFxaaEnabled;\n" +
             "out vec4 fragColor;\n" +
             "void main() {\n" +
             "    vec4 scene = texture(uSceneTex, vUv);\n" +
             "    vec3 col = scene.rgb;\n" +
+            "    if (uFxaaEnabled != 0 && scene.a >= 0.01) {\n" +
+            "        vec3 nw = texture(uSceneTex, vUv + vec2(-1.0, -1.0) * uTexelSize).rgb;\n" +
+            "        vec3 ne = texture(uSceneTex, vUv + vec2( 1.0, -1.0) * uTexelSize).rgb;\n" +
+            "        vec3 sw = texture(uSceneTex, vUv + vec2(-1.0,  1.0) * uTexelSize).rgb;\n" +
+            "        vec3 se = texture(uSceneTex, vUv + vec2( 1.0,  1.0) * uTexelSize).rgb;\n" +
+            "        vec3 lumaW = vec3(0.299, 0.587, 0.114);\n" +
+            "        float lNw = dot(nw, lumaW), lNe = dot(ne, lumaW);\n" +
+            "        float lSw = dot(sw, lumaW), lSe = dot(se, lumaW);\n" +
+            "        float lM  = dot(col, lumaW);\n" +
+            "        float lMin = min(lM, min(min(lNw, lNe), min(lSw, lSe)));\n" +
+            "        float lMax = max(lM, max(max(lNw, lNe), max(lSw, lSe)));\n" +
+            "        if ((lMax - lMin) > max(0.05, lMax * 0.125)) {\n" +
+            "            vec2 dir = vec2(-((lNw + lNe) - (lSw + lSe)), (lNw + lSw) - (lNe + lSe));\n" +
+            "            float dirReduce = max((lNw + lNe + lSw + lSe) * 0.03125, 0.0078125);\n" +
+            "            float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);\n" +
+            "            dir = clamp(dir * rcpDirMin, -4.0, 4.0) * uTexelSize;\n" +
+            "            vec3 aa = 0.5 * (texture(uSceneTex, vUv + dir * 0.33).rgb + texture(uSceneTex, vUv - dir * 0.33).rgb);\n" +
+            "            col = mix(col, aa, 0.65);\n" +
+            "        }\n" +
+            "    }\n" +
             "    if (scene.a < 0.01) {\n" +
             "        float skyT = clamp((vUv.y - 0.25) * 1.35, 0.0, 1.0);\n" +
             "        col = mix(col, col * vec3(0.52, 0.72, 0.95), skyT);\n" +
@@ -454,7 +492,7 @@ public final class HD317Pipeline {
             "    vec3 b3 = texture(uSceneTex, vUv + vec2(-2.5,  2.5) * uTexelSize).rgb;\n" +
             "    vec3 b4 = texture(uSceneTex, vUv + vec2( 2.5,  2.5) * uTexelSize).rgb;\n" +
             "    vec3 avg = (b1 + b2 + b3 + b4) * 0.25;\n" +
-            "    vec3 bloom = max(avg - 0.88, 0.0) * 0.35;\n" +
+            "    vec3 bloom = max(avg - 0.88, 0.0) * 0.42;\n" +
             "    col = clamp(col + bloom, 0.0, 1.0);\n" +
             "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.12);\n" +
             "    fragColor = vec4(col.b, col.g, col.r, 1.0);\n" +
@@ -573,5 +611,202 @@ public final class HD317Pipeline {
             result[resultOffset + (i << 2) + 2] = ri2;
             result[resultOffset + (i << 2) + 3] = ri3;
         }
+    }
+
+    /**
+     * Checks whether a static scenery chunk is within the fog radius and camera XZ forward cone.
+     * Steep top-down camera angles skip behind-camera culling so chunks below the camera remain visible.
+     */
+    public static boolean isChunkInFrustum(float centerX, float centerZ,
+                                           float camX, float camZ,
+                                           int camPitch, int camYaw,
+                                           float fogMax, float chunkRadius) {
+        float dx = centerX - camX;
+        float dz = centerZ - camZ;
+        float distSq = dx * dx + dz * dz;
+        float maxDist = fogMax + chunkRadius;
+        if (distSq > maxDist * maxDist) {
+            return false;
+        }
+        double pitchRad = (camPitch & 2047) * (2.0 * Math.PI / 2048.0);
+        float cosPitch = (float) Math.cos(pitchRad);
+        if (cosPitch > 0.35f && distSq > chunkRadius * chunkRadius) {
+            double yawRad = (camYaw & 2047) * (2.0 * Math.PI / 2048.0);
+            float fwdX = (float) -Math.sin(yawRad);
+            float fwdZ = (float) Math.cos(yawRad);
+            float forwardDot = dx * fwdX + dz * fwdZ;
+            if (forwardDot < -chunkRadius * 1.25f) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Computes the camera view-projection matrix and directional sun orthographic light matrix.
+     * Set {@code flipYProj} true when screen Y=0 maps to NDC +1 (Desktop/Web), or false when Y=0 maps to NDC -1 (Android).
+     */
+    public static void computeCameraAndLightMatrices(
+            int width, int height,
+            int camX, int camY, int camZ,
+            int camPitch, int camYaw,
+            float texCenterX, float texCenterY,
+            float fogMax, int gameZoom,
+            float[] sunDir, boolean flipYProj,
+            float[] outViewProj, float[] outLightView,
+            float[] outLightProj, float[] outLightViewProj) {
+        double yawRad = (camYaw & 2047) * (2.0 * Math.PI / 2048.0);
+        double pitchRad = (camPitch & 2047) * (2.0 * Math.PI / 2048.0);
+
+        float sinY = (float) Math.sin(yawRad);
+        float cosY = (float) Math.cos(yawRad);
+        float sinP = (float) Math.sin(pitchRad);
+        float cosP = (float) Math.cos(pitchRad);
+
+        float r0x = cosY,         r0y = 0.0f, r0z = sinY;
+        float r1x = sinP * sinY,  r1y = cosP, r1z = -sinP * cosY;
+        float r2x = -cosP * sinY, r2y = sinP, r2z = cosP * cosY;
+
+        float tx = -(r0x * camX + r0y * camY + r0z * camZ);
+        float ty = -(r1x * camX + r1y * camY + r1z * camZ);
+        float tz = -(r2x * camX + r2y * camY + r2z * camZ);
+
+        float fov = 512.0f;
+        float sx = (2.0f * fov) / width;
+        float ox = (2.0f * texCenterX / width) - 1.0f;
+        float sy = flipYProj ? (-2.0f * fov) / height : (2.0f * fov) / height;
+        float oy = flipYProj ? (1.0f - (2.0f * texCenterY / height)) : ((2.0f * texCenterY / height) - 1.0f);
+
+        float near = 50.0f;
+        float far = Math.max(5400.0f, fogMax + 600.0f);
+        float sz = (far + near) / (far - near);
+        float oz = -(2.0f * far * near) / (far - near);
+
+        outViewProj[0]  = sx * r0x + ox * r2x;
+        outViewProj[4]  = sx * r0y + ox * r2y;
+        outViewProj[8]  = sx * r0z + ox * r2z;
+        outViewProj[12] = sx * tx  + ox * tz;
+
+        outViewProj[1]  = sy * r1x + oy * r2x;
+        outViewProj[5]  = sy * r1y + oy * r2y;
+        outViewProj[9]  = sy * r1z + oy * r2z;
+        outViewProj[13] = sy * ty  + oy * tz;
+
+        outViewProj[2]  = sz * r2x;
+        outViewProj[6]  = sz * r2y;
+        outViewProj[10] = sz * r2z;
+        outViewProj[14] = sz * tz + oz;
+
+        outViewProj[3]  = r2x;
+        outViewProj[7]  = r2y;
+        outViewProj[11] = r2z;
+        outViewProj[15] = tz;
+
+        float focusDist = 800.0f + Math.max(0, gameZoom) * 140.0f;
+        float centerX = (float) Math.floor((camX + r2x * focusDist) / 16.0f) * 16.0f;
+        float centerY = (float) Math.floor((camY + r2y * focusDist) / 16.0f) * 16.0f;
+        float centerZ = (float) Math.floor((camZ + r2z * focusDist) / 16.0f) * 16.0f;
+
+        float eyeX = centerX + sunDir[0] * 3600.0f;
+        float eyeY = centerY + sunDir[1] * 3600.0f;
+        float eyeZ = centerZ + sunDir[2] * 3600.0f;
+
+        setLookAtM(outLightView, 0, eyeX, eyeY, eyeZ, centerX, centerY, centerZ, 0.0f, -1.0f, 0.0f);
+        float orthoHalf = 2600.0f + Math.max(0, gameZoom) * 180.0f;
+        orthoM(outLightProj, 0, -orthoHalf, orthoHalf, -orthoHalf, orthoHalf, 100.0f, 7200.0f);
+        multiplyMM(outLightViewProj, 0, outLightProj, 0, outLightView, 0);
+    }
+
+    /**
+     * Selects up to {@code maxActive} dynamic scene point lights within 3200 units of the camera
+     * and applies a subtle time-based flicker to their intensity.
+     */
+    public static int selectActiveLights(
+            HdProceduralGenerator procGen,
+            int camX, int camZ,
+            long elapsedMs, int maxActive,
+            float[] outPosRad, float[] outColorInt) {
+        if (!cfgDynamicLights || procGen == null) return 0;
+        int total = procGen.sceneLightCount;
+        if (total <= 0) return 0;
+
+        float flicker = 0.94f + 0.06f * (float) Math.sin(elapsedMs * 0.001 * 9.0);
+        int count = 0;
+        for (int i = 0; i < total && count < maxActive; i++) {
+            int src = i * 4;
+            float lx = procGen.sceneLightPosRad[src];
+            float ly = procGen.sceneLightPosRad[src + 1];
+            float lz = procGen.sceneLightPosRad[src + 2];
+            float dx = lx - camX;
+            float dz = lz - camZ;
+            if (dx * dx + dz * dz < 3200.0f * 3200.0f) {
+                int dst = count * 4;
+                outPosRad[dst]     = lx;
+                outPosRad[dst + 1] = ly;
+                outPosRad[dst + 2] = lz;
+                outPosRad[dst + 3] = procGen.sceneLightPosRad[src + 3];
+
+                outColorInt[dst]     = procGen.sceneLightColorInt[src];
+                outColorInt[dst + 1] = procGen.sceneLightColorInt[src + 1];
+                outColorInt[dst + 2] = procGen.sceneLightColorInt[src + 2];
+                outColorInt[dst + 3] = procGen.sceneLightColorInt[src + 3] * flicker;
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Computes dynamic fog bounds ({@code outFogMinMax[0] = fogMin}, {@code outFogMinMax[1] = fogMax})
+     * and biome sun/ambient/fog/sky RGB colors for the player's current world coordinates.
+     */
+    public static void computeEnvironmentProfile(
+            int camX, int camZ,
+            float playerX, float playerZ, boolean hasPlayer,
+            int worldX, int worldY,
+            int drawDistance, int gameZoom,
+            float[] outFogMinMax,
+            float[] outSunColor, float[] outAmbientColor,
+            float[] outFogColor, float[] outSkyColor) {
+        float pX = hasPlayer ? playerX : 52.0f * 128.0f;
+        float pZ = hasPlayer ? playerZ : 52.0f * 128.0f;
+        float camDistToPlayer = (float) Math.hypot(camX - pX, camZ - pZ);
+
+        float baseDist = drawDistance * 144.0f;
+        float fogMax = Math.max(4800.0f, baseDist + camDistToPlayer + Math.max(0, gameZoom) * 200.0f);
+        float fogMin = fogMax * 0.75f;
+
+        if (worldY >= 6000) {
+            if ((worldX >= 2360 && worldX <= 2500 && worldY >= 5000 && worldY <= 5200)
+                    || (worldX >= 2800 && worldX <= 2900 && worldY >= 9500)) {
+                setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                        1.10f, 0.55f, 0.28f, 0.52f, 0.24f, 0.16f, 0.34f, 0.12f, 0.06f);
+                fogMin = fogMax * 0.55f;
+            } else {
+                setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                        0.75f, 0.74f, 0.72f, 0.38f, 0.42f, 0.50f, 0.10f, 0.12f, 0.16f);
+                fogMin = fogMax * 0.60f;
+            }
+        } else if (worldY >= 3520 && worldY <= 4000) {
+            setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                    0.82f, 0.74f, 0.68f, 0.44f, 0.40f, 0.42f, 0.25f, 0.20f, 0.20f);
+        } else if (worldX >= 3400 && worldX <= 3600 && worldY >= 3150 && worldY <= 3550) {
+            setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                    0.78f, 0.84f, 0.72f, 0.38f, 0.48f, 0.42f, 0.22f, 0.28f, 0.23f);
+        } else {
+            setEnvColors(outSunColor, outAmbientColor, outFogColor, outSkyColor,
+                    1.12f, 1.01f, 0.86f, 0.48f, 0.57f, 0.70f, 0.66f, 0.79f, 0.92f);
+        }
+        outFogMinMax[0] = fogMin;
+        outFogMinMax[1] = fogMax;
+    }
+
+    private static void setEnvColors(
+            float[] sunColor, float[] ambientColor, float[] fogColor, float[] skyColor,
+            float sr, float sg, float sb, float ar, float ag, float ab, float fr, float fg, float fb) {
+        sunColor[0] = sr; sunColor[1] = sg; sunColor[2] = sb;
+        ambientColor[0] = ar; ambientColor[1] = ag; ambientColor[2] = ab;
+        fogColor[0] = fr; fogColor[1] = fg; fogColor[2] = fb;
+        skyColor[0] = fr; skyColor[1] = fg; skyColor[2] = fb;
     }
 }

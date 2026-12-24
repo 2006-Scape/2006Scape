@@ -10,7 +10,6 @@ import com.rs2.game.content.music.sound.SoundList;
 import com.rs2.game.content.quests.QuestAssistant;
 import com.rs2.game.content.random.PartyRoom;
 import com.rs2.game.content.skills.cooking.Cooking;
-import com.rs2.game.content.skills.cooking.CookingTutorialIsland;
 import com.rs2.game.content.skills.cooking.DairyChurn;
 import com.rs2.game.content.skills.crafting.LeatherMaking;
 import com.rs2.game.content.skills.crafting.Pottery;
@@ -52,8 +51,9 @@ public class ClickingButtons implements PacketType {
 		}
 
 		int prevDialogue = player.dialogueAction;
-		player.post(new ButtonActionEvent(actionButtonId));
-		if (prevDialogue > 0 && player.dialogueAction == 0) {
+		ButtonActionEvent buttonEvent = new ButtonActionEvent(actionButtonId);
+		player.post(buttonEvent);
+		if (buttonEvent.isCancelled() || (prevDialogue > 0 && player.dialogueAction == 0)) {
 			return;
 		}
 
@@ -599,34 +599,26 @@ public class ClickingButtons implements PacketType {
 			break;
 
 		case 53152:
-			if (player.tutorialProgress < 36) {
-				CookingTutorialIsland.getAmount(player, 1);
-			} else {
+			if (!player.inTutorial()) {
 				Cooking.cookItem(player, player.cookingItem, 1, player.cookingObject);
 			}
 			break;
 
 		case 53151:
-			if (player.tutorialProgress < 36) {
-				CookingTutorialIsland.getAmount(player, 5);
-			} else {
+			if (!player.inTutorial()) {
 				Cooking.cookItem(player, player.cookingItem, 5, player.cookingObject);
 			}
 			break;
 
 		case 53150:
-			if (player.tutorialProgress < 36) {
-				CookingTutorialIsland.getAmount(player, 10);
-			} else {
+			if (!player.inTutorial()) {
 				player.playerIsCooking = true;
 				player.getOutStream().createFrame(27);
 			}
 			break;
 
 		case 53149:
-			if (player.tutorialProgress < 36) {
-				CookingTutorialIsland.getAmount(player, 28);
-			} else {
+			if (!player.inTutorial()) {
 				Cooking.cookItem(player, player.cookingItem, 28, player.cookingObject);
 			}
 			break;

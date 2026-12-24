@@ -1,8 +1,8 @@
 package com.rs2.event.impl;
 
-import com.rs2.event.Event;
+import com.rs2.event.CancellableEvent;
 
-public final class NpcFirstClickEvent implements Event {
+public final class NpcFirstClickEvent extends CancellableEvent {
 	private final int npc;
 	private final int npcIndex;
 	

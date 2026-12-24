@@ -833,14 +833,6 @@ public class NpcHandler {
                         appendSlayerExperience(i);
                         resetEvent(i);
                         Client player = (Client) PlayerHandler.players[npcs[i].killedBy];
-                        if (player != null) {
-                            if (player.tutorialProgress == 24) {
-                                handleratdeath(i);
-                            } else if (player.tutorialProgress == 25
-                                    && player.ratdied2) {
-                                handleratdeath2(i);
-                            }
-                        }
                         if (npcs[i].npcType > RABBIT_3726 && npcs[i].npcType < SHIFTER) {
                             int damage = 10 + Misc.random(10);
                             player.playerLevel[Constants.HITPOINTS] = player.getPlayerAssistant().getLevelForXP(player.playerXP[Constants.HITPOINTS]) - damage;
@@ -892,52 +884,10 @@ public class NpcHandler {
         }
     }
 
-    private void handleratdeath(int i) {
-        final Player c = (Client) PlayerHandler.players[npcs[i].killedBy];
-        if (c != null) {
-            c.getPacketSender().chatbox(6180);
-            c.getDialogueHandler()
-                    .chatboxText(
-                            "",
-                            "Pass through the gate and talk to the Combat Instructor, he",
-                            "will give you your next task.", "",
-                            "Well done, you've made your first kill!");
-            c.getPacketSender().chatbox(6179);
-            c.getPacketSender().drawHeadicon(1, 6, 0, 0); // draws
-            // headicon to
-            // combat ude
-            c.tutorialProgress = 25;
-        }
-    }
-
-    private void handleratdeath2(int i) {
-        Player c = (Client) PlayerHandler.players[npcs[i].killedBy];
-        if (c != null) {
-            c.getPacketSender().chatbox(6180);
-            c.getDialogueHandler()
-                    .chatboxText(
-                            "You have completed the tasks here. To move on, click on the",
-                            "ladder shown. If you need to go over any of what you learnt",
-                            "here, just talk to the Combat Instructor and he'll tell you what",
-                            "he can.", "Moving on");
-            c.getPacketSender().chatbox(6179);
-            c.tutorialProgress = 26;
-            c.getPacketSender().createArrow(3111, 9525, c.getH(), 2); // send
-            // hint
-            // to
-            // furnace
-        }
-    }
-
     public boolean getsPulled(Player c, int i) {
         switch (npcs[i].npcType) {
             case DWARVEN_MINER_2550:
                 if (npcs[i].firstAttacker > 0) {
-                    return false;
-                }
-                break;
-            case GIANT_RAT_87:
-                if (Boundary.isIn(c, Boundary.TUTORIAL) || c.tutorialProgress < 36) {
                     return false;
                 }
                 break;
@@ -1455,7 +1405,7 @@ public class NpcHandler {
                         spawn.getY(),
                         spawn.getHeight(),
                         spawn.isWalk(),
-                        getNpcListHP(spawn.getId()),
+                        spawn.getHitpoints() > 0 ? spawn.getHitpoints() : getNpcListHP(spawn.getId()),
                         spawn.getMaxHit(),
                         spawn.getAttack(),
                         spawn.getStrength());

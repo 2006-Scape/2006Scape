@@ -1,6 +1,7 @@
 package com.rs2.game.items;
 
 import com.rs2.Constants;
+import com.rs2.event.impl.ItemWearEvent;
 import com.rs2.game.content.combat.magic.MagicData;
 import org.apollo.cache.def.ItemDefinition;
 
@@ -376,7 +377,7 @@ public class ItemAssistant {
 
 	public void clearBank() {
 		try {
-			for (int i = 0; i < player.bankItems[i]; i++) {
+			for (int i = 0; i < player.bankItems.length; i++) {
 				player.bankItems[i] = 0;
 				player.bankItemsN[i] = 0;
 			}
@@ -1265,34 +1266,10 @@ public class ItemAssistant {
 		if (!greegree) {
 			return false;
 		}
-		if (player.tutorialProgress < 22) {
-			player.getPacketSender().sendMessage("You'll be told how to equip items later.");
+		ItemWearEvent wearEvent = new ItemWearEvent(wearID);
+		player.post(wearEvent);
+		if (wearEvent.isCancelled()) {
 			return false;
-		}
-
-		if (player.tutorialProgress == 22) {
-			player.getPacketSender().chatbox(6180);
-			player.getDialogueHandler()
-					.chatboxText(
-							"Clothes, armour, weapons and many other items are equipped",
-							"like this. You can unequip items by clicking on the item in the",
-							"worn inventory. You can close this window by clicking on the",
-							"small x. Speak to the Combat Instructor to continue.",
-							"You're now holding your dagger");
-			player.getPacketSender().chatbox(6179);
-			player.tutorialProgress = 23;
-			// c.setSidebarInterface(0, -1);// worn
-
-		} else if (player.tutorialProgress == 23) {
-			player.getPacketSender().chatbox(6180);
-			player.getDialogueHandler()
-					.chatboxText(
-							"",
-							"Click on the flashing crossed swords icon to see the combat",
-							"interface.", "", "Combat interface");
-			player.getPacketSender().chatbox(6179);
-			player.getPacketSender().flashSideBarIcon(0);
-			// c.getPacketDispatcher().tutorialIslandInterface(50, 11);
 		}
 
 		int wearAmount = player.playerItemsN[slot];
@@ -1792,6 +1769,9 @@ public class ItemAssistant {
 	}
 
 	public boolean bankItem(int itemID, int fromSlot, int amount) {
+		if (amount <= 0 || fromSlot < 0 || fromSlot >= player.playerItems.length) {
+			return false;
+		}
 		if (player.inTrade) {
 			player.getPacketSender().sendMessage("You can't store items while trading!");
 			return false;
@@ -1812,15 +1792,19 @@ public class ItemAssistant {
 			return false;
 		}
 
-		if (!(player.lastMainFrameInterface == MainFrameIDs.DEPOSIT_BOX || player.lastMainFrameInterface == MainFrameIDs.BANK || Boundary.isIn(player, Boundary.BANK_AREA))) { //Packet exploit prevention
+		if (!(player.lastMainFrameInterface == MainFrameIDs.DEPOSIT_BOX || player.lastMainFrameInterface == MainFrameIDs.BANK)) { //Packet exploit prevention
 			player.getPacketSender().sendMessage("You don't have a bank open! Report this ID to developers: " + player.lastMainFrameInterface);
 			return false;
 		}
 
-		if (player.playerItemsN[fromSlot] <= 0) {
+		if (player.playerItems[fromSlot] <= 0 || player.playerItemsN[fromSlot] <= 0 || player.playerItems[fromSlot] - 1 != itemID) {
 			return false;
 		}
-		if (!ItemDefinition.lookup(player.playerItems[fromSlot] - 1).isNote()) {
+		ItemDefinition itemDef = ItemDefinition.lookup(player.playerItems[fromSlot] - 1);
+		if (itemDef == null) {
+			return false;
+		}
+		if (!itemDef.isNote()) {
 			if (player.playerItems[fromSlot] <= 0) {
 				return false;
 			}

@@ -604,6 +604,12 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			charQueue[writeIndex] = j;
 			writeIndex = writeIndex + 1 & 0x7f;
 		}
+		if (PluginPanelUI.handleKeybindCapture(i)) {
+			return;
+		}
+		if (PluginManager.get() != null) {
+			PluginManager.get().onKeyPressed(i);
+		}
 	}
 
 	@Override
@@ -624,6 +630,9 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			case KeyEvent.VK_CONTROL:
 				ctrlDown = false;
 				break;
+		}
+		if (PluginManager.get() != null) {
+			PluginManager.get().onKeyReleased(i);
 		}
 		if (c < '\036') {
 			c = '\0';

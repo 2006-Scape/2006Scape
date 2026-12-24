@@ -11,6 +11,9 @@ public class PluginManager {
 
     private static volatile PluginManager instance;
     public static final String API_VERSION = "1.0.0";
+    private boolean profilerEnabled = false;
+    private final Map<String, Long> pluginOverlayNanos = new HashMap<>();
+    private final Map<String, Integer> pluginOverlaySamples = new HashMap<>();
 
     private final Game game;
     private final PluginContext context;
@@ -28,6 +31,8 @@ public class PluginManager {
     private int lastPlayerAnim = Integer.MIN_VALUE;
     private boolean wasLoggedIn = false;
     private boolean deathNotified = false;
+    private long lastPluginTickMs = 0L;
+    private long lastServerTickMs = 0L;
 
     private PluginManager(Game game) {
         this.game = game;
@@ -299,6 +304,7 @@ public class PluginManager {
             System.err.println("Error toggling plugin " + plugin.getName() + ": " + t.getMessage());
             t.printStackTrace();
         }
+        Game.minimapBezelDirty = true;
     }
 
     public synchronized void startScript(ClientScript script) {
@@ -428,6 +434,38 @@ public class PluginManager {
         configProps.setProperty(propKey, String.valueOf(value));
         plugin.onConfigChanged(key, value);
         saveConfig();
+        Game.minimapBezelDirty = true;
+    }
+
+    public synchronized boolean setPluginConfigByName(String pluginName, String key, Object value) {
+        if (pluginName == null || key == null) return false;
+        for (ClientPlugin p : plugins) {
+            if (p != null && pluginName.equalsIgnoreCase(p.getName())) {
+                String propKey = "config." + p.getName().replace(' ', '_') + "." + key;
+                configProps.setProperty(propKey, String.valueOf(value));
+                saveConfig();
+                Game.minimapBezelDirty = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public synchronized String getPluginData(String namespace, String key, String defaultValue) {
+        if (namespace == null || key == null) return defaultValue;
+        String propKey = "data." + namespace.replace(' ', '_') + "." + key;
+        return configProps.getProperty(propKey, defaultValue);
+    }
+
+    public synchronized void setPluginData(String namespace, String key, String value) {
+        if (namespace == null || key == null) return;
+        String propKey = "data." + namespace.replace(' ', '_') + "." + key;
+        if (value == null) {
+            configProps.remove(propKey);
+        } else {
+            configProps.setProperty(propKey, value);
+        }
+        saveConfig();
     }
 
     public synchronized void setScriptConfig(ClientScript script, String key, Object value) {
@@ -449,9 +487,12 @@ public class PluginManager {
                     case BOOLEAN:
                         return Boolean.parseBoolean(valStr);
                     case INTEGER:
+                    case SLIDER:
+                    case COLOR:
                         return Integer.parseInt(valStr);
                     case STRING:
                     case CHOICE:
+                    case KEYBIND:
                         return valStr;
                 }
             } catch (Throwable ignored) {}
@@ -499,10 +540,13 @@ public class PluginManager {
                     plugin.onConfigChanged(item.getKey(), Boolean.parseBoolean(valStr));
                     break;
                 case INTEGER:
+                case SLIDER:
+                case COLOR:
                     plugin.onConfigChanged(item.getKey(), Integer.parseInt(valStr));
                     break;
                 case STRING:
                 case CHOICE:
+                case KEYBIND:
                     plugin.onConfigChanged(item.getKey(), valStr);
                     break;
             }
@@ -516,10 +560,13 @@ public class PluginManager {
                     script.onConfigChanged(item.getKey(), Boolean.parseBoolean(valStr));
                     break;
                 case INTEGER:
+                case SLIDER:
+                case COLOR:
                     script.onConfigChanged(item.getKey(), Integer.parseInt(valStr));
                     break;
                 case STRING:
                 case CHOICE:
+                case KEYBIND:
                     script.onConfigChanged(item.getKey(), valStr);
                     break;
             }
@@ -609,15 +656,39 @@ public class PluginManager {
             onAnimationChanged(currentAnim);
         }
 
-        // Process plugins
-        for (int i = 0; i < plugins.size(); i++) {
-            ClientPlugin p = plugins.get(i);
-            if (p.isEnabled()) {
-                try {
-                    p.onGameTick();
-                } catch (Throwable t) {
-                    reportPluginError(p, "onGameTick", t);
+        // Process plugins (throttled to ~5Hz / 200ms instead of 50Hz client loop)
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastPluginTickMs >= 200L) {
+            lastPluginTickMs = nowMs;
+            for (int i = 0; i < plugins.size(); i++) {
+                ClientPlugin p = plugins.get(i);
+                if (p.isEnabled()) {
+                    try {
+                        p.onGameTick();
+                    } catch (Throwable t) {
+                        reportPluginError(p, "onGameTick", t);
+                    }
                 }
+            }
+        }
+
+        // Dispatch 600ms server-paced tick hook
+        if (nowMs - lastServerTickMs >= 600L) {
+            lastServerTickMs = nowMs;
+            for (int i = 0; i < plugins.size(); i++) {
+                ClientPlugin p = plugins.get(i);
+                if (p.isEnabled()) {
+                    try {
+                        p.onServerTick();
+                    } catch (Throwable t) {
+                        reportPluginError(p, "onServerTick", t);
+                    }
+                }
+            }
+            if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+                try {
+                    activeScript.onServerTick();
+                } catch (Throwable ignored) {}
             }
         }
 
@@ -720,6 +791,22 @@ public class PluginManager {
 
     public void onSkillUpdate(int skillId, int experience, int level) {
         if (skillId < 0 || skillId >= lastSkillXp.length) return;
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onSkillUpdate(skillId, experience, level);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onSkillUpdate", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onSkillUpdate(skillId, experience, level);
+            } catch (Throwable ignored) {}
+        }
+
         if (lastSkillXp[skillId] == -1) {
             lastSkillXp[skillId] = experience;
             return;
@@ -743,6 +830,425 @@ public class PluginManager {
         }
     }
 
+    public void onVarpChanged(int varpId, int oldValue, int newValue) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onVarpChanged(varpId, oldValue, newValue);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onVarpChanged", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onVarpChanged(varpId, oldValue, newValue);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onInventoryChanged(int slot, int oldId, int oldAmount, int newId, int newAmount) {
+        if (oldId == newId && oldAmount == newAmount) return;
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onInventoryChanged(slot, oldId, oldAmount, newId, newAmount);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onInventoryChanged", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onInventoryChanged(slot, oldId, oldAmount, newId, newAmount);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onInterfaceOpened(int interfaceId) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onInterfaceOpened(interfaceId);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onInterfaceOpened", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onInterfaceOpened(interfaceId);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onInterfaceClosed(int interfaceId) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onInterfaceClosed(interfaceId);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onInterfaceClosed", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onInterfaceClosed(interfaceId);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void emitCustomEvent(String topic, Object payload) {
+        if (topic == null) return;
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onCustomEvent(topic, payload);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onCustomEvent", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onCustomEvent(topic, payload);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onNpcSpawned(int index, NPC npc) {
+        if (npc == null || context == null || !context.isLoggedIn()) return;
+        int px = context.getPlayerX();
+        int py = context.getPlayerY();
+        int baseX = context.getBaseX();
+        int baseY = context.getBaseY();
+        PluginContext.NpcWrapper wrapper = new PluginContext.NpcWrapper(index, npc, baseX, baseY, px, py, context.getGame().myPlayerIndex, -1);
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onNpcSpawned(wrapper);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onNpcSpawned", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onNpcSpawned(wrapper);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onNpcDespawned(int npcIndex, int npcId) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onNpcDespawned(npcIndex, npcId);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onNpcDespawned", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onNpcDespawned(npcIndex, npcId);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onObjectSpawned(int objectId, int worldX, int worldY, int plane, int type) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onObjectSpawned(objectId, worldX, worldY, plane, type);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onObjectSpawned", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onObjectSpawned(objectId, worldX, worldY, plane, type);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onHitsplat(boolean isNpc, int entityIndex, int damage, int hitType, int currentHp, int maxHp) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onHitsplat(isNpc, entityIndex, damage, hitType, currentHp, maxHp);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onHitsplat", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onHitsplat(isNpc, entityIndex, damage, hitType, currentHp, maxHp);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onProjectileMoved(int projectileId, int startWorldX, int startWorldY, int targetWorldX, int targetWorldY, int targetIndex) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onProjectileMoved(projectileId, startWorldX, startWorldY, targetWorldX, targetWorldY, targetIndex);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onProjectileMoved", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onProjectileMoved(projectileId, startWorldX, startWorldY, targetWorldX, targetWorldY, targetIndex);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onPlayerSpawned(int index, Player player) {
+        if (player == null || context == null || !context.isLoggedIn()) return;
+        PluginContext.PlayerWrapper wrapper = new PluginContext.PlayerWrapper(
+                index, player, context.getBaseX(), context.getBaseY(),
+                context.getPlayerX(), context.getPlayerY(), index == context.getGame().myPlayerIndex);
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onPlayerSpawned(wrapper);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onPlayerSpawned", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onPlayerSpawned(wrapper);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public boolean onOverlayClick(int screenX, int screenY) {
+        if (graphics == null) return false;
+        String buttonId = graphics.hitTestOverlayButton(screenX, screenY);
+        if (buttonId == null) return false;
+        boolean handled = false;
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    if (p.onOverlayButtonClicked(buttonId)) {
+                        handled = true;
+                        break;
+                    }
+                } catch (Throwable t) {
+                    reportPluginError(p, "onOverlayButtonClicked", t);
+                }
+            }
+        }
+        if (!handled && isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                handled = activeScript.onOverlayButtonClicked(buttonId);
+            } catch (Throwable ignored) {}
+        }
+        return handled;
+    }
+
+    public void onObjectDespawned(int worldX, int worldY, int plane, int type) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onObjectDespawned(worldX, worldY, plane, type);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onObjectDespawned", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onObjectDespawned(worldX, worldY, plane, type);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onGroundItemDespawned(int itemId, int worldX, int worldY, int plane) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onGroundItemDespawned(itemId, worldX, worldY, plane);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onGroundItemDespawned", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onGroundItemDespawned(itemId, worldX, worldY, plane);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onPlayerDespawned(int playerIndex) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onPlayerDespawned(playerIndex);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onPlayerDespawned", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onPlayerDespawned(playerIndex);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onTabChanged(int oldTab, int newTab) {
+        if (oldTab == newTab) return;
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onTabChanged(oldTab, newTab);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onTabChanged", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onTabChanged(oldTab, newTab);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onOverheadText(boolean isNpc, int entityIndex, String text) {
+        if (text == null) return;
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onOverheadText(isNpc, entityIndex, text);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onOverheadText", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onOverheadText(isNpc, entityIndex, text);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onEquipmentChanged(int slot, int oldId, int oldAmount, int newId, int newAmount) {
+        if (oldId == newId && oldAmount == newAmount) return;
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onEquipmentChanged(slot, oldId, oldAmount, newId, newAmount);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onEquipmentChanged", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onEquipmentChanged(slot, oldId, oldAmount, newId, newAmount);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onSoundEffect(int soundId, int type, int delay) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onSoundEffect(soundId, type, delay);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onSoundEffect", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onSoundEffect(soundId, type, delay);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onKeyPressed(int keyCode) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onKeyPressed(keyCode);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onKeyPressed", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onKeyPressed(keyCode);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onKeyReleased(int keyCode) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onKeyReleased(keyCode);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onKeyReleased", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onKeyReleased(keyCode);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public void onRegionChanged(int regionX, int regionY) {
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onRegionChanged(regionX, regionY);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onRegionChanged", t);
+                }
+            }
+        }
+        if (isScriptsAvailable() && activeScript != null && activeScript.isRunning()) {
+            try {
+                activeScript.onRegionChanged(regionX, regionY);
+            } catch (Throwable ignored) {}
+        }
+    }
+
     public void onAnimationChanged(int animId) {
         for (int i = 0; i < plugins.size(); i++) {
             ClientPlugin p = plugins.get(i);
@@ -761,12 +1267,23 @@ public class PluginManager {
 
     public void onRenderOverlays() {
         if (!context.isLoggedIn()) return;
+        graphics.resetOverlayPanelStack();
+        graphics.clearOverlayButtons();
 
         for (int i = 0; i < plugins.size(); i++) {
             ClientPlugin p = plugins.get(i);
             if (p.isEnabled()) {
                 try {
+                    long start = profilerEnabled ? System.nanoTime() : 0L;
                     p.onRenderOverlay(graphics);
+                    if (profilerEnabled) {
+                        long elapsed = System.nanoTime() - start;
+                        String name = p.getName();
+                        Long prev = pluginOverlayNanos.get(name);
+                        Integer cnt = pluginOverlaySamples.get(name);
+                        pluginOverlayNanos.put(name, (prev != null ? prev : 0L) + elapsed);
+                        pluginOverlaySamples.put(name, (cnt != null ? cnt : 0) + 1);
+                    }
                 } catch (Throwable t) {
                     reportPluginError(p, "onRenderOverlay", t);
                 }
@@ -780,6 +1297,102 @@ public class PluginManager {
                 System.err.println("Script " + activeScript.getName() + " overlay error: " + t.getMessage());
             }
         }
+    }
+
+    public void onRenderMinimap() {
+        if (!context.isLoggedIn()) return;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onRenderMinimap(graphics);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onRenderMinimap", t);
+                }
+            }
+        }
+    }
+
+    public boolean onMinimapClick(int localX, int localY) {
+        if (!context.isLoggedIn()) return false;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    if (p.onMinimapClick(localX, localY)) {
+                        return true;
+                    }
+                } catch (Throwable t) {
+                    reportPluginError(p, "onMinimapClick", t);
+                }
+            }
+        }
+        return false;
+    }
+
+    public void onRenderMinimapBezel() {
+        if (!context.isLoggedIn()) return;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onRenderMinimapBezel(graphics);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onRenderMinimapBezel", t);
+                }
+            }
+        }
+    }
+
+    public void onRenderChatArea() {
+        if (!context.isLoggedIn()) return;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onRenderChatArea(graphics);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onRenderChatArea", t);
+                }
+            }
+        }
+    }
+
+    public void onRenderTabArea(int tabId) {
+        if (!context.isLoggedIn()) return;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    p.onRenderTabArea(graphics, tabId);
+                } catch (Throwable t) {
+                    reportPluginError(p, "onRenderTabArea", t);
+                }
+            }
+        }
+    }
+
+    public boolean onMinimapBezelClick(int bezelX, int bezelY) {
+        if (!context.isLoggedIn()) return false;
+
+        for (int i = 0; i < plugins.size(); i++) {
+            ClientPlugin p = plugins.get(i);
+            if (p.isEnabled()) {
+                try {
+                    if (p.onMinimapBezelClick(bezelX, bezelY)) {
+                        return true;
+                    }
+                } catch (Throwable t) {
+                    reportPluginError(p, "onMinimapBezelClick", t);
+                }
+            }
+        }
+        return false;
     }
 
     private void reportPluginError(ClientPlugin p, String phase, Throwable t) {
@@ -815,6 +1428,39 @@ public class PluginManager {
 
         if ("reloadplugins".equalsIgnoreCase(cmd) || "reloadscripts".equalsIgnoreCase(cmd)) {
             reloadExternal();
+            return true;
+        }
+
+        if ("pluginperf".equalsIgnoreCase(cmd)) {
+            if (args.length > 0 && "on".equalsIgnoreCase(args[0])) {
+                profilerEnabled = true;
+                pluginOverlayNanos.clear();
+                pluginOverlaySamples.clear();
+                if (context != null) context.sendClientMessage("Plugin overlay profiler enabled.");
+            } else if (args.length > 0 && "off".equalsIgnoreCase(args[0])) {
+                profilerEnabled = false;
+                if (context != null) context.sendClientMessage("Plugin overlay profiler disabled.");
+            } else if (args.length > 0 && "reset".equalsIgnoreCase(args[0])) {
+                pluginOverlayNanos.clear();
+                pluginOverlaySamples.clear();
+                if (context != null) context.sendClientMessage("Plugin overlay profiler stats reset.");
+            } else {
+                profilerEnabled = true;
+                if (context != null) {
+                    if (pluginOverlaySamples.isEmpty()) {
+                        context.sendClientMessage("Plugin profiler enabled. Run ::pluginperf again after a few seconds.");
+                    } else {
+                        context.sendClientMessage("--- Plugin Render Time (avg ms/frame) ---");
+                        for (Map.Entry<String, Long> e : pluginOverlayNanos.entrySet()) {
+                            int count = pluginOverlaySamples.getOrDefault(e.getKey(), 1);
+                            double avgMs = (e.getValue() / (double) Math.max(1, count)) / 1_000_000.0;
+                            long tenths = Math.round(avgMs * 100.0);
+                            String msStr = (tenths / 100) + "." + ((tenths % 100) < 10 ? "0" : "") + (tenths % 100);
+                            context.sendClientMessage(e.getKey() + ": " + msStr + "ms (" + count + "f)");
+                        }
+                    }
+                }
+            }
             return true;
         }
 

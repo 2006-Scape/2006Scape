@@ -1,14 +1,14 @@
 package com.rs2.event.impl;
 
 
-import com.rs2.event.Event;
+import com.rs2.event.CancellableEvent;
 
 /**
  * An event which manages button actions.
  *
  * @author Ryley Kimmel <ryley.kimmel@live.com>
  */
-public final class ButtonActionEvent implements Event {
+public final class ButtonActionEvent extends CancellableEvent {
 
 	/**
 	 * The id of the button.

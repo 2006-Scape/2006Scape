@@ -377,6 +377,11 @@ public class Game extends RSApplet {
 			chatTextDrawingArea.textCenter(128, "Click to continue", 60, 239);
 		} else if (backDialogID != -1) {
 			drawInterface(0, 0, RSInterface.interfaceCache[backDialogID], 0);//CHANGED THIS - andrew was 0, 0
+			if (PluginManager.get() != null) {
+				try {
+					PluginManager.get().onRenderChatArea();
+				} catch (Throwable ignored) {}
+			}
 		} else if (dialogID != -1) {
 			drawInterface(0, 0, RSInterface.interfaceCache[dialogID], 0);//CHANGED THIS - andrew was 0, 0
 		} else {
@@ -1330,6 +1335,10 @@ public class Game extends RSApplet {
 		for (int k = 0; k < anInt839; k++) {
 			int l = anIntArray840[k];
 			if (npcArray[l].anInt1537 != loopCycle) {
+				if (PluginManager.get() != null) {
+					int npcId = npcArray[l].desc != null ? (int) npcArray[l].desc.type : -1;
+					PluginManager.get().onNpcDespawned(l, npcId);
+				}
 				npcArray[l].desc = null;
 				npcArray[l] = null;
 			}
@@ -1896,6 +1905,11 @@ public class Game extends RSApplet {
 			drawInterface(0, 0, RSInterface.interfaceCache[invOverlayInterfaceID], 0);
 		} else if (tabInterfaceIDs[tabID] != -1) {
 			drawInterface(0, 0, RSInterface.interfaceCache[tabInterfaceIDs[tabID]], 0);
+			if (PluginManager.get() != null) {
+				try {
+					PluginManager.get().onRenderTabArea(tabID);
+				} catch (Throwable ignored) {}
+			}
 		}
 		if (menuOpen && menuScreenArea == 1) {
 			drawMenu();
@@ -2312,7 +2326,8 @@ public class Game extends RSApplet {
 			if (k == 16383) {
 				break;
 			}
-			if (npcArray[k] == null) {
+			boolean isNewNpc = (npcArray[k] == null);
+			if (isNewNpc) {
 				npcArray[k] = new NPC();
 			}
 			NPC npc = npcArray[k];
@@ -2333,6 +2348,9 @@ public class Game extends RSApplet {
 				anIntArray894[anInt893++] = k;
 			}
 			npc.anInt1540 = npc.desc.aByte68;
+			if (isNewNpc && PluginManager.get() != null) {
+				PluginManager.get().onNpcSpawned(k, npc);
+			}
 			npc.anInt1504 = npc.desc.anInt79;
 			npc.anInt1554 = npc.desc.anInt67;
 			npc.anInt1555 = npc.desc.anInt58;
@@ -3337,9 +3355,13 @@ public class Game extends RSApplet {
 			super.clickMode3 = 0;
 		}
 		if (!processMenuClick()) {
-			processMainScreenClick();
-			processTabClick();
-			processChatModeClick();
+			if (super.clickMode3 == 1 && PluginManager.get() != null && PluginManager.get().onOverlayClick(super.saveClickX, super.saveClickY)) {
+				super.clickMode3 = 0;
+			} else {
+				processMainScreenClick();
+				processTabClick();
+				processChatModeClick();
+			}
 		}
 		if (super.clickMode2 == 1 || super.clickMode3 == 1) {
 			anInt1213++;
@@ -3568,7 +3590,7 @@ public class Game extends RSApplet {
 			aCRC32_930.reset();
 			aCRC32_930.update(abyte0);
 			int i1 = (int)aCRC32_930.getValue();
-			if(i1 != j)
+			if(j != 0 && i1 != j)
 				abyte0 = null;
 		}
 		if (abyte0 != null) {
@@ -4882,6 +4904,7 @@ public class Game extends RSApplet {
 		aByteArray912 = null;
 		aRSImageProducer_1163 = null;
 		aRSImageProducer_1164 = null;
+		minimapBezelProducer = null;
 		aRSImageProducer_1165 = null;
 		aRSImageProducer_1166 = null;
 		aRSImageProducer_1123 = null;
@@ -5918,6 +5941,7 @@ public class Game extends RSApplet {
 		super.fullGameScreen = null;
 		aRSImageProducer_1166 = null;
 		aRSImageProducer_1164 = null;
+		minimapBezelProducer = null;
 		aRSImageProducer_1163 = null;
 		aRSImageProducer_1165 = null;
 		aRSImageProducer_1123 = null;
@@ -5961,6 +5985,7 @@ public class Game extends RSApplet {
 		aRSImageProducer_1115 = null;
 		aRSImageProducer_1166 = null;
 		aRSImageProducer_1164 = null;
+		minimapBezelProducer = null;
 		aRSImageProducer_1163 = null;
 		aRSImageProducer_1165 = null;
 		aRSImageProducer_1123 = null;
@@ -5989,6 +6014,7 @@ public class Game extends RSApplet {
 		aRSImageProducer_1164 = new RSImageProducer(172, 156, getGameComponent());
 		DrawingArea.setAllPixelsToZero();
 		mapBack.method361(0, 0);
+		minimapBezelProducer = new RSImageProducer(249, 156, getGameComponent());
 		aRSImageProducer_1163 = new RSImageProducer(190, 261, getGameComponent());
 		aRSImageProducer_1165 = new RSImageProducer(ClientSettings.VIEWPORT_WIDTH, ClientSettings.VIEWPORT_HEIGHT, getGameComponent());
 		DrawingArea.setAllPixelsToZero();
@@ -6819,6 +6845,9 @@ public class Game extends RSApplet {
 				npc.loopCycleStatus = loopCycle + 300;
 				npc.currentHealth = stream.readUnsignedByteA();
 				npc.maxHealth = stream.readUnsignedByte();
+				if (PluginManager.get() != null) {
+					PluginManager.get().onHitsplat(true, k, j1, j2, npc.currentHealth, npc.maxHealth);
+				}
 			}
 			if ((l & 0x80) != 0) {
 				npc.anInt1520 = stream.readUnsignedWord();
@@ -6843,6 +6872,9 @@ public class Game extends RSApplet {
 			if ((l & 1) != 0) {
 				npc.textSpoken = stream.readString();
 				npc.textCycle = 100;
+				if (PluginManager.get() != null) {
+					PluginManager.get().onOverheadText(true, k, npc.textSpoken);
+				}
 			}
 			if ((l & 0x40) != 0) {
 				int l1 = stream.method427();
@@ -6851,6 +6883,9 @@ public class Game extends RSApplet {
 				npc.loopCycleStatus = loopCycle + 300;
 				npc.currentHealth = stream.method428();
 				npc.maxHealth = stream.method427();
+				if (PluginManager.get() != null) {
+					PluginManager.get().onHitsplat(true, k, l1, k2, npc.currentHealth, npc.maxHealth);
+				}
 			}
 			if ((l & 2) != 0) {
 				npc.desc = EntityDef.forID(stream.method436());
@@ -7134,8 +7169,9 @@ public class Game extends RSApplet {
 	{
 	  int j = 5;
 		expectedCRCs[8] = 0;
+		boolean crcsLoaded = false;
 		int k = 0;
-		while(expectedCRCs[8] == 0)
+		while(!crcsLoaded)
 		{
 			String s = "Unknown problem";
 			drawLoadingText(20, "Connecting to web server");
@@ -7158,6 +7194,10 @@ public class Game extends RSApplet {
 					s = "checksum problem";
 					expectedCRCs[8] = 0;
 				}
+				else
+				{
+					crcsLoaded = true;
+				}
 			}
 			catch(EOFException _ex)
 			{
@@ -7169,7 +7209,12 @@ public class Game extends RSApplet {
 				s = "FileServer Connection problem";
 				// Check if we already have cache files, if so then allow the client to load anyway
 				String cacheDir = Signlink.findcachedir();
-				expectedCRCs[8] = new File(cacheDir + "main_file_cache.dat").length() > 0 ? 1 : 0;
+				if (DesktopHooks.hasCachedMainDat(cacheDir)) {
+					expectedCRCs[8] = 0;
+					crcsLoaded = true;
+				} else {
+					expectedCRCs[8] = 0;
+				}
 			}
 			catch(Exception _ex)
 			{
@@ -7178,7 +7223,7 @@ public class Game extends RSApplet {
 				if(!Signlink.reporterror)
 					return;
 			}
-			if(expectedCRCs[8] == 0)
+			if(!crcsLoaded)
 			{
 				k++;
 				for(int l = j; l > 0; l--)
@@ -7621,7 +7666,8 @@ public class Game extends RSApplet {
 			if (j == 2047) {
 				break;
 			}
-			if (playerArray[j] == null) {
+			boolean isNewPlayer = (playerArray[j] == null);
+			if (isNewPlayer) {
 				playerArray[j] = new Player();
 				if (aStreamArray895s[j] != null) {
 					playerArray[j].updatePlayer(aStreamArray895s[j]);
@@ -7644,6 +7690,9 @@ public class Game extends RSApplet {
 				j1 -= 32;
 			}
 			player.setPos(myPlayer.smallX[0] + j1, myPlayer.smallY[0] + i1, l == 1);
+			if (isNewPlayer && PluginManager.get() != null) {
+				PluginManager.get().onPlayerSpawned(j, player);
+			}
 		}
 		stream.finishBitAccess();
 	}
@@ -7656,6 +7705,18 @@ public class Game extends RSApplet {
 			return;
 		}
 		if (super.clickMode3 == 1) {
+			if (PluginManager.get() != null) {
+				if (PluginManager.get().onMinimapBezelClick(super.saveClickX - 516, super.saveClickY - 4)
+						|| PluginManager.get().onMinimapClick(super.saveClickX - 550, super.saveClickY - 4)) {
+					minimapBezelDirty = true;
+					super.clickMode3 = 0;
+					return;
+				}
+			}
+			if (super.saveClickX >= 551 && super.saveClickX <= 577 && super.saveClickY >= 7 && super.saveClickY <= 40) {
+				super.clickMode3 = 0;
+				return;
+			}
 			int i = super.saveClickX - 25 - 550;
 			int j = super.saveClickY - 5 - 4;
 			if (i >= 0 && j >= 0 && i < 146 && j < 151) {
@@ -8137,8 +8198,8 @@ public class Game extends RSApplet {
 				DrawingArea.setAllPixelsToZero();
 				welcomeScreenRaised = true;
 				method119(anInt945, fullScreenInterfaceId);
-				if (fullScreenInterfaceId != -1)
-					method119(anInt945, fullScreenInterfaceId);
+				if (openInterfaceID != -1)
+					method119(anInt945, openInterfaceID);
 				anInt945 = 0;
 				if (openInterfaceID != -1) {
 					RSInterface class13_1 = RSInterface.interfaceCache[openInterfaceID];
@@ -8187,8 +8248,8 @@ public class Game extends RSApplet {
 			if (fullScreenInterfaceId != -1 && (loadingStage == 2 || super.fullGameScreen != null)) {
 				if (loadingStage == 2) {
 					method119(anInt945, fullScreenInterfaceId);
-					if (fullScreenInterfaceId != -1)
-						method119(anInt945, fullScreenInterfaceId);
+					if (openInterfaceID != -1)
+						method119(anInt945, openInterfaceID);
 					anInt945 = 0;
 					resetAllImageProducers();
 					super.fullGameScreen.initDrawingArea();
@@ -8314,7 +8375,11 @@ public class Game extends RSApplet {
 		if (loadingStage == 2) {
 			drawMinimap();
 			if (!ClientSettings.isDesktopModern()) {
-				aRSImageProducer_1164.drawGraphics(4, super.graphics, 550);
+				if (minimapBezelProducer != null && !ClientSettings.isModernLayout() && backVmidIP1 != null && backRightIP1 != null) {
+					minimapBezelProducer.drawGraphics(4, super.graphics, 516);
+				} else {
+					aRSImageProducer_1164.drawGraphics(4, super.graphics, 550);
+				}
 			}
 		}
 		if (anInt1054 != -1) {
@@ -8770,6 +8835,10 @@ public class Game extends RSApplet {
 					}
 
 				} else if (component.type == 5) {
+					if (component.parentID == 2459 && RSInterface.interfaceCache[2460] != null
+							&& !"Select an Option".equals(RSInterface.interfaceCache[2460].disabledText)) {
+						continue;
+					}
 					Sprite sprite;
 					if (interfaceIsSelected(component)) {
 						sprite = component.sprite2;
@@ -8941,6 +9010,9 @@ public class Game extends RSApplet {
 			} else if (player == myPlayer) {
 				pushMessage(player.textSpoken, 2, player.name);
 			}
+			if (PluginManager.get() != null) {
+				PluginManager.get().onOverheadText(false, j, player.textSpoken);
+			}
 			player.anInt1513 = 0;
 			player.anInt1531 = 0;
 			player.textCycle = 150;
@@ -9017,6 +9089,9 @@ public class Game extends RSApplet {
 			player.loopCycleStatus = loopCycle + 300;
 			player.currentHealth = stream.method427();
 			player.maxHealth = stream.readUnsignedByte();
+			if (PluginManager.get() != null) {
+				PluginManager.get().onHitsplat(false, j, k1, k2, player.currentHealth, player.maxHealth);
+			}
 		}
 		if ((i & 0x200) != 0) {
 			int l1 = stream.readUnsignedByte();
@@ -9025,6 +9100,9 @@ public class Game extends RSApplet {
 			player.loopCycleStatus = loopCycle + 300;
 			player.currentHealth = stream.readUnsignedByte();
 			player.maxHealth = stream.method427();
+			if (PluginManager.get() != null) {
+				PluginManager.get().onHitsplat(false, j, l1, l2, player.currentHealth, player.maxHealth);
+			}
 		}
 	}
 
@@ -9204,7 +9282,19 @@ public class Game extends RSApplet {
 		}
 		if (anInt1018 != -1) {
 			method119(anInt945, anInt1018);
-			drawInterface(0, 0, RSInterface.interfaceCache[anInt1018], 0);
+			int walkX = 0;
+			int walkY = 0;
+			if (anInt1018 == 8680 && ClientSettings.isModernLayout()) {
+				int[] androidOrigin = ClientSettings.ANDROID ? AndroidHooks.getTutorialProgressOrigin() : null;
+				if (androidOrigin != null) {
+					walkX = androidOrigin[0];
+					walkY = androidOrigin[1];
+				} else {
+					walkX = Math.max(0, (ClientSettings.VIEWPORT_WIDTH - 512) / 2);
+					walkY = Math.max(0, ClientSettings.VIEWPORT_HEIGHT - 334 - 165);
+				}
+			}
+			drawInterface(0, walkX, RSInterface.interfaceCache[anInt1018], walkY);
 		}
 		if (ClientSettings.ANDROID && (openInterfaceID == 15244 || openInterfaceID == 15801 || openInterfaceID == 15819)) {
 			openInterfaceID = -1;
@@ -9415,6 +9505,9 @@ public class Game extends RSApplet {
 		i += 8;
 		int l = 15 * menuActionRow + 21;
 		if (ClientSettings.isModernLayout()) {
+			if (touchTargetArea == TARGET_MINIMAP) {
+				return;
+			}
 			if (touchTargetArea == TARGET_TAB) {
 				int j1 = super.saveClickX - 553 - i / 2;
 				if (j1 < 0) j1 = 0;
@@ -10050,6 +10143,25 @@ public class Game extends RSApplet {
 		}
 		// Draw player square on mini map
 		DrawingArea.fillArea(3, 78, 0xffffff, 3, 97);
+		if (PluginManager.get() != null) {
+			try {
+				PluginManager.get().onRenderMinimap();
+				if (minimapBezelDirty || (loopCycle % 25) == 0) {
+					minimapBezelDirty = false;
+					int[] writeBuf = modernBezelBuffers[modernBezelWriteIdx];
+					java.util.Arrays.fill(writeBuf, MODERN_BEZEL_SENTINEL);
+					DrawingArea.initDrawingArea(156, 249, writeBuf);
+					PluginManager.get().onRenderMinimapBezel();
+					modernBezelOverlay = writeBuf;
+					DesktopHooks.setModernMinimapOverlay(writeBuf);
+					modernBezelWriteIdx ^= 1;
+				}
+				if (!ClientSettings.isModernLayout() && minimapBezelProducer != null && backVmidIP1 != null && backRightIP1 != null) {
+					composeMinimapBezel();
+					blitBezelOverlay(minimapBezelProducer.anIntArray315, modernBezelOverlay);
+				}
+			} catch (Throwable ignored) {}
+		}
 		if (aRSImageProducer_1165 != null) {
 			aRSImageProducer_1165.initDrawingArea();
 			Texture.lineOffsets = chatBoxAreaOffsets;
@@ -10549,6 +10661,9 @@ public class Game extends RSApplet {
 						groundArray[plane][i4][l6] = null;
 					}
 					spawnGroundItem(i4, l6);
+					if (PluginManager.get() != null) {
+						PluginManager.get().onGroundItemDespawned(k9 & 0x7fff, baseX + i4, baseY + l6, plane);
+					}
 				}
 			}
 			return;
@@ -10674,6 +10789,9 @@ public class Game extends RSApplet {
 
 			if (k15 >= 0 && l16 >= 0 && k15 < 104 && l16 < 104) {
 				method130(-1, -1, j8, i11, l16, k5, plane, k15, 0);
+				if (PluginManager.get() != null) {
+					PluginManager.get().onObjectDespawned(baseX + k15, baseY + l16, plane, k5);
+				}
 			}
 			return;
 		}
@@ -10687,8 +10805,12 @@ public class Game extends RSApplet {
 			int k16 = k12 & 3;
 			int l17 = anIntArray1177[i15];
 			//System.out.println("id: " + j10 + " x:" + (this.baseX + anInt1268) + " y:" + (this.baseY + anInt1269));
-			if (l4 >= 0 && k7 >= 0 && l4 < 104 && k7 < 104)
+			if (l4 >= 0 && k7 >= 0 && l4 < 104 && k7 < 104) {
 				method130(-1, j10, k16, l17, k7, i15, plane, l4, 0);
+				if (PluginManager.get() != null) {
+					PluginManager.get().onObjectSpawned(j10, baseX + l4, baseY + k7, plane, i15);
+				}
+			}
 			return;
 		}
 
@@ -10747,6 +10869,9 @@ public class Game extends RSApplet {
 				Animable_Sub4 class30_sub2_sub4_sub4 = new Animable_Sub4(i21, l18, k19 + loopCycle, j20 + loopCycle, j21, plane, method42(plane, k8, l5) - i18, k8, l5, l15, i17);
 				class30_sub2_sub4_sub4.method455(k19 + loopCycle, k13, method42(plane, k13, j11) - l18, j11);
 				aClass19_1013.insertHead(class30_sub2_sub4_sub4);
+				if (PluginManager.get() != null) {
+					PluginManager.get().onProjectileMoved(i17, baseX + (l5 >> 7), baseY + (k8 >> 7), baseX + (j11 >> 7), baseY + (k13 >> 7), l15);
+				}
 			}
 		}
 	}
@@ -11007,6 +11132,9 @@ public class Game extends RSApplet {
 		for (int k = 0; k < anInt839; k++) {
 			int l = anIntArray840[k];
 			if (playerArray[l].anInt1537 != loopCycle) {
+				if (PluginManager.get() != null) {
+					PluginManager.get().onPlayerDespawned(l);
+				}
 				playerArray[l] = null;
 			}
 		}
@@ -11105,6 +11233,13 @@ public class Game extends RSApplet {
 			if (pktType == 81) {
 				updatePlayers(pktSize, inStream);
 				aBoolean1080 = false;
+				pktType = -1;
+				return true;
+			}
+			if (pktType == 76) {
+				anInt1170 = inStream.readUnsignedWord();
+				anInt1034 = inStream.readUnsignedWord();
+				anInt1083 = inStream.readUnsignedWord();
 				pktType = -1;
 				return true;
 			}
@@ -11213,6 +11348,7 @@ public class Game extends RSApplet {
 				return true;
 			}
 			if (pktType == 134) {
+				minimapBezelDirty = true;
 				needDrawTabArea = true;
 				int skillID = inStream.readUnsignedByte();
 				int experience = inStream.method439();
@@ -11300,6 +11436,9 @@ public class Game extends RSApplet {
 					l2 = inStream.method435();
 					i11 = inStream.readUnsignedWord();
 					aBoolean1159 = false;
+					if (PluginManager.get() != null) {
+						PluginManager.get().onRegionChanged(l2, i11);
+					}
 				}
 				if (pktType == 241) {
 					i11 = inStream.method435();
@@ -11564,6 +11703,9 @@ public class Game extends RSApplet {
 				soundDelay[currentSound] = delay + Sounds.anIntArray326[id];
 				soundVolume[currentSound] = volume;
 				currentSound++;
+				if (PluginManager.get() != null) {
+					PluginManager.get().onSoundEffect(id, type, delay);
+				}
 				pktType = -1;
 				return true;
 			}
@@ -11788,7 +11930,16 @@ public class Game extends RSApplet {
 				}
 				resetFullScreenInterface();
 				if (openInterfaceID != i5) {
+					int prevInterfaceID = openInterfaceID;
 					openInterfaceID = i5;
+					if (PluginManager.get() != null) {
+						if (prevInterfaceID != -1) {
+							PluginManager.get().onInterfaceClosed(prevInterfaceID);
+						}
+						if (i5 != -1) {
+							PluginManager.get().onInterfaceOpened(i5);
+						}
+					}
 				}
 				if (invOverlayInterfaceID != k12) {
 					invOverlayInterfaceID = k12;
@@ -11928,7 +12079,11 @@ public class Game extends RSApplet {
 				}
 				resetFullScreenInterface();
 				if (openInterfaceID != -1) {
+					int closedId = openInterfaceID;
 					openInterfaceID = -1;
+					if (PluginManager.get() != null) {
+						PluginManager.get().onInterfaceClosed(closedId);
+					}
 				}
 				if (invOverlayInterfaceID != j6) {
 					invOverlayInterfaceID = j6;
@@ -11982,7 +12137,11 @@ public class Game extends RSApplet {
 				if (k9 != -1)
 					method60(k9);
 				if (openInterfaceID != -1) {
+					int closedId = openInterfaceID;
 					openInterfaceID = -1;
+					if (PluginManager.get() != null) {
+						PluginManager.get().onInterfaceClosed(closedId);
+					}
 				}
 				if (invOverlayInterfaceID != -1) {
 					invOverlayInterfaceID = -1;
@@ -12021,18 +12180,33 @@ public class Game extends RSApplet {
 				int i7 = inStream.readUnsignedWord();
 				RSInterface class9_1 = RSInterface.interfaceCache[i7];
 				int j19 = inStream.readUnsignedWord();
+				boolean isInv3214 = (i7 == 3214 && class9_1 != null && class9_1.inv != null && class9_1.invStackSizes != null);
+				boolean isEq1688 = (i7 == 1688 && class9_1 != null && class9_1.inv != null && class9_1.invStackSizes != null);
 				for (int j22 = 0; j22 < j19; j22++) {
 					int i25 = inStream.readUnsignedByte();
 					if (i25 == 255) {
 						i25 = inStream.method440();
 					}
-					class9_1.inv[j22] = inStream.method436();
+					int newRawId = inStream.method436();
+					int oldRawId = (isInv3214 || isEq1688) && j22 < class9_1.inv.length ? class9_1.inv[j22] : 0;
+					int oldAmt = (isInv3214 || isEq1688) && j22 < class9_1.invStackSizes.length ? class9_1.invStackSizes[j22] : 0;
+					class9_1.inv[j22] = newRawId;
 					class9_1.invStackSizes[j22] = i25;
+					if ((oldRawId != newRawId || oldAmt != i25) && PluginManager.get() != null) {
+						if (isInv3214) PluginManager.get().onInventoryChanged(j22, oldRawId - 1, oldAmt, newRawId - 1, i25);
+						if (isEq1688) PluginManager.get().onEquipmentChanged(j22, oldRawId - 1, oldAmt, newRawId - 1, i25);
+					}
 				}
 
 				for (int j25 = j19; j25 < class9_1.inv.length; j25++) {
+					int oldRawId = (isInv3214 || isEq1688) ? class9_1.inv[j25] : 0;
+					int oldAmt = (isInv3214 || isEq1688) ? class9_1.invStackSizes[j25] : 0;
 					class9_1.inv[j25] = 0;
 					class9_1.invStackSizes[j25] = 0;
+					if ((oldRawId != 0 || oldAmt != 0) && PluginManager.get() != null) {
+						if (isInv3214) PluginManager.get().onInventoryChanged(j25, oldRawId - 1, oldAmt, -1, 0);
+						if (isEq1688) PluginManager.get().onEquipmentChanged(j25, oldRawId - 1, oldAmt, -1, 0);
+					}
 				}
 
 				pktType = -1;
@@ -12138,6 +12312,7 @@ public class Game extends RSApplet {
 				// 15791 = Password Safety 
 				// 15774 = Good/Bad Password
 				// 15767 = Drama Type 
+				int prevOpen97 = openInterfaceID;
 				if (l7 == 15244) {
 					if (ClientSettings.SNOW_OVERLAY_FORCE_ENABLED || (ClientSettings.SNOW_OVERLAY_ENABLED && Flo.getTodaysDate().contains(ClientSettings.SNOW_MONTH))) {
 						openInterfaceID = 15819;
@@ -12147,6 +12322,14 @@ public class Game extends RSApplet {
 					fullScreenInterfaceId = 15244;
 				} else {
 					openInterfaceID = l7;
+				}
+				if (prevOpen97 != openInterfaceID && PluginManager.get() != null) {
+					if (prevOpen97 != -1) {
+						PluginManager.get().onInterfaceClosed(prevOpen97);
+					}
+					if (openInterfaceID != -1) {
+						PluginManager.get().onInterfaceOpened(openInterfaceID);
+					}
 				}
 				aBoolean1149 = false;
 				pktType = -1;
@@ -12164,11 +12347,17 @@ public class Game extends RSApplet {
 				int l14 = inStream.method439();
 				anIntArray1045[j8] = l14;
 				if (variousSettings[j8] != l14) {
+					int oldVarp = variousSettings[j8];
 					variousSettings[j8] = l14;
 					method33(j8);
 					needDrawTabArea = true;
 					if (dialogID != -1) {
 						inputTaken = true;
+					}
+					if (PluginManager.get() != null) {
+						try {
+							PluginManager.get().onVarpChanged(j8, oldVarp, l14);
+						} catch (Throwable ignored) {}
 					}
 				}
 				pktType = -1;
@@ -12179,11 +12368,17 @@ public class Game extends RSApplet {
 				byte byte0 = inStream.readSignedByte();
 				anIntArray1045[k8] = byte0;
 				if (variousSettings[k8] != byte0) {
+					int oldVarp = variousSettings[k8];
 					variousSettings[k8] = byte0;
 					method33(k8);
 					needDrawTabArea = true;
 					if (dialogID != -1) {
 						inputTaken = true;
+					}
+					if (PluginManager.get() != null) {
+						try {
+							PluginManager.get().onVarpChanged(k8, oldVarp, byte0);
+						} catch (Throwable ignored) {}
 					}
 				}
 				pktType = -1;
@@ -12198,11 +12393,11 @@ public class Game extends RSApplet {
 				int l8 = inStream.readUnsignedWord();
 				int i15 = inStream.readSignedWord();
 				RSInterface class9_4 = RSInterface.interfaceCache[l8];
-				class9_4.anInt257 = i15;
-				if (i15 == -1) {
+				if (class9_4.anInt257 != i15 || i15 == -1) {
 					class9_4.anInt246 = 0;
 					class9_4.anInt208 = 0;
 				}
+				class9_4.anInt257 = i15;
 				pktType = -1;
 				return true;
 			}
@@ -12218,7 +12413,11 @@ public class Game extends RSApplet {
 				}
 				resetFullScreenInterface();
 				if (openInterfaceID != -1) {
+					int closedId = openInterfaceID;
 					openInterfaceID = -1;
+					if (PluginManager.get() != null) {
+						PluginManager.get().onInterfaceClosed(closedId);
+					}
 				}
 				if (inputDialogState != 0) {
 					inputDialogState = 0;
@@ -12240,8 +12439,16 @@ public class Game extends RSApplet {
 						l25 = inStream.readDWord();
 					}
 					if (j20 >= 0 && j20 < class9_2.inv.length) {
+						boolean isInv3214 = (i9 == 3214 && class9_2.invStackSizes != null);
+						boolean isEq1688 = (i9 == 1688 && class9_2.invStackSizes != null);
+						int oldRawId = (isInv3214 || isEq1688) ? class9_2.inv[j20] : 0;
+						int oldAmt = (isInv3214 || isEq1688) ? class9_2.invStackSizes[j20] : 0;
 						class9_2.inv[j20] = i23;
 						class9_2.invStackSizes[j20] = l25;
+						if ((oldRawId != i23 || oldAmt != l25) && PluginManager.get() != null) {
+							if (isInv3214) PluginManager.get().onInventoryChanged(j20, oldRawId - 1, oldAmt, i23 - 1, l25);
+							if (isEq1688) PluginManager.get().onEquipmentChanged(j20, oldRawId - 1, oldAmt, i23 - 1, l25);
+						}
 					}
 				}
 				pktType = -1;
@@ -12253,9 +12460,13 @@ public class Game extends RSApplet {
 				return true;
 			}
 			if (pktType == 106) {
+				int prevTab106 = tabID;
 				tabID = inStream.method427();
 				needDrawTabArea = true;
 				tabAreaAltered = true;
+				if (PluginManager.get() != null) {
+					PluginManager.get().onTabChanged(prevTab106, tabID);
+				}
 				pktType = -1;
 				return true;
 			}
@@ -12269,7 +12480,11 @@ public class Game extends RSApplet {
 				}
 				resetFullScreenInterface();
 				if (openInterfaceID != -1) {
+					int closedId = openInterfaceID;
 					openInterfaceID = -1;
+					if (PluginManager.get() != null) {
+						PluginManager.get().onInterfaceClosed(closedId);
+					}
 				}
 				if (backDialogID != j9) {
 					backDialogID = j9;
@@ -13005,6 +13220,45 @@ public class Game extends RSApplet {
 	public static final String validUserPassChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!\"\243$%^&*()-_=+[{]};:'@#~,<.>/?\\| ";
 	public RSImageProducer aRSImageProducer_1163;
 	public RSImageProducer aRSImageProducer_1164;
+	public RSImageProducer minimapBezelProducer;
+	public static final int MODERN_BEZEL_SENTINEL = 0x010203;
+	private static final int[][] modernBezelBuffers = new int[2][249 * 156];
+	private static int modernBezelWriteIdx = 0;
+	public static volatile int[] modernBezelOverlay = modernBezelBuffers[1];
+	public static volatile boolean minimapBezelDirty = true;
+
+	private static void blitBezelOverlay(int[] dst, int[] ov) {
+		if (dst == null || ov == null) return;
+		int len = Math.min(dst.length, ov.length);
+		for (int i = 0; i < len; i++) {
+			int p = ov[i];
+			if (p != MODERN_BEZEL_SENTINEL && p != 0) {
+				dst[i] = p;
+			}
+		}
+	}
+
+	public static boolean isMinimapBezelOverlayPixel(int bx, int by) {
+		if (bx < 0 || bx >= 249 || by < 0 || by >= 156) {
+			return false;
+		}
+		int[] ov = modernBezelOverlay;
+		int px = ov[by * 249 + bx];
+		return px != MODERN_BEZEL_SENTINEL && px != 0;
+	}
+
+	private void composeMinimapBezel() {
+		int[] dst = minimapBezelProducer.anIntArray315;
+		int[] left = backVmidIP1.anIntArray315;
+		int[] mid = aRSImageProducer_1164.anIntArray315;
+		int[] right = backRightIP1.anIntArray315;
+		for (int y = 0; y < 156; y++) {
+			int dstRow = y * 249;
+			System.arraycopy(left, y * 34, dst, dstRow, 34);
+			System.arraycopy(mid, y * 172, dst, dstRow + 34, 172);
+			System.arraycopy(right, y * 43, dst, dstRow + 206, 43);
+		}
+	}
 	public RSImageProducer aRSImageProducer_1165;
 	public RSImageProducer aRSImageProducer_1166;
 	public int daysSinceRecovChange;

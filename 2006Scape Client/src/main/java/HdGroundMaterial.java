@@ -12,6 +12,7 @@ public enum HdGroundMaterial {
     STONE_PAVERS(HdMaterial.HD_STONE_PAVERS_1, HdMaterial.HD_STONE_PAVERS_2),
     VARIED_DIRT(HdMaterial.HD_DIRT_1, HdMaterial.HD_DIRT_2),
     SAND_DUNES(HdMaterial.HD_SAND_1),
+    SNOW(HdMaterial.HD_SAND_1),
     WOOD_FLOOR(HdMaterial.HD_WOOD_FLOOR);
 
     private final int[] materials;
@@ -45,6 +46,17 @@ public enum HdGroundMaterial {
         return resolve(0, floorId, hsl, isOverlay);
     }
 
+    private static boolean isSnowActive() {
+        if (ClientSettings.SNOW_FLOOR_FORCE_ENABLED) return true;
+        if (!ClientSettings.SNOW_FLOOR_ENABLED) return false;
+        try {
+            java.util.Calendar date = new java.util.GregorianCalendar();
+            return (date.get(java.util.Calendar.MONTH) + 1) == Integer.parseInt(ClientSettings.SNOW_MONTH.substring(1));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public static HdGroundMaterial resolve(int plane, int floorId, int hsl, boolean isOverlay) {
         if (floorId > 0 && Flo.cache != null && floorId - 1 < Flo.cache.length) {
             Flo flo = Flo.cache[floorId - 1];
@@ -55,6 +67,9 @@ public enum HdGroundMaterial {
                 int rgb = flo.anInt390;
                 if (rgb == 0xFF00FF) {
                     return NONE;
+                }
+                if (plane == 0 && rgb == 0xffffff && isSnowActive()) {
+                    return SNOW;
                 }
             }
         }
@@ -74,7 +89,7 @@ public enum HdGroundMaterial {
         if (!isOverlay) {
             if (sat <= 2) {
                 if (lum >= 90) {
-                    return STONE_PAVERS;
+                    return (plane == 0 && isSnowActive()) ? SNOW : STONE_PAVERS;
                 }
                 return VARIED_DIRT;
             }
@@ -96,7 +111,7 @@ public enum HdGroundMaterial {
 
         if (sat <= 2) {
             if (lum >= 90) {
-                return STONE_PAVERS;
+                return (plane == 0 && isSnowActive()) ? SNOW : STONE_PAVERS;
             }
             return COBBLESTONE_PATH;
         }
