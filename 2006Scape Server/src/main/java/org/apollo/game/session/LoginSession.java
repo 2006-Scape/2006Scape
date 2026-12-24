@@ -86,9 +86,13 @@ public final class LoginSession extends Session {
 		cl.playerPass = password;
 		cl.outStream.packetEncryption = randomPair.getEncodingRandom();
 		cl.saveCharacter = false;
-		char first = username.charAt(0);
-		cl.properName = Character.toUpperCase(first)
-				+ username.substring(1, username.length());		
+		if (!username.isEmpty()) {
+			char first = username.charAt(0);
+			cl.properName = Character.toUpperCase(first)
+					+ username.substring(1, username.length());
+		} else {
+			cl.properName = "";
+		}
 		if (Connection.isNamedBanned(cl.playerName)) {
 			returnCode = 4;
 		}

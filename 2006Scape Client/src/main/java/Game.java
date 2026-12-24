@@ -8198,8 +8198,8 @@ public class Game extends RSApplet {
 				DrawingArea.setAllPixelsToZero();
 				welcomeScreenRaised = true;
 				method119(anInt945, fullScreenInterfaceId);
-				if (fullScreenInterfaceId != -1)
-					method119(anInt945, fullScreenInterfaceId);
+				if (openInterfaceID != -1)
+					method119(anInt945, openInterfaceID);
 				anInt945 = 0;
 				if (openInterfaceID != -1) {
 					RSInterface class13_1 = RSInterface.interfaceCache[openInterfaceID];
@@ -8248,8 +8248,8 @@ public class Game extends RSApplet {
 			if (fullScreenInterfaceId != -1 && (loadingStage == 2 || super.fullGameScreen != null)) {
 				if (loadingStage == 2) {
 					method119(anInt945, fullScreenInterfaceId);
-					if (fullScreenInterfaceId != -1)
-						method119(anInt945, fullScreenInterfaceId);
+					if (openInterfaceID != -1)
+						method119(anInt945, openInterfaceID);
 					anInt945 = 0;
 					resetAllImageProducers();
 					super.fullGameScreen.initDrawingArea();
