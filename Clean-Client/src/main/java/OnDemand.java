@@ -1,6 +1,7 @@
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -513,7 +514,13 @@ public class OnDemand implements Runnable {
         }
 
         try (GzipCompressorInputStream gzis = new GzipCompressorInputStream(new ByteArrayInputStream(request.data))) {
-            request.data = gzis.readAllBytes();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int read;
+            while ((read = gzis.read(buf)) != -1) {
+                out.write(buf, 0, read);
+            }
+            request.data = out.toByteArray();
         }
 
         return request;
