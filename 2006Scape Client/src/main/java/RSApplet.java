@@ -604,6 +604,9 @@ public class RSApplet extends Applet implements Runnable, MouseListener, MouseWh
 			charQueue[writeIndex] = j;
 			writeIndex = writeIndex + 1 & 0x7f;
 		}
+		if (PluginPanelUI.handleKeybindCapture(i)) {
+			return;
+		}
 		if (PluginManager.get() != null) {
 			PluginManager.get().onKeyPressed(i);
 		}

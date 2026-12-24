@@ -18,6 +18,53 @@ public class PluginPanelUI {
     private static String searchQuery = "";
     private static boolean searchFocused = false;
     private static String editingStringKey = null;
+    private static String capturingKeybindKey = null;
+    private static final int[] COLOR_PALETTE = {
+        0xffd700, 0xff4444, 0x44ff44, 0x00ffff,
+        0x4488ff, 0xaa66ff, 0xff8800, 0xff66cc,
+        0xffffff, 0xc0c0c0, 0x88ff00, 0xffff00
+    };
+
+    private static String formatHexRgb(int rgb) {
+        String hex = Integer.toHexString(rgb & 0xffffff).toUpperCase();
+        while (hex.length() < 6) hex = "0" + hex;
+        return "#" + hex;
+    }
+
+    private static String keyCodeToName(int keyCode) {
+        if (keyCode == 27) return ""; // Escape clears keybind
+        if (keyCode >= 112 && keyCode <= 123) return "F" + (keyCode - 111);
+        if (keyCode >= 65 && keyCode <= 90) return String.valueOf((char) keyCode);
+        if (keyCode >= 48 && keyCode <= 57) return String.valueOf((char) keyCode);
+        if (keyCode == 16) return "SHIFT";
+        if (keyCode == 17) return "CTRL";
+        if (keyCode == 18) return "ALT";
+        if (keyCode == 32) return "SPACE";
+        if (keyCode == 9) return "TAB";
+        if (keyCode == 10) return "ENTER";
+        return "KEY_" + keyCode;
+    }
+
+    public static boolean handleKeybindCapture(int keyCode) {
+        if (!modalOpen || currentModalTab != 3 || capturingKeybindKey == null) {
+            return false;
+        }
+        PluginManager pm = PluginManager.get();
+        if (pm != null && configTarget != null) {
+            List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
+            if (items != null) {
+                String keyName = keyCodeToName(keyCode);
+                for (PluginConfigItem item : items) {
+                    if (capturingKeybindKey.equals(item.getKey())) {
+                        pm.setConfigValue(configTarget, item, keyName);
+                        break;
+                    }
+                }
+            }
+        }
+        capturingKeybindKey = null;
+        return true;
+    }
     private static String editingStringValue = "";
     private static int editingStringCursor = 0;
     private static List<String> editorLines = null;
@@ -33,6 +80,9 @@ public class PluginPanelUI {
 
     private static boolean isDragging = false;
     private static boolean isDraggingScrollBar = false;
+    private static PluginConfigItem draggingSliderItem = null;
+    private static int draggingSliderX = 0;
+    private static int draggingSliderW = 150;
     private static int lastDragY = -1;
     private static int dragStartY = -1;
     private static boolean wasDrag = false;
@@ -63,6 +113,7 @@ public class PluginPanelUI {
                 }
             }
         }
+        capturingKeybindKey = null;
         editingStringKey = null;
         editingStringValue = "";
         editingStringCursor = 0;
@@ -97,7 +148,8 @@ public class PluginPanelUI {
             } else if (ch == 10 || ch == 13) {
                 commitStringEdit(PluginManager.get());
             } else if (ch == 27) {
-                editingStringKey = null;
+                capturingKeybindKey = null;
+        editingStringKey = null;
                 editingStringValue = "";
                 editingStringCursor = 0;
                 editorLines = null;
@@ -261,8 +313,14 @@ public class PluginPanelUI {
         int wellInnerW = wellW - 4 - 16;
 
         int rowY = contentY + headerH + 2 - scrollOffset;
+        String lastSection = null;
         for (int i = 0; i < items.size(); i++) {
             PluginConfigItem item = items.get(i);
+            String section = item.getSection();
+            if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                lastSection = section;
+                rowY += 20;
+            }
             if (openDropdownKey.equals(item.getKey())) {
                 String[] choices = item.getChoices();
                 if (choices == null || choices.length == 0) return null;
@@ -270,8 +328,12 @@ public class PluginPanelUI {
                 int dropH = visibleCount * DROPDOWN_ROW_H + 2;
                 int dropX = wellInnerX + wellInnerW - DROPDOWN_WIDTH;
                 int dropY = rowY + 31;
-                if (dropY + dropH > contentY + contentH) {
-                    dropY = Math.max(contentY + 2, rowY + 1 - dropH);
+                int maxWellBottom = contentY + contentH - 2;
+                if (dropY + dropH > maxWellBottom) {
+                    dropY = Math.max(contentY + headerH + 2, rowY + 1 - dropH);
+                }
+                if (dropY + dropH > maxWellBottom) {
+                    dropH = Math.max(DROPDOWN_ROW_H + 2, maxWellBottom - dropY);
                 }
                 return new int[]{dropX, dropY, DROPDOWN_WIDTH, dropH, i, choices.length};
             }
@@ -340,7 +402,17 @@ public class PluginPanelUI {
             }
             List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
             if (items == null || items.isEmpty()) return contentH;
-            return (items.size() * 32) + getConfigHeaderHeight() + 4;
+            int totalH = getConfigHeaderHeight() + 4;
+            String lastSection = null;
+            for (int i = 0; i < items.size(); i++) {
+                String section = items.get(i).getSection();
+                if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                    lastSection = section;
+                    totalH += 20;
+                }
+                totalH += 32;
+            }
+            return totalH;
         }
         return contentH;
     }
@@ -447,10 +519,65 @@ public class PluginPanelUI {
         return lx >= mx + 10 && lx <= mx + MODAL_WIDTH - 10 && ly >= contentY && ly <= contentY + contentH;
     }
 
+    private static void applySliderValue(PluginManager pm, PluginConfigItem item, int pointerX, int trackX, int trackW) {
+        if (pm == null || item == null || configTarget == null) return;
+        int minV = item.getMinValue();
+        int maxV = Math.max(minV + 1, item.getMaxValue());
+        int step = Math.max(1, item.getStepValue());
+        int clampedX = Math.max(trackX, Math.min(trackX + trackW, pointerX));
+        int raw = minV + (int) Math.round(((double) (clampedX - trackX) / (double) trackW) * (maxV - minV));
+        int snapped = minV + ((raw - minV + step / 2) / step) * step;
+        snapped = Math.max(minV, Math.min(maxV, snapped));
+        int current = pm.getConfigInt(configTarget, item);
+        if (snapped != current) {
+            pm.setConfigValue(configTarget, item, snapped);
+        }
+    }
+
+    private static boolean tryBeginSliderDrag(PluginManager pm, int mx, int my, int maxScroll) {
+        if (pm == null || currentModalTab != 3 || configTarget == null || openDropdownKey != null) return false;
+        List<PluginConfigItem> items = getVisibleConfigItems(pm, configTarget);
+        if (items == null || items.isEmpty()) return false;
+        int modalX = Math.max(0, (getModalAreaWidth() - MODAL_WIDTH) / 2);
+        int contentX = modalX + 10;
+        int contentW = MODAL_WIDTH - 20;
+        int contentY = getContentAreaY();
+        int contentH = getContentAreaHeight();
+        int headerH = getConfigHeaderHeight();
+        int sbX = modalX + MODAL_WIDTH - 28;
+        int wellInnerX = contentX + 1;
+        int wellInnerW = (maxScroll > 0) ? (sbX - wellInnerX) : (contentW - 2);
+        int trackW = 150;
+        int trackX = wellInnerX + wellInnerW - trackW;
+
+        int rowY = contentY + headerH + 2 - scrollOffset;
+        String lastSection = null;
+        for (PluginConfigItem item : items) {
+            String section = item.getSection();
+            if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                lastSection = section;
+                rowY += 20;
+            }
+            if (item.getType() == PluginConfigItem.Type.SLIDER
+                    && rowY + 32 >= contentY + headerH && rowY <= contentY + contentH) {
+                if (mx >= trackX && mx <= trackX + trackW && my >= rowY + 1 && my <= rowY + 31) {
+                    draggingSliderItem = item;
+                    draggingSliderX = trackX;
+                    draggingSliderW = trackW;
+                    applySliderValue(pm, item, mx, trackX, trackW);
+                    return true;
+                }
+            }
+            rowY += 32;
+        }
+        return false;
+    }
+
     public static void processInput(Game game) {
         if (!modalOpen || game == null) {
             isDragging = false;
             isDraggingScrollBar = false;
+            draggingSliderItem = null;
             lastDragY = -1;
             return;
         }
@@ -484,6 +611,13 @@ public class PluginPanelUI {
                     lastDragY = my;
                     dragStartY = my;
                     wasDrag = false;
+                } else if (tryBeginSliderDrag(pm, mx, my, maxScroll)) {
+                    isDragging = true;
+                    isDraggingScrollBar = false;
+                    isDraggingDropdown = false;
+                    lastDragY = my;
+                    dragStartY = my;
+                    wasDrag = true;
                 } else if (isContentAreaAt(game.mouseX, game.mouseY)) {
                     int[] dropBounds = getOpenDropdownBounds(pm);
                     isDragging = true;
@@ -498,7 +632,10 @@ public class PluginPanelUI {
                 if (Math.abs(my - dragStartY) > 5) {
                     wasDrag = true;
                 }
-                if (isDraggingDropdown) {
+                if (draggingSliderItem != null) {
+                    applySliderValue(pm, draggingSliderItem, mx, draggingSliderX, draggingSliderW);
+                    wasDrag = true;
+                } else if (isDraggingDropdown) {
                     int maxDropScroll = getOpenDropdownMaxScroll(pm);
                     if (maxDropScroll > 0) {
                         int deltaY = my - lastDragY;
@@ -525,6 +662,7 @@ public class PluginPanelUI {
             isDragging = false;
             isDraggingScrollBar = false;
             isDraggingDropdown = false;
+            draggingSliderItem = null;
             lastDragY = -1;
         }
     }
@@ -854,10 +992,10 @@ public class PluginPanelUI {
                 try {
                     DrawingArea.setDrawingArea(contentY + contentH - 1, wellInnerX, wellInnerX + wellInnerW, contentY + headerH);
                     drawConfigEditor(g, pm, wellInnerX, contentY + headerH + 2 - scrollOffset, wellInnerW);
+                    drawConfigDropdownOverlay(g, pm, wellInnerX, wellInnerW, contentY, contentH, headerH);
                 } finally {
                     DrawingArea.defaultDrawingAreaSize();
                 }
-                drawConfigDropdownOverlay(g, pm, wellInnerX, wellInnerW, contentY, contentH, headerH);
                 drawConfigStringEditorOverlay(g, pm, wellInnerX, wellInnerW, contentY, contentH, headerH);
             } else {
                 currentModalTab = 0;
@@ -1398,9 +1536,21 @@ public class PluginPanelUI {
         }
 
         int rowY = y;
+        String lastSection = null;
         for (int i = 0; i < items.size(); i++) {
+            PluginConfigItem item = items.get(i);
+            String section = item.getSection();
+            if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                lastSection = section;
+                if (rowY + 20 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
+                    g.fillRect(x, rowY, w, 20, 0x1b1712, 255);
+                    g.drawHorizontalLine(x, rowY, w, 0x4e4230);
+                    g.drawHorizontalLine(x, rowY + 19, w, 0x322b22);
+                    g.drawStringBold(section.toUpperCase(), x + 10, rowY + 14, 0xffd700, true);
+                }
+                rowY += 20;
+            }
             if (rowY + 28 >= DrawingArea.topY && rowY <= DrawingArea.bottomY) {
-                PluginConfigItem item = items.get(i);
                 int rowFill = (i % 2 == 0) ? 0x26211b : 0x201b15;
                 g.fillRect(x, rowY, w, 32, rowFill, 255);
                 g.drawHorizontalLine(x, rowY, w, 0x16130f);
@@ -1408,6 +1558,9 @@ public class PluginPanelUI {
 
                 int maxLabelW = (item.getType() == PluginConfigItem.Type.BOOLEAN) ? (w - 60 - 20)
                         : (item.getType() == PluginConfigItem.Type.INTEGER) ? (w - 126 - 20)
+                        : (item.getType() == PluginConfigItem.Type.SLIDER) ? (w - 150 - 52)
+                        : (item.getType() == PluginConfigItem.Type.COLOR) ? (w - 110 - 20)
+                        : (item.getType() == PluginConfigItem.Type.KEYBIND) ? (w - 110 - 20)
                         : (item.getType() == PluginConfigItem.Type.CHOICE) ? (w - DROPDOWN_WIDTH - 20) : (w - 230);
                 g.drawStringTruncated(item.getLabel(), x + 10, rowY + 20, maxLabelW, 0xffffff, false);
 
@@ -1454,6 +1607,46 @@ public class PluginPanelUI {
                     g.drawHorizontalLine(stepX + 98, btnY + btnH - 2, 27, 0x1f1a14);
                     g.drawVerticalLine(stepX + stepperW - 2, btnY + 1, btnH - 2, 0x1f1a14);
                     g.drawStringBold("+", stepX + 107, btnY + 19, 0xffffff, true);
+                } else if (item.getType() == PluginConfigItem.Type.SLIDER) {
+                    int currentVal = pm.getConfigInt(configTarget, item);
+                    int minV = item.getMinValue();
+                    int maxV = Math.max(minV + 1, item.getMaxValue());
+                    int clamped = Math.max(minV, Math.min(maxV, currentVal));
+                    int trackW = 150;
+                    int trackX = x + w - trackW;
+                    int trackY = rowY + 6;
+                    int trackH = 20;
+                    int fillW = (int) (((long) (clamped - minV) * (trackW - 4)) / (maxV - minV));
+                    g.fillRect(trackX, trackY, trackW, trackH, 0x1a1712, 255);
+                    g.drawRect(trackX, trackY, trackW, trackH, 0x4e4230);
+                    if (fillW > 0) {
+                        g.fillRect(trackX + 2, trackY + 2, fillW, trackH - 4, 0xb8860b, 255);
+                    }
+                    int knobX = Math.max(trackX + 2, Math.min(trackX + trackW - 6, trackX + 2 + fillW - 2));
+                    g.fillRect(knobX, trackY + 1, 4, trackH - 2, 0xffd700, 255);
+                    g.drawRightString(String.valueOf(clamped), trackX - 8, trackY + 14, 0xffd700);
+                } else if (item.getType() == PluginConfigItem.Type.COLOR) {
+                    int rgb = pm.getConfigInt(configTarget, item) & 0xffffff;
+                    int boxW = 110;
+                    int boxX = x + w - boxW;
+                    int boxY = rowY + 3;
+                    int boxH = 26;
+                    g.fillRect(boxX, boxY, boxW, boxH, 0x2a251e, 255);
+                    g.drawRect(boxX, boxY, boxW, boxH, 0x4e4230);
+                    g.fillRect(boxX + 4, boxY + 4, 22, boxH - 8, rgb, 255);
+                    g.drawRect(boxX + 4, boxY + 4, 22, boxH - 8, 0x010101);
+                    g.drawString(formatHexRgb(rgb), boxX + 34, boxY + 17, 0xffd700, true);
+                } else if (item.getType() == PluginConfigItem.Type.KEYBIND) {
+                    boolean capturing = item.getKey().equals(capturingKeybindKey);
+                    Object rawVal = pm.getConfigValue(configTarget, item);
+                    String keyLabel = capturing ? "Press key..." : (rawVal == null || String.valueOf(rawVal).isEmpty() ? "None" : String.valueOf(rawVal));
+                    int boxW = 110;
+                    int boxX = x + w - boxW;
+                    int boxY = rowY + 3;
+                    int boxH = 26;
+                    g.fillRect(boxX, boxY, boxW, boxH, capturing ? 0x3b2d14 : 0x2a251e, 255);
+                    g.drawRect(boxX, boxY, boxW, boxH, capturing ? 0xffd700 : 0x4e4230);
+                    g.drawCenteredStringShadow(keyLabel, boxX + boxW / 2, boxY + 17, capturing ? 0xffd700 : 0xffffff);
                 } else if (item.getType() == PluginConfigItem.Type.CHOICE) {
                     String currentVal = String.valueOf(pm.getConfigValue(configTarget, item));
                     int dropX = x + w - DROPDOWN_WIDTH;
@@ -1525,8 +1718,14 @@ public class PluginPanelUI {
 
         String currentVal = String.valueOf(pm.getConfigValue(configTarget, item));
         int listW = (maxDropScroll > 0) ? (dropW - 8) : (dropW - 2);
+        int savedTopX = DrawingArea.topX;
+        int savedTopY = DrawingArea.topY;
+        int savedBottomX = DrawingArea.bottomX;
+        int savedBottomY = DrawingArea.bottomY;
         try {
-            DrawingArea.setDrawingArea(dropY + dropH - 1, dropX + 1, dropX + 1 + listW, dropY + 1);
+            int clipTopY = Math.max(savedTopY, dropY + 1);
+            int clipBottomY = Math.min(savedBottomY, dropY + dropH - 1);
+            DrawingArea.setDrawingArea(clipBottomY, Math.max(savedTopX, dropX + 1), Math.min(savedBottomX, dropX + 1 + listW), clipTopY);
             int optY = dropY + 1 - dropdownScrollOffset;
             for (int ci = 0; ci < choices.length; ci++) {
                 if (optY + DROPDOWN_ROW_H >= dropY && optY <= dropY + dropH) {
@@ -1539,7 +1738,7 @@ public class PluginPanelUI {
                 optY += DROPDOWN_ROW_H;
             }
         } finally {
-            DrawingArea.defaultDrawingAreaSize();
+            DrawingArea.setDrawingArea(savedBottomY, savedTopX, savedBottomX, savedTopY);
         }
 
         if (maxDropScroll > 0) {
@@ -1998,7 +2197,8 @@ public class PluginPanelUI {
                 // Cancel
                 int cancelX = edX + edW - 10 - btnW * 2 - 8;
                 if (cx >= cancelX && cx <= cancelX + btnW && cy >= btnY && cy <= btnY + btnH) {
-                    editingStringKey = null;
+                    capturingKeybindKey = null;
+        editingStringKey = null;
                     editingStringValue = "";
                     editingStringCursor = 0;
                     editorLines = null;
@@ -2067,7 +2267,18 @@ public class PluginPanelUI {
                     return true;
                 }
                 int headerDropX = wellInnerX + wellInnerW - DROPDOWN_WIDTH;
-                int headerRowY = contentY + headerH + 2 - scrollOffset + dropBounds[4] * 32;
+                int headerRowY = contentY + headerH + 2 - scrollOffset;
+                String hdrLastSec = null;
+                for (int hi = 0; hi <= dropBounds[4] && hi < items.size(); hi++) {
+                    String hSec = items.get(hi).getSection();
+                    if (hSec != null && !hSec.isEmpty() && !hSec.equals(hdrLastSec)) {
+                        hdrLastSec = hSec;
+                        headerRowY += 20;
+                    }
+                    if (hi < dropBounds[4]) {
+                        headerRowY += 32;
+                    }
+                }
                 if (cx >= headerDropX && cx <= headerDropX + DROPDOWN_WIDTH
                         && cy >= headerRowY + 1 && cy <= headerRowY + 31) {
                     openDropdownKey = null;
@@ -2079,7 +2290,13 @@ public class PluginPanelUI {
             }
 
             int rowY = contentY + headerH + 2 - scrollOffset;
+            String lastSection = null;
             for (PluginConfigItem item : items) {
+                String section = item.getSection();
+                if (section != null && !section.isEmpty() && !section.equals(lastSection)) {
+                    lastSection = section;
+                    rowY += 20;
+                }
                 if (rowY + 32 >= contentY + headerH && rowY <= contentY + contentH) {
                     int btnY = rowY + 1;
                     int btnH = 30;
@@ -2115,6 +2332,37 @@ public class PluginPanelUI {
                             int currentVal = pm.getConfigInt(configTarget, item);
                             int nextVal = Math.min(item.getMaxValue(), currentVal + step);
                             pm.setConfigValue(configTarget, item, nextVal);
+                            return true;
+                        }
+                    } else if (item.getType() == PluginConfigItem.Type.SLIDER) {
+                        int trackW = 150;
+                        int trackX = wellInnerX + wellInnerW - trackW;
+                        if (cx >= trackX && cx <= trackX + trackW && cy >= btnY && cy <= btnY + btnH) {
+                            applySliderValue(pm, item, cx, trackX, trackW);
+                            return true;
+                        }
+                    } else if (item.getType() == PluginConfigItem.Type.COLOR) {
+                        int boxW = 110;
+                        int boxX = wellInnerX + wellInnerW - boxW;
+                        if (cx >= boxX && cx <= boxX + boxW && cy >= btnY && cy <= btnY + btnH) {
+                            int curRgb = pm.getConfigInt(configTarget, item) & 0xffffff;
+                            int nextIdx = 0;
+                            for (int pi = 0; pi < COLOR_PALETTE.length; pi++) {
+                                if (COLOR_PALETTE[pi] == curRgb) {
+                                    nextIdx = (pi + 1) % COLOR_PALETTE.length;
+                                    break;
+                                }
+                            }
+                            pm.setConfigValue(configTarget, item, COLOR_PALETTE[nextIdx]);
+                            return true;
+                        }
+                    } else if (item.getType() == PluginConfigItem.Type.KEYBIND) {
+                        int boxW = 110;
+                        int boxX = wellInnerX + wellInnerW - boxW;
+                        if (cx >= boxX && cx <= boxX + boxW && cy >= btnY && cy <= btnY + btnH) {
+                            String targetKey = item.getKey().equals(capturingKeybindKey) ? null : item.getKey();
+                            commitStringEdit(pm);
+                            capturingKeybindKey = targetKey;
                             return true;
                         }
                     } else if (item.getType() == PluginConfigItem.Type.CHOICE && item.getChoices() != null && item.getChoices().length > 0) {

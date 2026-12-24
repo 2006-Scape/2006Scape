@@ -82,13 +82,22 @@ public class ScriptInterpreter {
                         }
                     }
                 } else if (comment.startsWith("@config")) {
-                    // format: @config key|label|type|defaultValue[|extra][|when:otherKey]
+                    // format: @config key|label|type|defaultValue[|extra][|section:Name][|when:otherKey]
                     String[] parts = comment.substring(7).trim().split("\\|");
                     String visibleWhen = null;
+                    String section = null;
                     int partCount = parts.length;
-                    if (partCount >= 5 && parts[partCount - 1].trim().startsWith("when:")) {
-                        visibleWhen = parts[partCount - 1].trim().substring(5).trim();
-                        partCount--;
+                    while (partCount >= 5) {
+                        String tail = parts[partCount - 1].trim();
+                        if (tail.startsWith("when:")) {
+                            visibleWhen = tail.substring(5).trim();
+                            partCount--;
+                        } else if (tail.startsWith("section:")) {
+                            section = tail.substring(8).trim();
+                            partCount--;
+                        } else {
+                            break;
+                        }
                     }
                     if (partCount >= 4) {
                         String key = parts[0].trim();
@@ -96,20 +105,39 @@ public class ScriptInterpreter {
                         String typeStr = parts[2].trim().toLowerCase();
                         String defStr = parts[3].trim();
                         PluginConfigItem item;
-                        if ("bool".equals(typeStr) || "boolean".equals(typeStr)) {
-                            item = new PluginConfigItem(key, label, "", Boolean.parseBoolean(defStr));
-                        } else if ("int".equals(typeStr) || "integer".equals(typeStr)) {
-                            int min = partCount >= 5 ? Integer.parseInt(parts[4].trim()) : 0;
-                            int max = partCount >= 6 ? Integer.parseInt(parts[5].trim()) : 100;
-                            item = new PluginConfigItem(key, label, "", Integer.parseInt(defStr), min, max);
-                        } else if ("choice".equals(typeStr) && partCount >= 5) {
-                            String[] choices = parts[4].split(",");
-                            for (int ci = 0; ci < choices.length; ci++) {
-                                choices[ci] = choices[ci].trim();
+                        try {
+                            if ("bool".equals(typeStr) || "boolean".equals(typeStr)) {
+                                item = new PluginConfigItem(key, label, "", Boolean.parseBoolean(defStr));
+                            } else if ("int".equals(typeStr) || "integer".equals(typeStr)) {
+                                int min = partCount >= 5 ? Integer.parseInt(parts[4].trim()) : 0;
+                                int max = partCount >= 6 ? Integer.parseInt(parts[5].trim()) : 100;
+                                item = new PluginConfigItem(key, label, "", Integer.parseInt(defStr), min, max);
+                            } else if ("slider".equals(typeStr)) {
+                                int min = partCount >= 5 ? Integer.parseInt(parts[4].trim()) : 0;
+                                int max = partCount >= 6 ? Integer.parseInt(parts[5].trim()) : 100;
+                                int step = partCount >= 7 ? Integer.parseInt(parts[6].trim()) : 1;
+                                item = PluginConfigItem.slider(key, label, "", Integer.parseInt(defStr), min, max, step);
+                            } else if ("color".equals(typeStr)) {
+                                int rgb = defStr.startsWith("#") ? Integer.parseInt(defStr.substring(1), 16)
+                                        : (defStr.startsWith("0x") || defStr.startsWith("0X")) ? Integer.parseInt(defStr.substring(2), 16)
+                                        : Integer.parseInt(defStr);
+                                item = PluginConfigItem.color(key, label, "", rgb);
+                            } else if ("keybind".equals(typeStr)) {
+                                item = PluginConfigItem.keybind(key, label, "", defStr);
+                            } else if ("choice".equals(typeStr) && partCount >= 5) {
+                                String[] choices = parts[4].split(",");
+                                for (int ci = 0; ci < choices.length; ci++) {
+                                    choices[ci] = choices[ci].trim();
+                                }
+                                item = new PluginConfigItem(key, label, "", defStr, choices);
+                            } else {
+                                item = new PluginConfigItem(key, label, "", defStr);
                             }
-                            item = new PluginConfigItem(key, label, "", defStr, choices);
-                        } else {
-                            item = new PluginConfigItem(key, label, "", defStr);
+                        } catch (NumberFormatException badNum) {
+                            continue;
+                        }
+                        if (section != null && !section.isEmpty()) {
+                            item.setSection(section);
                         }
                         if (visibleWhen != null && !visibleWhen.isEmpty()) {
                             item.setVisibleWhen(visibleWhen);
